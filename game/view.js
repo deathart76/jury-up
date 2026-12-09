@@ -26,7 +26,7 @@
 
   function isAtRisk(p, state, map) {
     if (!p.alive || state.phase !== 'racing') return false;
-    if (p.y - state.collapseY < 3.3 && state.time > 23) return true;
+    if (p.y - state.collapseY < 3.3 && state.time >= map.levels[0][0].collapseAt-1) return true;
     if (p.windUntil > state.time && Math.abs(p.x) > map.width / 2 - 2) return true;
     if (p.grounded || p.vy > -3) return false;
     const rules = global.HopCore.RULES;
@@ -133,7 +133,7 @@
     }
     batch('ball', ball, mat, 1400);
     batch('ink', ball, unlit, 600);
-    batch('slab', slab, mat, 320);
+    batch('slab', slab, mat, 800);
     batch('wafer', slab, tile, 128);
     batch('gem', new T.OctahedronGeometry(1), mat, 320);
     batch('ring', new T.TorusGeometry(1, .12, 7, 22), mat, 90);
@@ -163,7 +163,7 @@
     }
     let map = null, camX = 0, camY = null, camReason = '', focusId = null, focusLock = 0;
     let width = 1, height = 1, halfY = 6, halfX = 9;
-    const occupied = [], usedLabels = new Set();
+    const occupied = [], usedLabels = new Set(), barriersByLevel = new Map();
     let previousTime = 0;
     function resize() {
       width = Math.max(1, layer.clientWidth);
@@ -180,6 +180,11 @@
     observer.observe(container); resize();
     function setMap(nextMap) {
       map = nextMap; finishStarted = null; camY = null; focusId = null; focusLock = 0; previousTime = 0;
+      barriersByLevel.clear();
+      for (const barrier of nextMap.barriers || []) {
+        if (!barriersByLevel.has(barrier.level)) barriersByLevel.set(barrier.level,[]);
+        barriersByLevel.get(barrier.level).push(barrier);
+      }
       for (const el of labels.values()) el.remove();
       labels.clear();
     }
@@ -262,6 +267,52 @@
         tag('goal', '★ GOAL', x, y+2.27, '#df9a78', true);
       }
     }
+    function solidBarrier(barrier,t) {
+      const x=global.HopCore.barrierX(barrier,t), y=barrier.y, w=barrier.w, h=barrier.h;
+      const shutter=barrier.kind==='shutter';
+      const edge=shutter?'#76639f':'#915776', face=shutter?'#9b88b9':'#b57183';
+      const stripe=shutter?'#e0f5dd':'#ffe0b2';
+      // 몸이 닿는 판정의 실제 폭과 높이에 모서리를 맞춘다. 통과할 틈은 빈 하늘로 둔다.
+      piece('slab',edge,x,y,0,w,h,.72);
+      piece('slab',face,x,y,.363,w*.98,h*.89,.035);
+      const stripeCount=Math.max(2,Math.min(12,Math.floor(w/.52)));
+      for(let i=0;i<stripeCount;i++) {
+        const sx=x+w*((i+.5)/stripeCount-.5);
+        piece('slab',stripe,sx,y,.392,.085,h*.59,.025,-.43);
+        if(!shutter && detail===2)piece('slab','#d59894',sx,y,.385,.055,h*.62,.028,.43);
+      }
+      for (const side of [-1,1]) {
+        const tip=x+side*(w*.5-.09);
+        piece('stick',edge,tip,y,.35,.055,h*.89,.055);
+        piece('ball','#fff0c8',tip,y+h*.27,.41,.035);
+        if (shutter) {
+          const arrowX=x+side*Math.min(.63,w*.21);
+          piece('ball',edge,arrowX,y,.421,.19,Math.min(.16,h*.35),.025);
+          for(const up of [-1,1])piece('slab','#e4ffef',arrowX,y+up*.045,.449,.14,.045,.013,-side*up*.64);
+        }
+      }
+      piece('slab',shutter?'#b7e4d8':'#f3bd98',x,y-h*.43,.389,w*.966,Math.min(.056,h*.13),.027);
+    }
+    function openPassages(barriers,t) {
+      const ordered=barriers.map(barrier=>{
+        const cx=global.HopCore.barrierX(barrier,t);
+        return {left:cx-barrier.w/2,right:cx+barrier.w/2};
+      }).sort((a,b)=>a.left-b.left);
+      let end=ordered[0].right;
+      const minimum=global.HopCore.RULES.halfWidth*2+.12;
+      for(let i=1;i<ordered.length;i++) {
+        const gap=ordered[i].left-end;
+        if(gap>=minimum) {
+          const x=end+gap/2, y=barriers[0].y;
+          // 여닫히는 순간의 실제 몸 폭을 통과할 수 있는 틈만 위쪽 화살표로 가리킨다.
+          for(const dy of [-.17,.08]) for(const side of [-1,1]) {
+            piece('slab','#468d87',x+side*.116,y+dy,.48,.345,.09,.045,-side*.63);
+            piece('slab','#d7ffe8',x+side*.116,y+dy+.007,.51,.29,.05,.017,-side*.63);
+          }
+        }
+        end=Math.max(end,ordered[i].right);
+      }
+    }
     function bunny(p, t, isLocal, isFront) {
       const out = !p.alive, stunned = p.stunUntil > t;
       const x = p.x, y = p.y + (out ? .15 + .15*Math.sin(t*2.8) : 0);
@@ -291,14 +342,28 @@
       }
       piece('ink','#b87b8b',px(.035),y+.115,.271,.026,.019,.015);
       piece('ball',face,px(.21),y-.115,.143,.095,.139,.091,.25*direction);
-      const charge = p.grounded && !out ? global.HopCore.chargeBonus(t, p.contactTime || 0)/10 : 0;
+      const charge = p.grounded && !out ? global.HopCore.chargeBonus(t, p.contactTime || 0, map.mode)/10 : 0;
       if(charge > 0 || p.springUntil > t) {
         const power = p.springUntil > t ? 1 : charge;
         piece('ring','#ffd79b',x,y-.37,.01,.23+.12*power,.175,.19,0,1.13);
         piece('gem','#ffeaab',x+.37,y-.16+.17*Math.sin(t*7),.08,.047,.09*power,.035);
       }
-      if(Math.max(p.immuneUntil,p.shieldUntil)>t && !stunned && !out) {
-        piece('ring','#d3f3eb',x,y+.04,.02,.42,.54,.42,0,.1);
+      if(p.shieldCharges>0 && p.shieldUntil>t && !out) {
+        const charges=Math.min(2,p.shieldCharges);
+        piece('ring','#80ccb8',x,y+.06,.08,charges===2?.55:.45,charges===2?.68:.59,.38,0,.15);
+        if(charges===2)piece('ring','#c7f2de',x,y+.06,.09,.395,.505,.35,0,.15);
+        for(let i=0;i<charges;i++) {
+          const bx=x+(i-(charges-1)/2)*.16;
+          piece('ball','#70c9b7',bx,y-.43,.30,.073,.073,.044);
+          piece('ink','#e9fff2',bx-.016,y-.406,.342,.022,.022,.01);
+        }
+      }
+      if(p.immuneUntil>t && !stunned && !out) {
+        for(const side of [-1,1]) {
+          const sy=y+.67+.065*Math.sin(t*6+side);
+          piece('gem','#b096da',x+side*.32,sy,.17,.064,.114,.024);
+          piece('gem','#f5e3ff',x+side*.32,sy,.192,.094,.04,.017);
+        }
       }
       if(stunned || out) {
         piece('ring',out?'#ffd784':'#f6c573',x,y+.94,.01,.235,.15,.16,0,1.02);
@@ -376,10 +441,21 @@
           platform(p,x,t,p.collapseAt-t<2);
         }
       }
+      depthOffset=.29;
+      for(let level=Math.max(0,firstLevel-2); level<=Math.min(map.levels.length-1,lastLevel+2); level++) {
+        const barriers=barriersByLevel.get(level);
+        if(!barriers || t>=barriers[0].collapseAt)continue;
+        openPassages(barriers,t);
+        for(const barrier of barriers) {
+          if(t>=barrier.collapseAt || barrier.y+barrier.h/2<bottom || barrier.y-barrier.h/2>top)continue;
+          if(Math.abs(global.HopCore.barrierX(barrier,t)-camX)<halfX+barrier.w/2+1)solidBarrier(barrier,t);
+        }
+      }
+      depthOffset=0;
       if (s.climax) {
         glow.style.opacity = motion ? String(.53 + .15*Math.sin(t*2.2)) : '.57';
       } else { glow.style.opacity = '0'; }
-      if (s.phase === 'finished' && motion) {
+      if (s.phase === 'finished' && motion && (map.mode !== 'practice' || s.reason === 'goal')) {
         if (finishStarted === null) finishStarted = performance.now();
         const age = (performance.now()-finishStarted)/1000;
         if (age < 5.5) {
@@ -396,7 +472,7 @@
         }
       }
       // 붕괴가 시작된 뒤 실제 소실 경계에만 솜사탕 안개를 그린다.
-      if(t>=24 && s.collapseY>-10 && s.collapseY>bottom-1 && s.collapseY<top) {
+      if(t>=map.levels[0][0].collapseAt && s.collapseY>-10 && s.collapseY>bottom-1 && s.collapseY<top) {
         for(let i=-13;i<=13;i++){
           const x=i*.85;
           piece('ball',i%3?'#d490aa':'#e5a5be',x,s.collapseY-.75+.12*Math.sin(i+t*2),.02,.8,.55,.48);

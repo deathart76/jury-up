@@ -243,6 +243,8 @@
       const line =
         e.type === 'throw'
           ? names[e.from] + ' → ' + names[e.to] + ' 솜사탕!'
+          : e.type === 'shieldBlock'
+            ? names[e.to] + (e.remaining ? ' 방울이 막았어요 · 1회 남음' : ' 마지막 방울이 터졌어요')
           : e.type === 'stun'
             ? names[e.to] + ' 기절!'
             : e.type === 'out'
@@ -256,17 +258,17 @@
         el('feed').prepend(entry);
         while (el('feed').children.length > 4) el('feed').lastChild.remove();
       }
-      const cue = { throw: 'throw', stun: 'stun', out: 'out', climax: 'climax', win: 'win', pickup: 'item' }[
+      const cue = { throw: 'throw', stun: 'stun', out: 'out', climax: 'climax', win: 'win', pickup: 'item', shieldBlock: 'item' }[
         e.type
       ];
-      if (cue) sound(cue);
+      if (cue && !(e.type === 'win' && role === 'practice' && s.reason !== 'goal')) sound(cue);
     }
   }
   function updateHUD(s) {
     handleEvents(s);
     const mine = s.players.find((p) => p.id === self),
       players = new Map(s.players.map((p) => [p.id, p]));
-    const sec = Math.max(0, Math.ceil(120 - s.time));
+    const sec = Math.max(0, Math.ceil((map.limit ?? HopCore.RULES.limit) - s.time));
     el('clock').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     drawStandings(s, players);
     el('danger').textContent =
@@ -274,6 +276,8 @@
         ? '탈락 · 솜사탕으로 응원해요'
         : mine && mine.stunUntil > s.time
           ? '솜사탕에 맞았어요!'
+          : mine?.shieldCharges > 0 && mine.shieldUntil > s.time
+            ? '보호 방울 ' + mine.shieldCharges + '/2 · ' + Math.ceil(mine.shieldUntil - s.time) + '초'
           : s.climax
             ? '✦ 클라이맥스'
             : '';
@@ -289,12 +293,16 @@
     if (s.phase === 'finished' && !finalTime) {
       finalTime = performance.now();
       music(false);
-      el('champion').textContent = players.get(s.winner).name;
-      el('finishReason').textContent = {
-        goal: 'GOAL 첫 도착',
-        timeout: '시간 종료 · 최고 높이',
-        eliminated: '전원 탈락 · 최고 높이',
-      }[s.reason];
+      const record = role === 'practice' && s.reason !== 'goal';
+      show(el('winnerRibbon'), !record);
+      el('champion').textContent = record ? '최고 ' + Math.floor(mine.peak) + 'm' : players.get(s.winner).name;
+      el('finishReason').textContent = record
+        ? (s.reason === 'timeout' ? '연습 시간 종료' : '구름 아래로 떨어졌어요')
+        : {goal: 'GOAL 첫 도착', timeout: '시간 종료 · 최고 높이', eliminated: '전원 탈락 · 최고 높이'}[s.reason];
+      el('finishCaption').textContent = record
+        ? '정상까지 ' + Math.ceil(Math.max(0, map.goalY - mine.peak)) + 'm'
+        : role === 'practice' ? '완주! ' + s.time.toFixed(1) + '초' : '우승!';
+      el('again').textContent = record ? '다시 도전' : '다시 하기';
       show(el('result'), true);
       show(el('again'), false);
       el('finishExit').textContent = room ? '대기실로' : '로비로';
@@ -304,7 +312,7 @@
   function advanceAuthority(now) {
     if (!race || race.phase !== 'racing' || net?.preparing) return;
     if (!origin) return;
-    const tick = Math.min(Math.floor((now - origin) / (dt * 1000)), Math.round(HopCore.RULES.limit / dt));
+    const tick = Math.min(Math.floor((now - origin) / (dt * 1000)), Math.round((map.limit ?? HopCore.RULES.limit) / dt));
     if (race.tick >= tick) return;
     let jumped = false;
     const budgetEnd = performance.now() + 8;
@@ -392,6 +400,7 @@
     role = mode;
     self = id;
     panel('game');
+    el('clock').textContent = '–:––';
     el('netStatus').textContent = net ? '참가자 화면이 준비되면 함께 출발해요.' : '';
     clearBoard();
     show(el('result'), false);
@@ -414,7 +423,7 @@
     if (generation !== round) return;
     try {
       if (['practice', 'host', 'demo'].includes(mode)) {
-        race = HopCore.createRace(raceSeed, roster);
+        race = HopCore.createRace(raceSeed, roster, mode === 'practice' ? 'practice' : 'race');
         map = race.map;
         state = race.snapshot();
         if (net) net.state(state);
@@ -435,13 +444,13 @@
       home('게임 화면을 시작하지 못했어요. WebGL을 켠 뒤 다시 시도하세요. ' + err.message);
     }
   }
-  function practice(demo = false) {
+  function practice(demo = false, raceSeed = seed()) {
     const player = identity(false);
     begin(
       demo ? 'demo' : 'practice',
       demo ? null : 'local',
       demo ? HopBots.roster() : [{ id: 'local', ...player }],
-      seed(),
+      raceSeed,
     );
   }
   function showJoin(spectating) {
@@ -572,5 +581,10 @@
   };
   window.addEventListener('pagehide', () => net?.close());
   home();
-  if (new URLSearchParams(location.search).get('mode') === 'demo') practice(true);
+  const params = new URLSearchParams(location.search);
+  if (params.get('mode') === 'demo') {
+    const requested = params.get('seed');
+    const fixedSeed = /^\d{1,10}$/.test(requested ?? '') && Number(requested) <= 0xffffffff;
+    practice(true, fixedSeed ? Number(requested) : seed());
+  }
 })();

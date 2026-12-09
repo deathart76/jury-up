@@ -30,7 +30,7 @@
           <h1 id="title">솜사탕<br /><span>구름 레이스</span></h1>
           <p>폭신한 구름을 딛고, 가장 먼저 정상으로!</p>
           <div class="traits">
-            <span><i data-icon="users"></i> 최대 8명</span><span><i data-icon="timer"></i> 약 90초</span>
+            <span><i data-icon="users"></i> 최대 8명</span><span><i data-icon="timer"></i> 대전 4~5분</span>
           </div>
         </div>
         <img class="hero-bunny" src="assets/hero.svg" alt="스카프를 두르고 구름섬을 뛰어넘는 토끼" />
@@ -109,7 +109,7 @@
       <div class="race-head">
         <span class="mode-tag" id="modeName"></span>
         <h1>구름 레이스</h1>
-        <span class="race-clock"><i data-icon="timer"></i><b id="clock">2:00</b></span>
+        <span class="race-clock"><i data-icon="timer"></i><b id="clock">–:––</b></span>
       </div>
       <div class="arena">
         <div class="viewport">
@@ -123,10 +123,10 @@
           </div>
           <div id="result" class="result hidden" role="status">
             <div>
-              <img src="assets/winner.svg" alt="" />
+              <img id="winnerRibbon" src="assets/winner.svg" alt="" />
               <p id="finishReason"></p>
               <strong id="champion"></strong>
-              <p>우승!</p>
+              <p id="finishCaption">우승!</p>
               <button id="again" class="primary">다시 하기</button
               ><button id="finishExit" class="secondary">로비로</button>
             </div>
