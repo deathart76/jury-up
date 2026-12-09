@@ -68,7 +68,27 @@
       throw new Error('3D 그래픽을 켤 수 없어요. 브라우저의 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.');
     }
     renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 1.7));
+    const displayRatio = Math.min(global.devicePixelRatio || 1, 1.7);
+    const pixelRatios = [Math.min(displayRatio * .72,1.05), Math.min(displayRatio * .86,1.35), displayRatio];
+    const detailNames = ['기본','중간','전체'];
+    let detail = 0, stableFrames = 0, slowFrames = 0, previousFrame = 0, nextChange = 0;
+    renderer.setPixelRatio(pixelRatios[detail]);
+    function adjustDetail(now) {
+      if (!previousFrame) nextChange = now + 1500;
+      const elapsed = previousFrame ? now - previousFrame : 0;
+      previousFrame = now;
+      if (!elapsed) return;
+      slowFrames = elapsed > 34 ? Math.min(6,slowFrames+1) : Math.max(0,slowFrames-.5);
+      stableFrames = elapsed < 24 ? stableFrames+1 : 0;
+      if (now < nextChange) return;
+      let next = detail;
+      if (slowFrames >= 3 && detail > 0) next--;
+      else if (stableFrames >= 75 && detail < 2) next++;
+      if (next !== detail) {
+        detail=next; stableFrames=0; slowFrames=0; nextChange=now+2500;
+        renderer.setPixelRatio(pixelRatios[detail]);
+      }
+    }
     const layer = document.createElement('div');
     layer.style.cssText = 'position:absolute;inset:0;overflow:hidden;isolation:isolate;pointer-events:none;background:#efd2df url("assets/world.svg") center 45%/cover no-repeat';
     container.appendChild(layer);
@@ -132,8 +152,13 @@
     function piece(type, color, x, y, z, sx, sy = sx, sz = sx, rz = 0, rx = 0, ry = 0) {
       const b = batches.get(type);
       if (b.used >= b.limit) return;
-      dot.position.set(x, y, z + depthOffset); dot.scale.set(sx, sy, sz); dot.rotation.set(rx, ry, rz);
-      dot.updateMatrix(); b.mesh.setMatrixAt(b.used, dot.matrix);
+      if (rx || ry || rz) {
+        dot.position.set(x,y,z+depthOffset); dot.scale.set(sx,sy,sz);
+        dot.rotation.set(rx,ry,rz); dot.updateMatrix();
+      } else {
+        dot.matrix.makeScale(sx,sy,sz).setPosition(x,y,z+depthOffset);
+      }
+      b.mesh.setMatrixAt(b.used, dot.matrix);
       b.mesh.setColorAt(b.used++, color?.isColor ? color : parse(color));
     }
     let map = null, camX = 0, camY = null, camReason = '', focusId = null, focusLock = 0;
@@ -191,25 +216,25 @@
       const glaze = warn ? ((Math.floor(t * 7) % 2) ? '#ffa3b1' : '#ffd5bc') : top;
       const wafer = p.kind === 'wafer';
       piece(wafer ? 'wafer' : 'slab', base, x, y - .32, 0, w * .97, .5, 1.04);
-      piece('slab', trim, x, y - .139, .012, w, .26, 1.15);
+      if (detail > 0) piece('slab', trim, x, y - .139, .012, w, .26, 1.15);
       piece('slab', glaze, x, y - .055, .016, w * 1.003, .108, 1.17);
-      if (p.kind === 'cloud') {
-        const tufts = Math.max(3, Math.round(w / .7));
+      if (p.kind === 'cloud' && detail > 0) {
+        const tufts = detail===1 ? 3 : Math.max(3, Math.round(w / .7));
         for (let j = 0; j < tufts; j++) {
           const offset = (j + .5) / tufts - .5;
           const center = x + w * offset;
           const sag = .07 * Math.sin(p.id * 2.3 + j * 2.8);
           piece('ball', trim, center, y - .36 + sag, .15, w/tufts*.66, .25, .4);
-          piece('ball', glaze, center, y - .147, .43, w/tufts*.65, .143, .21);
+          if (detail===2) piece('ball', glaze, center, y - .147, .43, w/tufts*.65, .143, .21);
         }
       }
-      if ((p.kind === 'start' || p.kind === 'cloud') && p.id % 5 === 0) {
+      if (detail===2 && (p.kind === 'start' || p.kind === 'cloud') && p.id % 5 === 0) {
         const edgeX = x - w * .34, grass = p.kind === 'start' ? '#91c59e' : '#dbaaba';
         piece('ball', grass, edgeX, y+.09, -.25, .055, .148, .035, .53);
         piece('ball', grass, edgeX+.077, y+.07, -.27, .048, .117, .04, -.48);
         piece('ball', '#f7c48d', edgeX-.11, y+.136, -.24, .060, .063, .046);
       }
-      const n = Math.min(12, Math.max(2, Math.floor(w / .49)));
+      const n = detail === 2 ? Math.min(12,Math.max(2,Math.floor(w/.49))) : detail * 3;
       for (let i = 0; i < n; i++) {
         const a = x + w * ((i + .5) / n - .5);
         if (wafer) {
@@ -313,6 +338,7 @@
     }
     function render(s, opts = {}) {
       if (!s || !map || disposed) return;
+      adjustDetail(performance.now());
       occupied.length = 0; usedLabels.clear();
       for (const b of batches.values()) b.used = 0;
       const t = s.time;
@@ -358,7 +384,7 @@
         const age = (performance.now()-finishStarted)/1000;
         if (age < 5.5) {
           depthOffset = .9;
-          for(let i=0; i<72; i++) {
+          for(let i=0; i<24*(detail+1); i++) {
             const wave = ((i * .61803398) % 1) * 2 - 1;
             const fall = age * (1.45 + (i%7) * .19) - (i%13)*.35;
             const x = camX + wave*halfX + .26*Math.sin(i + age*3);
@@ -408,7 +434,7 @@
       if(waferTexture) waferTexture.dispose();
       mat.dispose();unlit.dispose();tile.dispose();renderer.dispose();renderer.forceContextLoss();layer.remove();
     }
-    return {setMap,render,dispose,get focusId(){return focusId;},get cameraReason(){return camReason;}};
+    return {setMap,render,dispose,get detailLevel(){return detailNames[detail];},get focusId(){return focusId;},get cameraReason(){return camReason;}};
   }
   global.HopView=Object.freeze({create,isAtRisk});
 })(globalThis);

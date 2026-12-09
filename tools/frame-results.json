@@ -8,66 +8,71 @@
   ],
   "deviceScaleFactor": 1,
   "loadAverage1Min": [
-    48.8125,
-    54.0341796875
+    43.69384765625,
+    60.046875
   ],
   "participants": 8,
   "floors": 150,
   "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
-  "frameCount": 1937,
-  "sampleSeconds": 97.85,
-  "meanMs": 50.51,
-  "p95Ms": 133.4,
-  "p99Ms": 1016.6,
-  "maxMs": 5033.2,
-  "over50Ms": 143,
-  "gameCallbackMeanMs": 25.54,
-  "gameCallbackP95Ms": 84.7,
-  "gameCallbackMaxMs": 4866,
-  "firstGameCallbackMs": 5407.8,
+  "frameCount": 1606,
+  "sampleSeconds": 90.51,
+  "meanMs": 56.36,
+  "p95Ms": 166.7,
+  "p99Ms": 1083.4,
+  "maxMs": 3799.8,
+  "over50Ms": 138,
+  "gameCallbackMeanMs": 32.53,
+  "gameCallbackP95Ms": 114.1,
+  "gameCallbackMaxMs": 3614.2,
+  "detailFrames": {
+    "기본": 528,
+    "중간": 832,
+    "전체": 247
+  },
+  "firstGameCallbackMs": 5284.5,
   "worstCallbacks": [
     {
       "frame": 1,
       "simulationSeconds": 0,
-      "callbackMs": 5407.8,
-      "drawMs": 5337.7,
+      "callbackMs": 5284.5,
+      "drawMs": 5205.7,
       "rulesAndSnapshotMs": 0,
-      "otherMs": 70.1
+      "otherMs": 78.8
     },
     {
       "frame": 2,
       "simulationSeconds": 0,
-      "callbackMs": 4866,
-      "drawMs": 4283.9,
-      "rulesAndSnapshotMs": 418.1,
-      "otherMs": 164
+      "callbackMs": 3614.2,
+      "drawMs": 3000.2,
+      "rulesAndSnapshotMs": 444.2,
+      "otherMs": 169.8
     },
     {
-      "frame": 10,
-      "simulationSeconds": 0.5,
-      "callbackMs": 3171.7,
-      "drawMs": 2592.8,
-      "rulesAndSnapshotMs": 231.9,
-      "otherMs": 347
+      "frame": 69,
+      "simulationSeconds": 22,
+      "callbackMs": 3272.4,
+      "drawMs": 212.5,
+      "rulesAndSnapshotMs": 2498.8,
+      "otherMs": 561.1
     },
     {
-      "frame": 4,
-      "simulationSeconds": 0.1,
-      "callbackMs": 2362.2,
-      "drawMs": 1031.7,
-      "rulesAndSnapshotMs": 953.6,
-      "otherMs": 376.9
+      "frame": 68,
+      "simulationSeconds": 22,
+      "callbackMs": 2992.6,
+      "drawMs": 347.4,
+      "rulesAndSnapshotMs": 2412.1,
+      "otherMs": 233.1
     },
     {
-      "frame": 3,
-      "simulationSeconds": 0.1,
-      "callbackMs": 1843.7,
-      "drawMs": 1375.2,
-      "rulesAndSnapshotMs": 199.4,
-      "otherMs": 269.1
+      "frame": 714,
+      "simulationSeconds": 68,
+      "callbackMs": 2119,
+      "drawMs": 266.7,
+      "rulesAndSnapshotMs": 1791,
+      "otherMs": 61.3
     }
   ],
-  "winner": "연습 토끼 1",
+  "winner": "연습 토끼 5",
   "reason": "GOAL 첫 도착",
   "consoleErrors": []
 }
