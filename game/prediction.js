@@ -25,7 +25,7 @@
         (t < p.springUntil ? p.springJump : RULES.jump) + HopCore.chargeBonus(t, (p.contactTime || 0) + DT);
       p.grounded = false;
     }
-    const oldY = p.y;
+    const oldX = p.x, oldY = p.y;
     let x = p.x + p.vx * DT,
       y = p.y + p.vy * DT - RULES.gravity * DT * DT * 0.6;
     const support = p.grounded ? map.platforms[p.platformId] : null;
@@ -52,7 +52,10 @@
     }
     const edge = HopCore.sideLimit(map, t);
     p.x = Math.max(-edge, Math.min(edge, x));
-    if (p.vy <= 0) {
+    p.y = y;
+    if (map.barriers?.length) HopCore.clipBarriers(map, t, oldX, oldY, p);
+    y = p.y;
+    if (p.vy <= 0 && y <= oldY + 0.045 && !p.grounded) {
       const high = Math.min(
         map.levels.length - 1,
         Math.floor((oldY - RULES.halfHeight + 0.06) / RULES.spacing),

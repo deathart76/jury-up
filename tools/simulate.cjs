@@ -31,7 +31,7 @@ function simulate(core, seed) {
     let protectedStuns = 0;
     let climax = false;
     let earlyOut = false;
-    const maxSteps = Math.ceil(120 / core.DT) + 2;
+    const maxSteps = Math.ceil(race.map.limit / core.DT) + 2;
     if (!Number.isFinite(maxSteps)) throw Error("고정 시간 간격을 확인하세요.");
     for (let tick = 0; tick < maxSteps && race.phase === "racing"; tick++) {
       race.step(controller.inputs(race));
@@ -94,7 +94,7 @@ function summarize(games) {
   const sum = key => games.reduce((total, game) => total + Number(game[key]), 0);
   const n = games.length;
   const durations = games.map(g => g.duration).sort((a, b) => a - b);
-  const within = durations.filter(t => t >= 60 - 1e-7 && t <= 120 + 1e-7).length;
+  const within = durations.filter(t => t >= 240 - 1e-7 && t <= 300 + 1e-7).length;
   const ordered = [...games].sort((a,b) => a.seed - b.seed);
   const totalStuns = sum("stuns");
   const firstOuts = games.map(g => g.firstOut).filter(t => t !== null).sort((a,b) => a-b);
@@ -102,11 +102,11 @@ function summarize(games) {
     games: n, firstSeed: ordered[0].seed, lastSeed: ordered[n - 1].seed,
     controllerSha256: createHash("sha256").update(readFileSync(resolve(__dirname, "../core/bots.js"))).digest("hex"),
     invalidMaps: n - sum("mapValid"), noWinner: games.filter(g => g.winner == null).length,
-    duration: { min: round(durations[0]), p05: round(durations[Math.floor((n - 1) * .05)]),
+    duration: { targetRangeSeconds: [240, 300], min: round(durations[0]), p05: round(durations[Math.floor((n - 1) * .05)]),
       median: round(durations[Math.floor((n - 1) * .5)]), p95: round(durations[Math.ceil((n - 1) * .95)]),
       max: round(durations[n-1]), inRangeCount: within, inRangePct: ratio(within, n),
-      bins: ["<60", "60–74.99", "75–89.99", "90–104.99", "105–120", ">120"].map((label, i) => ({
-        label, count: durations.filter(t => (t < 60 ? 0 : t < 75 ? 1 : t < 90 ? 2 : t < 105 ? 3 : t <= 120.0000001 ? 4 : 5) === i).length
+      bins: ["<240", "240–254.99", "255–269.99", "270–284.99", "285–300", ">300"].map((label, i) => ({
+        label, count: durations.filter(t => (t < 240 ? 0 : t < 255 ? 1 : t < 270 ? 2 : t < 285 ? 3 : t <= 300.0000001 ? 4 : 5) === i).length
       })) },
     outcomes: Object.fromEntries(["goal","timeout","eliminated"].map(reason => [reason, games.filter(g=>g.reason===reason).length])),
     skills: Bots.profiles.map((profile, i) => {

@@ -80,9 +80,10 @@ async function check() {
   for (const reason of ['timeout','eliminated']) {
     const trial = game.createRace(3,roster);
     try {
-      for(const [i,p] of trial.players.entries()) {p.peak=[240,240,235][i];p.peakAt=[15,12,8][i];}
+      const peak = trial.map.goalY + 3;
+      for(const [i,p] of trial.players.entries()) {p.peak=[peak,peak,peak-5][i];p.peakAt=[15,12,8][i];}
       if (reason==='timeout') {
-        trial.tick = Math.round(game.RULES.limit/game.DT)-1;
+        trial.tick = Math.round(trial.map.limit/game.DT)-1;
         trial.players.forEach((p,i)=>place(trial,p,-8+i*0.95,trial.map.goalY+2,null));
       }
       else trial.players.forEach(p=>trial.out(p));
