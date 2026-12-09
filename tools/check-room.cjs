@@ -155,6 +155,7 @@ async function run() {
   });
   const errors = [];
   const session = new Date().toISOString();
+  const shieldCourse = process.argv.includes('--shield-course');
   const reusePush = process.argv.includes('--reuse-push'),
     exitOnly = process.argv.includes('--exit-only');
   const report =
@@ -325,6 +326,56 @@ async function run() {
     report.room = { codeLength: code.length, players: 2, spectators: 1, duplicateColorRejected: true };
     persist();
     console.log('3탭 입장과 색상 중복 거부 통과');
+    if (shieldCourse) {
+      await click(host, '#start');
+      await Promise.all(tabs.map(p => p.waitForFunction(() => window.drawn?.tick > 0, null, {timeout: 100000})));
+      const target = await host.evaluate(() => {
+        const r = window.trial, victim = r.players.find(p => p.id !== 'host');
+        const pad = r.map.platforms.find(p => p.w >= 17 && p.level > 70 && p.collapseAt > r.time + 30);
+        for (const p of r.players) {
+          const x = pad.x + (p === victim ? 0 : -6), y = pad.y + HopCore.RULES.halfHeight;
+          Object.assign(p,{x,y,vx:0,vy:0,grounded:true,platformId:pad.id});
+          r.bodies.get(p.id).setTranslation({x,y},true);
+          r.bodies.get(p.id).setLinvel({x:0,y:0},true);
+        }
+        // 같은 프레임의 서로 다른 세 돌풍에 대해 실제 획득·차단·밀침을 순서대로 판정한다.
+        r.items.push({id:++r.serial,kind:'shield',pad:pad.id,x:pad.x,y:victim.y,until:r.time+5});
+        for (let i=0;i<3;i++) r.hazards.push({id:++r.serial,kind:'gust',pad:pad.id,x:pad.x,y:victim.y,
+          born:r.time-1,until:r.time+3,dir:1,hit:new Set()});
+        return victim.id;
+      });
+      const copies = await Promise.all(tabs.map(async p => {
+        await p.waitForFunction(id => window.drawn?.events.some(e => e.type === 'shieldBlock' && e.to === id),target,{timeout:60000});
+        return p.evaluate(id => {
+          const map = HopCore.generateMap(trialSeed), victim = drawn.players.find(p=>p.id===id);
+          return {limit:map.limit,floors:map.levels.length-1,barriers:map.barriers.length,seed:map.seed,
+            shieldCharges:victim.shieldCharges,blocks:drawn.events.filter(e=>e.to===id&&e.type==='shieldBlock').map(e=>e.remaining),
+            pushed:drawn.events.some(e=>e.to===id&&e.type==='hazard'&&e.kind==='gust')};
+        },target);
+      }));
+      assert.deepEqual(copies[0],copies[1]);
+      assert.deepEqual(copies[0],copies[2]);
+      assert.equal(copies[0].limit,300);
+      assert.ok(copies[0].barriers>0 && copies[0].pushed);
+      assert.equal(copies[0].shieldCharges,0);
+      assert.deepEqual(copies[0].blocks,[1,0]);
+      // 결승 바로 아래에서 한 번의 정상 상승으로 GOAL 영역을 통과시키고 세 화면의 최종 상태를 비교한다.
+      await host.evaluate(id => {
+        const r=window.trial, p=r.players.find(v=>v.id===id), goal=r.map.levels.at(-1)[0];
+        const x=goal.x, y=goal.y-HopCore.RULES.halfHeight-.1;
+        Object.assign(p,{x,y,vx:0,vy:13,grounded:false,platformId:null});
+        r.bodies.get(id).setTranslation({x,y},true);
+        r.bodies.get(id).setLinvel({x:0,y:13},true);
+      },target);
+      const goalFixture=await finish();
+      assert.equal(goalFixture.winner,target);
+      assert.equal(goalFixture.reason,'goal');
+      assert.deepEqual(errors,[]);
+      Object.assign(report,{complete:true,rttAddedMs:150,courseAndShield:copies[0],goalFixture,matchingViews:3,consoleErrors:errors});
+      persist();
+      console.log('새 코스, 방울 두 번 차단 뒤 세 번째 밀침, GOAL 우승자와 순위가 세 화면에서 일치했습니다.');
+      return;
+    }
     // 참가자 브라우저에서 실제 키 이벤트만 보낸다. 재경기에는 시작 배치도 변경하지 않는다.
     async function pilot(page, hostPlayer, nextRound) {
       await page.evaluate(
