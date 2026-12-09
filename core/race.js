@@ -4,7 +4,7 @@
   const RULES = Object.freeze({
     dt: 1 / 30, gravity: 24, jump: 10.8, speed: 7.5, acceleration: 46,
     halfWidth: 0.385, halfHeight: 0.44, stun: 0.25, immunity: 3,
-    cooldown: 7, warning: 2, limit: 120, floors: 135, spacing: 1.57
+    cooldown: 7, warning: 2, limit: 120, floors: 150, spacing: 1.57
   });
   const { dt, halfHeight, halfWidth } = RULES;
   const empty = Object.freeze({});
@@ -69,7 +69,7 @@
               (early ? 4.3 : 3.1 - 0.72 * progress) + rng() * (early ? 0.55 : 1.05),
             kind: level === 0 ? 'start' : end ? 'goal' : moving ? 'moving' : (!early && rng() < 0.4 ? 'wafer' : 'cloud'),
             amplitude: n > 1 && moving ? 0.35 + 0.44 * rng() : 0, phase: rng() * 2 * Math.PI,
-            collapseAt: end ? 130 : 24 + Math.min(level,52)*0.46 + Math.max(0,level-52)*0.88
+            collapseAt: end ? 160 : 24 + Math.min(level,52)*0.46 + Math.max(0,level-52)*0.88
           };
           platforms.push(p);
           row.push(p);
@@ -81,7 +81,31 @@
   }
 
   function chargeBonus(time, contactTime) {
-    return time > 35 ? Math.min(10, Math.max(0,contactTime-0.27)*65) : 0;
+    return time > 35 ? Math.min(10, Math.max(0,contactTime-0.29)*65) : 0;
+  }
+
+  // 한 틱 안에 여러 마리가 도착하면 결승 영역에 먼저 접촉한 비율을 비교한다.
+  function gateEntry(x0,y0,x1,y1,arch) {
+    let enter = 0, leave = 1;
+    const extent = arch.w/2 + halfWidth;
+    for (const [start, end, low, high] of [
+      [x0,x1,arch.x-extent,arch.x+extent],
+      [y0,y1,arch.y-halfHeight,arch.y+2.3+halfHeight]
+    ]) {
+      const delta = end-start;
+      if (delta === 0) {
+        if (start < low || start > high) return Infinity;
+        continue;
+      }
+      const a = (low-start)/delta, b = (high-start)/delta;
+      enter = Math.max(enter,Math.min(a,b));
+      leave = Math.min(leave,Math.max(a,b));
+    }
+    return enter <= leave ? enter : Infinity;
+  }
+
+  function sideLimit(map,time) {
+    return map.width/2 - halfWidth + (time>20 ? 2.5 : 0);
   }
 
   function horizontal(vx, move, stunned) {
@@ -216,6 +240,9 @@
               Math.abs(o.x-p.x)>(o.kind==='hammer'?0.88:1.7)) continue;
           o.hit.add(p.id);
           const side = o.kind==='gust' ? o.dir : Math.sign(p.x-o.x) || o.dir;
+          // 돌풍 안에서도 직접 반대로 달려 횡속도를 줄일 수 있다.
+          p.windUntil = this.time + 0.98;
+          p.windSpeed = side * 12.5;
           p.vx = side * (o.kind==='hammer'?11:9);
           this.bodies.get(p.id).setLinvel({x:p.vx,y:p.vy},true);
           this.emit('hazard',null,p.id,{kind:o.kind});
@@ -248,7 +275,8 @@
         if (!p.alive) { if (input.throw) this.launch(p,input.target); continue; }
         p.contactTime = p.grounded ? p.contactTime + dt : 0;
         const stunned = this.time < p.stunUntil;
-        const vx = horizontal(p.vx,input.move,stunned);
+        const wind = p.windUntil > this.time ? p.windSpeed : 0;
+        const vx = horizontal(p.vx - wind,input.move,stunned) + wind;
         let vy = p.vy;
         if (p.grounded && input.jump && !stunned) {
           vy = this.time < p.springUntil ? p.springJump : RULES.jump;
@@ -264,9 +292,10 @@
         if (!p.alive) continue;
         const body = this.bodies.get(p.id);
         const pos = body.translation(), vel = body.linvel();
-        const oldY = p.y, bottom = pos.y-halfHeight;
+        const oldX = p.x, oldY = p.y, bottom = pos.y-halfHeight;
         const oldPad = this.map.platforms[p.platformId];
-        p.x = clamp(pos.x, -this.map.width/2+halfWidth, this.map.width/2-halfWidth);
+        const edge = sideLimit(this.map,this.time);
+        p.x = clamp(pos.x,-edge,edge);
         if (p.grounded && oldPad && this.time < oldPad.collapseAt)
           p.x += platformX(oldPad,this.time,this.climax) - platformX(oldPad,this.time-dt,this.climax);
         p.y = pos.y; p.vx = vel.x; p.vy = vel.y;
@@ -287,9 +316,9 @@
         const height = Math.round(Math.max(0,p.y-halfHeight)*100)/100;
         if (height > p.peak) {p.peak = height; p.peakAt = this.time;}
         const arch = this.map.levels[RULES.floors][0];
-        if (p.y >= arch.y && Math.abs(p.x-arch.x) < arch.w/2+halfWidth) {
-          const fraction = p.y > oldY ? clamp((arch.y-oldY)/(p.y-oldY),0,1) : 1;
-          if (fraction < first) { first = fraction; goal = p; }
+        if (Math.max(p.y,oldY) >= arch.y-halfHeight) {
+          const fraction = gateEntry(oldX,oldY,p.x,p.y,arch);
+          if (fraction < first) {first = fraction; goal = p;}
         }
         if (p.y+halfHeight < this.collapseY-0.20) this.out(p);
       }
@@ -336,7 +365,7 @@
     dispose() { if (this.world) this.world.free(); this.world = null; }
   }
 
-  const api = {DT: dt, RULES,random,generateMap,validateMap,platformX,horizontal,chargeBonus,createRace:(seed,roster)=>new Race(seed,roster)};
+  const api = {DT: dt, RULES,random,generateMap,validateMap,platformX,horizontal,chargeBonus,sideLimit,createRace:(seed,roster)=>new Race(seed,roster)};
   root.HopCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

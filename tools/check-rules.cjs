@@ -61,6 +61,22 @@ async function check() {
     assert.deepEqual(race.snapshot(),final,'결승 접촉 즉시 최종 결과 고정');
   } finally {race.dispose();}
 
+  const photo = game.createRace(12,roster);
+  try {
+    const goal = photo.map.levels.at(-1)[0];
+    const [firstInRoster, nearest, high] = photo.players;
+    place(photo,high,0,goal.y+7,null);
+    photo.step({});
+    assert.equal(photo.winner,null,'깃발보다 높은 곳을 지나갈 때 결승 영역 접촉 검사');
+    for(const [runner,x,below] of [[firstInRoster,-2,0.30],[nearest,2,0.11]]) {
+      place(photo,runner,x,goal.y-game.RULES.halfHeight-below,null);
+      runner.vy = 13;
+      photo.bodies.get(runner.id).setLinvel({x:0,y:13},true);
+    }
+    photo.step({});
+    assert.equal(photo.winner,nearest.id,'같은 물리 틱 안에서 먼저 결승 영역에 닿은 토끼가 우승');
+  } finally {photo.dispose();}
+
   for (const reason of ['timeout','eliminated']) {
     const trial = game.createRace(3,roster);
     try {
@@ -75,6 +91,6 @@ async function check() {
       assert.equal(trial.winner,'b','같은 높이를 먼저 기록한 참가자가 우승');
     } finally {trial.dispose();}
   }
-  console.log('통과: 시드 1,000개, 경로 단절 검출, 출발 간격, 밀쳐 낙하, 머리 점프, 쿨타임·보호, 즉시 승리, 시간 종료·전멸 동률');
+  console.log('통과: 시드 1,000개, 경로 단절 검출, 출발 간격, 밀쳐 낙하, 머리 점프, 쿨타임·보호, 결승 동시 접촉 순서, 즉시 승리, 시간 종료·전멸 동률');
 }
 check().catch(error => {console.error(error);process.exitCode=1;});
