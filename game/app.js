@@ -59,19 +59,18 @@
   }
   function drawStandings(s, players) {
     const list = el('rank');
+    const finished = s.phase === 'finished';
     s.ranks.forEach((id, i) => {
       const p = players.get(id),
         row = scoreRow(p),
-        risk = p.alive && HopView.isAtRisk(p, s, map);
+        risk = !finished && p.alive && HopView.isAtRisk(p, s, map);
       const cd = Math.max(0, p.throwAt - s.time),
-        stunned = p.stunUntil > s.time;
-      const status = !p.alive
-        ? cd > 0
-          ? '탈락 · ' + cd.toFixed(1) + '초'
-          : '탈락'
-        : stunned
-          ? '기절'
-          : (risk ? '위험 · ' : '') + Math.max(0, Math.floor(p.y)) + 'm';
+        stunned = !finished && p.stunUntil > s.time;
+      let status;
+      if (finished) status = '최고 ' + Math.floor(p.peak) + 'm';
+      else if (!p.alive) status = cd > 0 ? '탈락 · ' + cd.toFixed(1) + '초' : '탈락';
+      else if (stunned) status = '기절';
+      else status = (risk ? '위험 · ' : '') + Math.max(0, Math.floor(p.y)) + 'm';
       textAt(row.number, String(i + 1));
       textAt(row.detail, status);
       row.detail.classList.toggle('risk', risk);
