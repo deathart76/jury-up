@@ -1,0 +1,59 @@
+(function () {
+  'use strict';
+  const paths = {
+    book:'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14',
+    mute:'M11 5 6 9H3v6h3l5 4z M16 9l6 6m0-6-6 6',sound:'M11 5 6 9H3v6h3l5 4z M15 9q3 3 0 6m3-9q6 6 0 12',
+    flag:'M5 21V3m0 1q4-3 8 0t7 0v9q-4 2-7-1t-8 0',users:'M4 20v-2a5 5 0 0 1 10 0v2 M18 14q3 1 3 6 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0m4-3q5 0 3 6',
+    timer:'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M9 2h6m-3 0v4m0 4v4l3 1',bunny:'M6 12Q2 0 6 2q3 0 5 8h2q2-9 5-8 3 1-1 10 5 3 2 7-2 3-7 3t-7-3q-2-4 1-7z M8 16h.1m7.9 0h.1m-5.2 2q1.2 1 2.4 0',
+    gamepad:'M7 6h10q3 0 4 5l1 6q0 4-3 3l-4-4H9l-4 4q-3 1-3-3l1-6q1-5 4-5z M5.5 11h5m-2.5-2.5v5m7-3h.2m3 2h.2',
+    plus:'M12 5v14m-7-7h14',key:'M14 3a6 6 0 1 1-2 11l-7 7H2v-4l7-7a6 6 0 0 1 5-7z M16 7h.1',
+    shoe:'m3 15 4-8 3 2q0 6 6 5l4 2q2 2 0 4H4q-3-1-1-5z M4 17q6 2 16 1',eye:'M2 12q10-15 20 0-10 15-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    copy:'M8 8h12v13H8z M5 16H3V3h13v2',trophy:'M7 3h10v6q0 6-5 6t-5-6z M7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 3v5m-5 1h10',
+    left:'m14 5-7 7 7 7',right:'m10 5 7 7-7 7',up:'M12 20V4m-7 7 7-7 7 7',spark:'m12 2 2.4 7.5L22 12l-7.6 2.5L12 22l-2.4-7.5L2 12l7.6-2.5z',close:'m5 5 14 14m0-14L5 19'
+  };
+  function icons(container=document) {
+    for (const i of container.querySelectorAll('i[data-icon]')) {
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('class','icon');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+      const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[i.dataset.icon]);svg.append(path);i.replaceWith(svg);
+    }
+  }
+  const colors = [
+    ['딸기','#fa9cb8'],['복숭아','#ffba94'],['레몬','#f5d879'],['민트','#87d7b7'],
+    ['소다','#88caed'],['블루베리','#aaa7ee'],['라일락','#d2a1e6'],['코코아','#c99c8d']
+  ];
+  const el = id=>document.getElementById(id);
+  const read = key=>{try{return localStorage.getItem('cotton-'+key)}catch{return null}};
+  const save = (key,v)=>{try{localStorage.setItem('cotton-'+key,v)}catch{}};
+  const colorButtons = colors.map(([name,color])=>{
+    const button=document.createElement('button');button.className='swatch';button.style.setProperty('--swatch',color);
+    button.setAttribute('aria-label',name);button.title=name;button.onclick=()=>selectColor(color);
+    el('swatches').append(button);return button;
+  });
+  let selected, audible=false, background=null;
+  function selectColor(color){
+    let idx=colors.findIndex(v=>v[1]===color);if(idx<0)idx=0;
+    selected=colors[idx][1];el('colorName').textContent=colors[idx][0];document.documentElement.style.setProperty('--color',selected);
+    colorButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===idx)));save('color',selected);
+  }
+  function panel(id){for(const name of ['home','room','game'])el(name).classList.toggle('hidden',name!==id);window.scrollTo(0,0)}
+  function dialog(html){el('dialogContent').innerHTML=html;icons(el('dialogContent'));if(!el('dialog').open)el('dialog').showModal()}
+  function identity(required){
+    const name=el('nickname').value.trim().slice(0,12);
+    if(!name && required){el('notice').textContent='참가자에게 보일 닉네임을 입력해 주세요.';el('nickname').focus();return null}
+    if(name)save('name',name);return {name:name||'연습 토끼',color:selected};
+  }
+  function music(on){
+    if(!audible||!on){if(background)background.pause();return}
+    if(!background){background=new Audio('assets/music.wav');background.loop=true;background.volume=.22}
+    background.play().catch(()=>{});
+  }
+  const effects=new Map();
+  function sound(name){if(!audible)return;let a=effects.get(name);if(!a){a=new Audio('assets/'+name+'.wav');a.volume=.39;effects.set(name,a)}a.currentTime=0;a.play().catch(()=>{})}
+  function showHelp(){dialog('<h2>게임 방법</h2><p>무너지는 구름을 올라 <b>GOAL</b>에 먼저 닿으세요. 120초가 지나거나 모두 떨어지면 최고 높이로 결정해요. 같은 높이는 먼저 도달한 토끼가 이겨요.</p><ul><li>← → 또는 A·D로 이동, Space·↑·W로 점프해요. 폰에서는 화면 버튼을 눌러요.</li><li>다른 토끼를 밀거나 머리를 밟고 넘어갈 수 있어요. 35초부터는 착지 후 잠깐 기다렸다 뛰면 더 높이 올라가요. 흔들리는 발판은 곧 사라져요.</li><li>도약 사탕과 보호 방울은 닿으면 발동해요. 돌풍과 망치를 피해요.</li><li>탈락하면 솜사탕을 던질 수 있어요. 관전 화면에서는 순위와 훼방 소식을 볼 수 있어요.</li></ul><button class="primary" id="understood">알겠어요</button>');el('understood').onclick=()=>el('dialog').close()}
+  el('help').onclick=showHelp;document.querySelector('.dialog-close').onclick=()=>el('dialog').close();
+  el('dialog').addEventListener('click',e=>{if(e.target===el('dialog'))el('dialog').close()});
+  el('audio').onclick=()=>{audible=!audible;el('audio').setAttribute('aria-label',audible?'소리 끄기':'소리 켜기');el('audio').title=el('audio').getAttribute('aria-label');el('audio').innerHTML='<i data-icon="'+(audible?'sound':'mute')+'"></i>';icons(el('audio'));if(audible)sound('item');music(!el('game').classList.contains('hidden'))};
+  selectColor(read('color'));el('nickname').value=read('name')||'';icons();
+  window.HopUI={el,colors,identity,panel,dialog,sound,music,icons};
+})();

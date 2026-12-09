@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fffaf9"><title>Cotton Hop · 솜사탕 구름 레이스</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="game/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap topbar">
+  <a href="#home" class="brand" aria-label="Cotton Hop 로비"><img src="assets/logo.svg" alt=""><span>Cotton Hop<span class="brand-dot">.</span></span></a>
+  <div class="top-actions"><button class="text-button" id="help"><i data-icon="book"></i><span>게임 방법</span></button>
+  <span class="divider"></span><button id="audio" class="icon-button" aria-label="소리 켜기" title="소리 켜기"><i data-icon="mute"></i></button></div>
+</div></header>
+<main class="wrap" id="home">
+  <section class="hero" aria-labelledby="title">
+    <div class="hero-copy"><div class="world-tag"><i data-icon="flag"></i> 점프맵 레이스</div>
+      <h1 id="title">솜사탕<br><span>구름 레이스</span></h1>
+      <p>폭신한 구름을 딛고, 가장 먼저 정상으로!</p>
+      <div class="traits"><span><i data-icon="users"></i> 최대 8명</span><span><i data-icon="timer"></i> 약 90초</span></div>
+    </div>
+    <img class="hero-bunny" src="assets/hero.svg" alt="스카프를 두르고 구름섬을 뛰어넘는 토끼">
+  </section>
+  <div class="setup-grid">
+    <section class="panel rider"><div class="section-title"><i data-icon="bunny"></i><h2>내 토끼</h2></div>
+      <div class="customize"><div class="portrait"><div class="bunny-face" aria-hidden="true"><b></b><b></b><div class="face"><em></em><em></em><small>ω</small></div></div><span id="colorName">딸기</span></div>
+        <div class="identity"><label for="nickname">닉네임</label><input id="nickname" maxlength="12" autocomplete="nickname" placeholder="닉네임 입력" aria-describedby="notice">
+          <fieldset><legend>토끼 색상</legend><div id="swatches" class="swatches"></div></fieldset>
+        </div>
+      </div>
+    </section>
+    <section class="panel play"><div class="section-title"><i data-icon="gamepad"></i><h2>플레이</h2></div>
+      <div class="play-buttons"><button id="create" class="primary"><i data-icon="plus"></i> 방 만들기</button>
+        <button id="join" class="secondary"><i data-icon="key"></i> 코드로 참가</button></div>
+      <div class="play-links"><button id="practice"><i data-icon="shoe"></i> 혼자 연습</button><span></span><button id="spectate"><i data-icon="eye"></i> 관전하기</button></div>
+    </section>
+  </div><p class="notice" id="notice" role="status"></p>
+</main>
+<main class="wrap hidden" id="room"><section class="room-panel panel">
+  <div class="section-title"><i data-icon="flag"></i><h1>레이스 대기실</h1></div>
+  <p class="muted" id="roomInfo"></p><div class="room-code"><div><small>접속 코드</small><strong id="roomCode"></strong></div><button class="icon-button" id="copy" aria-label="접속 코드 복사"><i data-icon="copy"></i></button></div>
+  <div class="room-heading"><h2>참가 토끼</h2><span id="capacity"></span></div><ul id="roster" class="roster"></ul>
+  <div class="room-actions"><button id="start" class="primary"><i data-icon="flag"></i> 레이스 시작</button><button id="leave" class="secondary">나가기</button></div><p id="roomNotice" class="notice" role="status"></p>
+</section></main>
+<main class="wrap hidden race-wrap" id="game">
+  <div class="race-head"><span class="mode-tag" id="modeName"></span><h1>구름 레이스</h1><span class="race-clock"><i data-icon="timer"></i><b id="clock">2:00</b></span></div>
+  <div class="arena"><div class="viewport"><div id="scene"></div><div class="camera-tag" id="cameraTag"></div><div id="danger"></div>
+    <div class="minimap" id="minimap" aria-label="전체 진행도"><i data-icon="flag"></i><div id="mapDots"></div></div>
+    <div id="result" class="result hidden" role="status"><div><img src="assets/winner.svg" alt=""><p id="finishReason"></p><strong id="champion"></strong><p>우승!</p><button id="again" class="primary">다시 하기</button><button id="finishExit" class="secondary">로비로</button></div></div>
+  </div><aside class="score"><div class="section-title"><i data-icon="trophy"></i><h2>실시간 순위</h2></div><ol id="rank"></ol><div id="feed" aria-label="레이스 소식"></div></aside></div>
+  <div id="touch"><div class="direction"><button data-control="left" aria-label="왼쪽"><i data-icon="left"></i></button><button data-control="right" aria-label="오른쪽"><i data-icon="right"></i></button></div><button class="jump" data-control="jump"><i data-icon="up"></i> 점프</button><button id="throw" class="jump hidden"><i data-icon="spark"></i> <span id="throwText">던지기</span></button></div>
+  <div class="game-footer"><span id="controlHint">← → 이동 · Space 점프</span><button id="exitRace">레이스 나가기</button></div>
+</main>
+<dialog id="dialog"><div class="dialog-body"><button class="dialog-close icon-button" aria-label="닫기"><i data-icon="close"></i></button><div id="dialogContent"></div></div></dialog>
+<script src="vendor/rapier.js"></script><script src="vendor/three.min.js"></script>
+<script src="core/race.js"></script><script src="core/bots.js"></script><script src="game/view.js"></script>
+<script src="game/ui.js"></script><script src="game/app.js"></script>
+</body></html>
