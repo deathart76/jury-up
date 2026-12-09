@@ -1,0 +1,73 @@
+{
+  "browser": "158.0.8127.108",
+  "system": "Darwin 24.6.0",
+  "nodeArch": "x64",
+  "viewport": [
+    1280,
+    800
+  ],
+  "deviceScaleFactor": 1,
+  "loadAverage1Min": [
+    48.8125,
+    54.0341796875
+  ],
+  "participants": 8,
+  "floors": 150,
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "frameCount": 1937,
+  "sampleSeconds": 97.85,
+  "meanMs": 50.51,
+  "p95Ms": 133.4,
+  "p99Ms": 1016.6,
+  "maxMs": 5033.2,
+  "over50Ms": 143,
+  "gameCallbackMeanMs": 25.54,
+  "gameCallbackP95Ms": 84.7,
+  "gameCallbackMaxMs": 4866,
+  "firstGameCallbackMs": 5407.8,
+  "worstCallbacks": [
+    {
+      "frame": 1,
+      "simulationSeconds": 0,
+      "callbackMs": 5407.8,
+      "drawMs": 5337.7,
+      "rulesAndSnapshotMs": 0,
+      "otherMs": 70.1
+    },
+    {
+      "frame": 2,
+      "simulationSeconds": 0,
+      "callbackMs": 4866,
+      "drawMs": 4283.9,
+      "rulesAndSnapshotMs": 418.1,
+      "otherMs": 164
+    },
+    {
+      "frame": 10,
+      "simulationSeconds": 0.5,
+      "callbackMs": 3171.7,
+      "drawMs": 2592.8,
+      "rulesAndSnapshotMs": 231.9,
+      "otherMs": 347
+    },
+    {
+      "frame": 4,
+      "simulationSeconds": 0.1,
+      "callbackMs": 2362.2,
+      "drawMs": 1031.7,
+      "rulesAndSnapshotMs": 953.6,
+      "otherMs": 376.9
+    },
+    {
+      "frame": 3,
+      "simulationSeconds": 0.1,
+      "callbackMs": 1843.7,
+      "drawMs": 1375.2,
+      "rulesAndSnapshotMs": 199.4,
+      "otherMs": 269.1
+    }
+  ],
+  "winner": "연습 토끼 1",
+  "reason": "GOAL 첫 도착",
+  "consoleErrors": []
+}
