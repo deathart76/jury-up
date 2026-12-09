@@ -61,9 +61,13 @@ function simulate(core, seed) {
     const final = race.snapshot();
     const secondHalf = final.time / 2;
     const first = leaders.findLast(change => change.time <= secondHalf);
+    const finalStretch = leaders.findLast(change => change.time <= final.time - 30);
     const finishes = [...crowd.values()];
+    const outTimes = finishes.filter(p => p.outAt !== null).map(p => p.outAt);
     return {
       seed, mapValid, duration: final.time, winner: final.winner, reason: final.reason,
+      firstOut: outTimes.length ? Math.min(...outTimes) : null,
+      finalStretchChange: !!finalStretch && final.winner != null && finalStretch.id !== final.winner,
       earlyOut, climax: climax || final.climax, midpointChange: !!first && !!final.winner && first.id !== final.winner,
       regained: leaders.some(change => change.time > secondHalf && change.id === final.winner),
       stuns: finishes.reduce((sum, p) => sum + p.stuns.length, 0),
@@ -93,6 +97,7 @@ function summarize(games) {
   const within = durations.filter(t => t >= 60 - 1e-7 && t <= 120 + 1e-7).length;
   const ordered = [...games].sort((a,b) => a.seed - b.seed);
   const totalStuns = sum("stuns");
+  const firstOuts = games.map(g => g.firstOut).filter(t => t !== null).sort((a,b) => a-b);
   return {
     games: n, firstSeed: ordered[0].seed, lastSeed: ordered[n - 1].seed,
     controllerSha256: createHash("sha256").update(readFileSync(resolve(__dirname, "../core/bots.js"))).digest("hex"),
@@ -109,6 +114,9 @@ function summarize(games) {
       return { bot: i, ...profile, wins: count, winPct: ratio(count,n) };
     }),
     earlyOutPct: ratio(sum("earlyOut"), n), climaxPct: ratio(sum("climax"), n),
+    gamesWithEliminations: firstOuts.length,
+    firstEliminationMedianSeconds: firstOuts.length ? round(firstOuts[Math.floor((firstOuts.length - 1) / 2)]) : null,
+    leader30SecondsBeforeFinishDifferentFromWinnerPct: ratio(sum("finalStretchChange"), n),
     midpointLeaderDifferentFromWinnerPct: ratio(sum("midpointChange"), n),
     winnerTookOrRetookLeadAfterMidpointPct: ratio(sum("regained"), n),
     throws: sum("throws"), totalStuns, stunsPerGame: round(totalStuns/n),
