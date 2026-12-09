@@ -325,7 +325,7 @@
           upstream = c;
           c.on('open', () => send(c, { k: 'hello', v: version, watch: !hooks.p, ...hooks.p }));
           c.on('data', receive);
-          c.on('error', () => fail(errors.webrtc));
+          c.on('error', () => fail(joined ? '방장과의 연결이 종료됐어요. 새 방을 만들어 주세요.' : errors.webrtc));
           c.on('close', () =>
             fail(joined ? '방장과의 연결이 종료됐어요. 새 방을 만들거나 다시 입장해 주세요.' : errors.webrtc),
           );

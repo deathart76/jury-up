@@ -1,0 +1,99 @@
+{
+  "complete": true,
+  "room": {
+    "codeLength": 4,
+    "players": 2,
+    "spectators": 1,
+    "duplicateColorRejected": true
+  },
+  "push": {
+    "rttAddedMs": 150,
+    "threeViewsShowFall": true,
+    "run": "별도 로컬 3탭 접촉 재현",
+    "final": {
+      "winner": "host",
+      "ranks": [
+        "host",
+        "p-4298e7a0-ec54-4201-a0c6-7a903cb25586"
+      ],
+      "names": [
+        "구름별",
+        "달토끼"
+      ],
+      "reason": "eliminated",
+      "time": 25.066666666666666
+    }
+  },
+  "naturalRound": {
+    "run": "2026-12-09T10:18:40.097Z",
+    "untouchedSpawns": [
+      {
+        "id": "host",
+        "x": 0.85,
+        "y": 0.44,
+        "peak": 0
+      },
+      {
+        "id": "p-7b5e55a3-abcd-4ba3-86de-90aa4057adf7",
+        "x": -0.85,
+        "y": 0.44,
+        "peak": 0
+      }
+    ],
+    "final": {
+      "winner": "host",
+      "ranks": [
+        "host",
+        "p-7b5e55a3-abcd-4ba3-86de-90aa4057adf7"
+      ],
+      "names": [
+        "구름별",
+        "달토끼"
+      ],
+      "reason": "eliminated",
+      "time": 20.966666666666665
+    }
+  },
+  "final": {
+    "winner": "host",
+    "ranks": [
+      "host",
+      "p-7b5e55a3-abcd-4ba3-86de-90aa4057adf7"
+    ],
+    "names": [
+      "구름별",
+      "달토끼"
+    ],
+    "reason": "eliminated",
+    "time": 20.966666666666665
+  },
+  "rematch": true,
+  "throw": {
+    "sameEventAndTimers": true,
+    "namePairShown": true,
+    "cooldownButton": true,
+    "display": {
+      "text": "다시 던지기 0.9초",
+      "disabled": true
+    },
+    "from": "host",
+    "to": "p-7b5e55a3-abcd-4ba3-86de-90aa4057adf7",
+    "t": 0.6333333333333333,
+    "stunUntil": 0.8833333333333333,
+    "cooldownUntil": 7.1,
+    "label": true,
+    "out": true,
+    "run": "2026-12-09T10:18:40.097Z"
+  },
+  "hostExit": [
+    "방장 화면에서 응답이 없어요. 새 방에서 다시 시작해 주세요.",
+    "방장 화면에서 응답이 없어요. 새 방에서 다시 시작해 주세요."
+  ],
+  "hostExitCheck": {
+    "run": "2026-12-09T10:23:36.424Z",
+    "phaseWhenClosed": "racing",
+    "rttAddedMs": 0,
+    "observedWithinSeconds": 52.389
+  },
+  "consoleErrors": []
+}

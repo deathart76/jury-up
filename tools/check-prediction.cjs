@@ -26,6 +26,14 @@ async function check() {
     const reconciled = controller.frame(authoritative, race.map, 'self', performance.now() + 800);
     assert.ok(Math.abs(reconciled.players[0].y - authoritative.players[0].y) < 0.0001);
     controller.clear();
+    controller.receive(first,0,race.map,'self');
+    const held={move:1,jump:false};
+    for(let i=1;i<=12;i++)controller.tick(held,first,race.map,'self',i);
+    const limited=controller.frame(first,race.map,'self',performance.now()).players[0].x;
+    controller.tick(held,first,race.map,'self',13);
+    assert.equal(controller.frame(first,race.map,'self',performance.now()).players[0].x,limited,
+      '확인되지 않은 입력 12틱을 넘어서면 위치 예측을 멈춰야 함');
+    controller.clear();
     console.log('통과: 방장 응답 전 첫 틱에 이동·점프 표시, 확인된 입력 재적용 방지, 방장 좌표로 수렴');
   } finally {
     race.dispose();

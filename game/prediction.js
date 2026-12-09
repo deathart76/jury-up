@@ -94,9 +94,8 @@
     stamp = performance.now();
   }
   function tick(cmd, s, map, id, seq) {
-    if (!body || !id || !body.alive) return;
+    if (!body || !id || !body.alive || pending.length >= 12 || performance.now() - stamp > 400) return;
     pending.push({ ...cmd, seq });
-    if (pending.length > 12) pending.shift();
     const grounded=body.grounded;
     advance(body, cmd, s, map);
     return grounded && !body.grounded && body.vy>3;
