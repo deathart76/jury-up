@@ -24,18 +24,37 @@
     return slab;
   }
 
-  function cameraSubject(state, opts) {
+  function isAtRisk(p, state, map) {
+    if (!p.alive || state.phase !== 'racing') return false;
+    if (p.y - state.collapseY < 3.3 && state.time > 23) return true;
+    if (p.windUntil > state.time && Math.abs(p.x) > map.width / 2 - 2) return true;
+    if (p.grounded || p.vy > -3) return false;
+    const rules = global.HopCore.RULES;
+    const feet = p.y - rules.halfHeight;
+    const level = Math.min(map.levels.length-1, Math.floor(feet / rules.spacing));
+    for (let n=level; n>=Math.max(0,level-2); n--) {
+      const drop = feet - map.levels[n][0].y;
+      const arrival = (p.vy + Math.sqrt(p.vy*p.vy+2*rules.gravity*drop)) / rules.gravity;
+      const footX = p.x + p.vx*Math.min(arrival,.45);
+      if (map.levels[n].some(platform=>platform.collapseAt>state.time+arrival &&
+          Math.abs(footX-global.HopCore.platformX(platform,state.time+arrival,state.climax))<platform.w/2+.2)) return false;
+    }
+    return true;
+  }
+
+  function cameraSubject(state, opts, map) {
+    const winner = state.players.find(p => p.id === state.winner);
+    if (state.phase === 'finished' && winner) return { player: winner, reason: '우승' };
     const self = state.players.find(p => p.id === opts.localId);
     if (!opts.spectator && self?.alive) return { player: self, reason: '내 토끼' };
     const living = state.players.filter(p => p.alive);
     const front = state.players.find(p => p.id === state.ranks[0] && p.alive) ||
       living.reduce((a, b) => !a || b.y > a.y ? b : a, null);
-    const winner = state.players.find(p => p.id === state.winner);
-    if (state.phase === 'finished' && winner) return { player: winner, reason: '우승' };
     if (!front) return { player: self || state.players[0], reason: '결과' };
-    const danger = living.filter(p => p.id !== front.id && (p.vy < -3 || (state.time >= 24 && p.y - state.collapseY < 4)))
+    const danger = living.filter(p => p.id !== front.id && isAtRisk(p,state,map))
       .sort((a, b) => (a.y + a.vy * .4) - (b.y + b.vy * .4))[0];
-    const target = Math.floor(state.time) % 9 >= 6 && danger;
+    const urgent = danger && !danger.grounded && danger.y-state.collapseY < 3.8;
+    const target = (urgent || Math.floor(state.time) % 9 >= 6) && danger;
     return { player: target || front, reason: target ? '위기' : '선두' };
   }
 
@@ -57,6 +76,12 @@
     canvas.setAttribute('aria-label', '구름 사이를 오르는 토끼 점프 레이스');
     canvas.style.cssText = 'display:block;width:100%;height:100%;position:absolute;inset:0';
     layer.appendChild(canvas);
+    const glow = document.createElement('div');
+    glow.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;box-shadow:inset 0 0 clamp(25px,5vw,85px) #cf4e81aa;transition:opacity 1s';
+    layer.appendChild(glow);
+    const motion = !global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const confetti = ['#ffd776','#92d7bb','#ff92a9','#c6aff3','#fff2c7'];
+    let finishStarted = null;
     const labels = new Map(), scene = new T.Scene();
     const camera = new T.OrthographicCamera(-10, 10, 7, -7, .1, 150);
     scene.add(new T.HemisphereLight(0xfff8ee, 0xf4ccdf, 1.72));
@@ -67,7 +92,7 @@
     const mat = new T.MeshLambertMaterial({ color: 0xffffff });
     const unlit = new T.MeshBasicMaterial({ color: 0xffffff });
     const dot = new T.Object3D(), point = new T.Vector3();
-    const slab = roundedSlab(T), ball = new T.SphereGeometry(1, 14, 9);
+    const slab = roundedSlab(T), ball = new T.SphereGeometry(1, 11, 7);
     const tile = mat.clone();
     let waferTexture = null, disposed = false;
     if (location.protocol !== 'file:') {
@@ -81,16 +106,19 @@
       const mesh = new T.InstancedMesh(geometry, material, limit);
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      mesh.setColorAt(0, new T.Color(0xffffff));
+      mesh.instanceColor.setUsage(T.DynamicDrawUsage);
       mesh.count = 0; scene.add(mesh);
       batches.set(key, { mesh, limit, used: 0 });
     }
-    batch('ball', ball, mat, 2500);
+    batch('ball', ball, mat, 1400);
     batch('ink', ball, unlit, 600);
-    batch('slab', slab, mat, 512);
+    batch('slab', slab, mat, 320);
     batch('wafer', slab, tile, 128);
-    batch('gem', new T.OctahedronGeometry(1), mat, 180);
+    batch('gem', new T.OctahedronGeometry(1), mat, 320);
     batch('ring', new T.TorusGeometry(1, .12, 7, 22), mat, 90);
     batch('stick', new T.CylinderGeometry(1, 1, 1, 9), mat, 140);
+    renderer.compile(scene,camera);
     const tint = new T.Color();
     let depthOffset = 0;
     function parse(color) {
@@ -110,12 +138,13 @@
     }
     let map = null, camX = 0, camY = null, camReason = '', focusId = null, focusLock = 0;
     let width = 1, height = 1, halfY = 6, halfX = 9;
+    const occupied = [], usedLabels = new Set();
     let previousTime = 0;
     function resize() {
       width = Math.max(1, layer.clientWidth);
       height = Math.max(1, layer.clientHeight);
       const ratio = width / height;
-      halfY = clamp(8.9 / ratio, 4.6, 8.2);
+      halfY = clamp(8.9 / ratio, 4.6, ratio < .9 ? 6.9 : 8.2);
       halfX = halfY * ratio;
       camera.left = -halfX; camera.right = halfX;
       camera.top = halfY; camera.bottom = -halfY;
@@ -125,7 +154,7 @@
     const observer = new ResizeObserver(resize);
     observer.observe(container); resize();
     function setMap(nextMap) {
-      map = nextMap; camY = null; focusId = null; focusLock = 0; previousTime = 0;
+      map = nextMap; finishStarted = null; camY = null; focusId = null; focusLock = 0; previousTime = 0;
       for (const el of labels.values()) el.remove();
       labels.clear();
     }
@@ -141,8 +170,18 @@
       label.style.fontWeight = emphatic ? '900' : '700';
       point.set(x, y, .2).project(camera);
       if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return;
+      const radius = Math.min(60, 5 + Array.from(value).length*5.8);
+      const px = clamp(Math.round((point.x + 1) * width / 2),radius+2,width-radius-2);
+      let py = Math.round((1-point.y) * height / 2);
+      // 토끼가 같은 발판에 몰리면 이름표 세 줄까지 쌓고 나머지는 순위표에서 확인한다.
+      const free = y => !occupied.some(other => Math.abs(other.x-px) < radius+other.radius && Math.abs(other.y-y) < 17);
+      const row = [py,py-18,py-36].find(y=>y>15 && free(y));
+      if(row===undefined && !emphatic)return;
+      py=row ?? py;
+      occupied.push({x:px,y:py,radius});
+      usedLabels.add(key);
       label.style.display = 'block';
-      label.style.transform = `translate(${Math.round((point.x + 1) * width / 2)}px,${Math.round((1-point.y) * height / 2)}px) translate(-50%,-100%)`;
+      label.style.transform = `translate(${px}px,${py}px) translate(-50%,-100%)`;
     }
     function platform(p, x, t, warn) {
       const [base, trim, top] = colors[p.kind] || colors.cloud;
@@ -185,11 +224,17 @@
         for (const side of [-1, 1]) piece('gem', '#eee7ff', x + side*w*.37, y-.34, .54, .12, .067, .018);
       }
       if (p.kind === 'goal') {
-        const flagX = x + Math.min(w*.35, 1.2);
-        piece('stick', '#c9908e', flagX, y+1.13, -.34, .044, 2.27, .044);
-        piece('ball', '#ffcf69', flagX, y+2.32, -.34, .13);
-        piece('slab', '#eb7694', flagX+.47, y+1.9, -.34, 1, .58, .057);
-        tag('goal', '★ GOAL', flagX+.45, y+1.72, '#df9a78', true);
+        for (const side of [-1, 1]) {
+          const post = x+side*w*.48;
+          piece('stick', '#bd8a88', post, y+1.13, -.34, .051, 2.27, .051);
+          piece('ball', '#ffcc6f', post, y+2.32, -.34, .135);
+        }
+        piece('slab','#fff0d4',x,y+2.04,-.34,w*.96,.39,.06);
+        for(let column=0;column<18;column++){
+          const blockX=x+w*.96*((column+.5)/18-.5);
+          piece('slab','#e783a0',blockX,y+1.947+(column%2)*.185,-.295,w*.96/18,.175,.022);
+        }
+        tag('goal', '★ GOAL', x, y+2.27, '#df9a78', true);
       }
     }
     function bunny(p, t, isLocal, isFront) {
@@ -268,12 +313,12 @@
     }
     function render(s, opts = {}) {
       if (!s || !map || disposed) return;
+      occupied.length = 0; usedLabels.clear();
       for (const b of batches.values()) b.used = 0;
-      for(const label of labels.values()) label.style.display='none';
       const t = s.time;
       const dt = clamp(opts.dt || (t - previousTime) || 1/60, .001, .1);
       previousTime = t;
-      let {player, reason} = cameraSubject(s, opts);
+      let {player, reason} = cameraSubject(s, opts, map);
       if (!player) return;
       const current = s.players.find(p=>p.id===focusId);
       if (opts.spectator && player.id !== focusId && current?.alive && t < focusLock && s.phase !== 'finished') {
@@ -283,7 +328,7 @@
       if (changed) focusLock = t + 2;
       focusId = player.id; camReason=reason;
       const aimY = Math.max(halfY*.53, player.y+halfY*.30);
-      const span = Math.max(0, (map.width || 18)/2 - halfX+.45);
+      const span = Math.max(0, global.HopCore.sideLimit(map,t) - halfX + .95);
       const aimX = clamp(player.x * .9, -span, span);
       const smoothing = 1 - Math.exp(-dt*9);
       if(camY===null || (changed && Math.abs(camY-aimY)>halfY*1.8)) {
@@ -294,11 +339,35 @@
       const bottom = camY-halfY-1.8, top=camY+halfY+1.8;
       const visible=(x,y,r=0)=>y>=bottom-r && y<=top+r && Math.abs(x-camX)<=halfX+1.4+r;
       depthOffset = 0;
-      for (const p of map.platforms) {
-        if(p.y<bottom || p.y>top || t>=p.collapseAt)continue;
-        const x=global.HopCore.platformX(p,t,s.climax);
-        if (Math.abs(x-camX)>halfX+p.w/2+.8) continue;
-        platform(p,x,t,p.collapseAt-t<2);
+      const spacing = global.HopCore.RULES.spacing;
+      const firstLevel = Math.max(0,Math.ceil(bottom/spacing));
+      const lastLevel = Math.min(map.levels.length-1,Math.floor(top/spacing));
+      for (let level=firstLevel;level<=lastLevel;level++) {
+        for (const p of map.levels[level]) {
+          if(t>=p.collapseAt)continue;
+          const x=global.HopCore.platformX(p,t,s.climax);
+          if (Math.abs(x-camX)>halfX+p.w/2+.8) continue;
+          platform(p,x,t,p.collapseAt-t<2);
+        }
+      }
+      if (s.climax) {
+        glow.style.opacity = motion ? String(.53 + .15*Math.sin(t*2.2)) : '.57';
+      } else { glow.style.opacity = '0'; }
+      if (s.phase === 'finished' && motion) {
+        if (finishStarted === null) finishStarted = performance.now();
+        const age = (performance.now()-finishStarted)/1000;
+        if (age < 5.5) {
+          depthOffset = .9;
+          for(let i=0; i<72; i++) {
+            const wave = ((i * .61803398) % 1) * 2 - 1;
+            const fall = age * (1.45 + (i%7) * .19) - (i%13)*.35;
+            const x = camX + wave*halfX + .26*Math.sin(i + age*3);
+            const y = camY + halfY*.94 - fall;
+            if(y > top || y < bottom) continue;
+            piece('gem', confetti[i%confetti.length], x,y,1,.065,.13,.029,age*3+i,age+i);
+          }
+          depthOffset = 0;
+        }
       }
       // 붕괴가 시작된 뒤 실제 소실 경계에만 솜사탕 안개를 그린다.
       if(t>=24 && s.collapseY>-10 && s.collapseY>bottom-1 && s.collapseY<top) {
@@ -317,10 +386,17 @@
         piece('ball','#ffc9d7',x-.085,y+.026,.19,.101,.134,.10);
         piece('ink','#ffe8e6',x-.032,y+.103,.301,.043,.032,.012);
       }
-      for(const p of s.players) if(visible(p.x,p.y)) bunny(p,t,p.id===opts.localId,p.id===s.ranks[0] && s.players.length>1);
+      const first = s.players.find(p=>p.id===focusId);
+      if(first && visible(first.x,first.y)) bunny(first,t,first.id===opts.localId,first.id===s.ranks[0] && s.players.length>1);
+      for(const p of s.players) if(p!==first && visible(p.x,p.y)) bunny(p,t,p.id===opts.localId,p.id===s.ranks[0] && s.players.length>1);
+      for(const [key,label] of labels) if(!usedLabels.has(key)) label.style.display='none';
       for(const b of batches.values()){
         b.mesh.count=b.used;
-        if(b.used){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;}
+        if(!b.used) continue;
+        b.mesh.instanceMatrix.addUpdateRange(0,b.used*16);
+        b.mesh.instanceColor.addUpdateRange(0,b.used*3);
+        b.mesh.instanceMatrix.needsUpdate=true;
+        b.mesh.instanceColor.needsUpdate=true;
       }
       renderer.render(scene,camera);
     }
@@ -330,9 +406,9 @@
       for(const b of batches.values()){geometries.add(b.mesh.geometry);b.mesh.dispose();}
       for(const geometry of geometries) geometry.dispose();
       if(waferTexture) waferTexture.dispose();
-      mat.dispose();unlit.dispose();tile.dispose();renderer.dispose();layer.remove();
+      mat.dispose();unlit.dispose();tile.dispose();renderer.dispose();renderer.forceContextLoss();layer.remove();
     }
     return {setMap,render,dispose,get focusId(){return focusId;},get cameraReason(){return camReason;}};
   }
-  global.HopView=Object.freeze({create});
+  global.HopView=Object.freeze({create,isAtRisk});
 })(globalThis);
