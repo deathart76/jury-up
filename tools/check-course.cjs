@@ -1,0 +1,106 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+globalThis.RAPIER = require('../vendor/rapier.js');
+const core = require('../core/race.js');
+const {halfHeight, halfWidth} = core.RULES;
+const roster = [{id:'trial',name:'연습 토끼',color:'#ffa6c5'}];
+
+function sphere(x,y,vy) {
+  return {x,y,vx:0,vy,grounded:false,platformId:null,shieldUntil:999};
+}
+function checkGeometry(map) {
+  const gates = [...new Set(map.barriers.map(b => b.level))];
+  assert.equal(gates[0],6);
+  const first = map.barrierRows[gates[0]];
+  assert.ok(first.every(b=>b.kind==='wafer'),'시범 구간에는 움직이는 문짝이 없다');
+  const solid=first[1], underside=solid.y-solid.h/2-halfHeight;
+  for(const vy of [10.8,20.8,37]) {
+    const old=underside-.16, p=sphere(solid.x,old+vy*core.DT,vy);
+    assert.equal(core.clipBarriers(map,1,solid.x,old,p), true);
+    assert.equal(p.y,underside);
+    assert.equal(p.vy,0,'보호 중의 충전 점프도 표면에서 멈춘다');
+  }
+  const tile=map.levels[gates[0]+1][0],open=sphere(tile.x,underside+.7,26);
+  assert.equal(core.clipBarriers(map,1,tile.x,underside-.16,open), false,'뚫린 틈으로 상승');
+  const moving=map.barriers.find(b=>b.kind==='shutter'),row=map.levels[moving.level+1];
+  const alternate=row[1].x, y=moving.y-moving.h/2-halfHeight;
+  let blocked=false,clear=false;
+  for(let n=1;n<=140;n++) {
+    const t=n*core.DT,p=sphere(alternate,y+.2,14);
+    if(core.clipBarriers(map,t,alternate,y-.15,p))blocked=true;else clear=true;
+  }
+  assert.ok(blocked&&clear,'같은 위치에서 문짝이 닫힐 때와 열릴 때 결과가 다르다');
+
+  const midway=gates.find(l=>gates.includes(l+4));
+  assert.ok(midway,'중반부터 서로 반대 방향 틈이 연이어 나와야 한다');
+  const a=map.barrierRows[midway][0], b=map.barrierRows[midway+4][0];
+  for(let x=-11;x<=11;x+=.10) {
+    let blocks=0;
+    for(const gate of [a,b]) {
+      const bottom=gate.y-gate.h/2-halfHeight;
+      if(core.clipBarriers(map,0.7,x,bottom-.06,sphere(x,bottom+.8,30)))blocks++;
+    }
+    assert.ok(blocks>0,'연속 가림막을 제자리 수직 점프로 한 번에 넘을 수 없다');
+  }
+  const last=map.barrierRows[gates.at(-1)];
+  const narrowGap=last[1].x-last[1].w/2-(last[0].x+last[0].w/2);
+  const firstGap=first[1].x-first[1].w/2-(first[0].x+first[0].w/2);
+  assert.ok(narrowGap<firstGap,'마지막 구간에서 틈이 좁아진다');
+
+  const sealed={...map,barriers:[...map.barriers,{...solid,x:0,w:map.width+8}]};
+  assert.equal(core.validateMap(sealed),false,'몸통이 빠져나갈 틈이 없는 코스는 거절한다');
+  assert.equal(core.validateMap({...map,limit:3}),false,'제한 시간 안에 달성할 수 없는 경로도 거절한다');
+  const tiny={...map,barriers:[...map.barriers.filter(b=>b.level!==gates[0]),
+    {...solid,x:-6.16,w:12},{...solid,x:6.16,w:12}]};
+  assert.ok(0.32<halfWidth*2);
+  assert.equal(core.validateMap(tiny),false,'점만 통과하는 가는 틈도 거절한다');
+}
+function checkWorld(mode) {
+  const r=core.createRace(19,roster,mode);
+  try {
+    const map=r.map, first=map.barrierRows[6][1],pad=map.levels[6][0],p=r.players[0];
+    const x=first.x,y=pad.y+halfHeight;
+    Object.assign(p,{x,y,vx:0,vy:0,grounded:true,platformId:pad.id,springUntil:100,springJump:28,shieldUntil:100});
+    const body=r.bodies.get(p.id);
+    body.setTranslation({x,y},true);
+    const bottom=first.y-first.h/2-halfHeight;
+    let highest=y;
+    for(let i=0;i<25;i++){r.step({trial:{jump:true}});highest=Math.max(highest,p.y);}
+    assert.ok(Math.abs(highest-bottom)<0.015,'실제 Rapier 월드의 빠른 상승도 천장에 닿아 멈춘다');
+    const last=map.levels.at(-1)[0];
+    const winner=core.createRace(88,roster,mode);
+    try {
+      const q=winner.players[0],goal=winner.map.levels.at(-1)[0];
+      Object.assign(q,{x:0,y:goal.y,vx:0,vy:0,grounded:false,platformId:null});
+      winner.bodies.get(q.id).setTranslation({x:0,y:q.y},true);
+      winner.step({});
+      assert.equal(winner.reason,'goal');
+    }finally{winner.dispose();}
+    assert.equal(last.level,map.levels.length-1);
+    r.tick=Math.round(map.limit/core.DT)-1;
+    Object.assign(p,{x:-8,y:map.goalY+5,vx:0,vy:0,grounded:false,platformId:null});
+    body.setTranslation({x:p.x,y:p.y},true);body.setLinvel({x:0,y:0},true);
+    r.step({});
+    assert.equal(r.reason,'timeout');assert.equal(r.time,map.limit);
+    return {mode,floors:last.level,limit:map.limit,gateCount:new Set(map.barriers.map(b=>b.level)).size};
+  }finally{r.dispose();}
+}
+(async()=>{
+  await RAPIER.init();
+  const results=[];
+  for(const mode of ['race','practice']){
+    checkGeometry(core.generateMap(17,mode));
+    const sample=checkWorld(mode);
+    let failures=0, regenerated=0, maxRetries=0;
+    for(let seed=1;seed<=1000;seed++){
+      const map=core.generateMap(seed,mode);
+      if(!core.validateMap(map))failures++;
+      if(map.retries)regenerated++;
+      maxRetries=Math.max(maxRetries,map.retries);
+    }
+    assert.equal(failures,0);
+    results.push({...sample,seeds:1000,invalid:failures,regenerated,maxRetries});
+  }
+  console.log('천장·움직이는 문·반대 방향 연속 틈·강한 점프·보호막·닫힌 코스 검증 통과',JSON.stringify(results));
+})().catch(error=>{console.error(error);process.exitCode=1;});

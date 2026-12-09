@@ -6,44 +6,48 @@
   "invalidMaps": 0,
   "noWinner": 0,
   "duration": {
-    "min": 68.4,
-    "p05": 78.533,
-    "median": 90.133,
-    "p95": 103.767,
-    "max": 117.267,
-    "inRangeCount": 1000,
-    "inRangePct": 100,
+    "targetRangeSeconds": [
+      240,
+      300
+    ],
+    "min": 212.533,
+    "p05": 269,
+    "median": 291.867,
+    "p95": 300,
+    "max": 300,
+    "inRangeCount": 998,
+    "inRangePct": 99.8,
     "bins": [
       {
-        "label": "<60",
-        "count": 0
+        "label": "<240",
+        "count": 2
       },
       {
-        "label": "60–74.99",
-        "count": 15
+        "label": "240–254.99",
+        "count": 5
       },
       {
-        "label": "75–89.99",
-        "count": 471
+        "label": "255–269.99",
+        "count": 45
       },
       {
-        "label": "90–104.99",
-        "count": 477
+        "label": "270–284.99",
+        "count": 240
       },
       {
-        "label": "105–120",
-        "count": 37
+        "label": "285–300",
+        "count": 708
       },
       {
-        "label": ">120",
+        "label": ">300",
         "count": 0
       }
     ]
   },
   "outcomes": {
-    "goal": 999,
-    "timeout": 0,
-    "eliminated": 1
+    "goal": 726,
+    "timeout": 258,
+    "eliminated": 16
   },
   "skills": [
     {
@@ -57,64 +61,64 @@
       "bot": 1,
       "reactionMs": 126,
       "timingErrorMs": 26,
-      "wins": 149,
-      "winPct": 14.9
+      "wins": 144,
+      "winPct": 14.4
     },
     {
       "bot": 2,
       "reactionMs": 171,
       "timingErrorMs": 38,
-      "wins": 126,
-      "winPct": 12.6
+      "wins": 122,
+      "winPct": 12.2
     },
     {
       "bot": 3,
       "reactionMs": 217,
       "timingErrorMs": 50,
-      "wins": 91,
-      "winPct": 9.1
+      "wins": 73,
+      "winPct": 7.3
     },
     {
       "bot": 4,
       "reactionMs": 263,
       "timingErrorMs": 62,
-      "wins": 78,
-      "winPct": 7.8
+      "wins": 48,
+      "winPct": 4.8
     },
     {
       "bot": 5,
       "reactionMs": 309,
       "timingErrorMs": 74,
-      "wins": 112,
-      "winPct": 11.2
+      "wins": 61,
+      "winPct": 6.1
     },
     {
       "bot": 6,
       "reactionMs": 354,
       "timingErrorMs": 86,
-      "wins": 112,
-      "winPct": 11.2
+      "wins": 151,
+      "winPct": 15.1
     },
     {
       "bot": 7,
       "reactionMs": 400,
       "timingErrorMs": 98,
-      "wins": 117,
-      "winPct": 11.7
+      "wins": 186,
+      "winPct": 18.6
     }
   ],
   "earlyOutPct": 0,
-  "climaxPct": 100,
-  "gamesWithEliminations": 404,
-  "firstEliminationMedianSeconds": 47.933,
-  "leader30SecondsBeforeFinishDifferentFromWinnerPct": 83.9,
-  "midpointLeaderDifferentFromWinnerPct": 86,
-  "winnerTookOrRetookLeadAfterMidpointPct": 100,
-  "throws": 3544,
-  "totalStuns": 1233,
-  "stunsPerGame": 1.233,
-  "maxStunsOnOnePlayer": 5,
-  "stunsThenOutWithin3s": 10,
-  "stunsThenOutPct": 0.81,
+  "climaxPct": 93.6,
+  "gamesWithEliminations": 425,
+  "firstEliminationMedianSeconds": 69.7,
+  "leader30SecondsBeforeFinishDifferentFromWinnerPct": 80.5,
+  "midpointLeaderDifferentFromWinnerPct": 81.2,
+  "winnerTookOrRetookLeadAfterMidpointPct": 99.9,
+  "throws": 16049,
+  "totalStuns": 6159,
+  "stunsPerGame": 6.159,
+  "maxStunsOnOnePlayer": 23,
+  "stunsThenOutWithin3s": 27,
+  "stunsThenOutPct": 0.44,
   "stunsDuringProtection": 0
 }

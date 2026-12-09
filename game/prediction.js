@@ -22,7 +22,7 @@
     p.vx = horizontal(p.vx - wind, command.move, stunned) + wind;
     if (p.grounded && command.jump && !stunned) {
       p.vy =
-        (t < p.springUntil ? p.springJump : RULES.jump) + HopCore.chargeBonus(t, (p.contactTime || 0) + DT);
+        (t < p.springUntil ? p.springJump : RULES.jump) + HopCore.chargeBonus(t, (p.contactTime || 0) + DT, map.mode);
       p.grounded = false;
     }
     const oldX = p.x, oldY = p.y;

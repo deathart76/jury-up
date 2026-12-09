@@ -92,25 +92,36 @@
   }
 
   // 정지 궤도 증명에서는 발판·문짝이 움직이는 양 극단과 토끼의 몸통 여유를 모두 차감한다.
-  function openColumn(prev,next,barriers) {
-    const margin=halfWidth+0.05;
-    const left=Math.max(prev.x-prev.w/2+prev.amplitude,next.x-next.w/2+next.amplitude)+margin+0.17;
-    const right=Math.min(prev.x+prev.w/2-prev.amplitude,next.x+next.w/2-next.amplitude)-margin-0.17;
-    if(left>right)return false;
-    let floor=left;
-    for(const [a,b] of barriers) {
-      if(b<floor)continue;
-      if(a>floor)return true;
-      floor=Math.max(floor,b);
-      if(floor>=right)return false;
+  function nearestColumn(left,right,position,occupied) {
+    let best;
+    function consider(lo,hi) {
+      if(hi-lo<0.025)return;
+      const x=clamp(position,lo+0.01,hi-0.01);
+      if(best===undefined||Math.abs(x-position)<Math.abs(best-position))best=x;
     }
-    return floor<right;
+    for(const [a,b] of occupied) {
+      if(b<=left)continue;
+      consider(left,Math.min(right,a));
+      left=Math.max(left,b);
+      if(left>=right)break;
+    }
+    consider(left,right);
+    return best;
+  }
+
+  // 정지 출발·정지 착지까지 가속과 제동을 모두 포함한다.
+  function travelSeconds(distance) {
+    if(distance<0.01)return 0;
+    const cruiseDistance=RULES.speed**2/RULES.acceleration;
+    return distance<cruiseDistance ? 2*Math.sqrt(distance/RULES.acceleration) :
+      distance/RULES.speed+RULES.speed/RULES.acceleration;
   }
 
   function validateMap(map) {
     if(!map?.levels?.length || !Array.isArray(map.barriers))return false;
     const rows=groupBarriers(map), normal=RULES.jump, charged=normal+10;
     const times=new Float64Array(map.platforms.length).fill(Infinity);
+    const landingX=new Float64Array(map.platforms.length);
     for(const p of map.levels[0])if(p.kind==='start')times[p.id]=0;
     const columns=(from,to)=>{
       const occupied=[];
@@ -126,13 +137,12 @@
     for(let i=1;i<map.levels.length;i++) {
       const nextRow=map.levels[i];
       if(!nextRow.length)return false;
-      for(const stride of [1,3,4]) {
+      for(const stride of [1,5]) {
         if(i<stride)continue;
         const prevRow=map.levels[i-stride],low=prevRow[0].y,dy=nextRow[0].y-low;
         const velocity=stride===1?normal:charged;
         if(dy<=0 || dy+0.15>=velocity**2/(2*RULES.gravity))continue;
         const flight=(velocity+Math.sqrt(velocity**2-2*RULES.gravity*dy))/RULES.gravity;
-        const travel=RULES.speed*(flight-2*dt)-RULES.speed**2/(2*RULES.acceleration);
         // 준비 발판은 전폭이다. 두 발이 넘어간 뒤 머리가 천장에 닿아도 착지한다.
         const staging=nextRow.length===1 && nextRow[0].w>=18;
         const high=staging?nextRow[0].y+2*halfHeight+0.06:low+velocity**2/(2*RULES.gravity)+2*halfHeight;
@@ -140,14 +150,28 @@
         for(const prev of prevRow) {
           if(!Number.isFinite(times[prev.id]))continue;
           for(const next of nextRow) {
-            const gap=Math.abs(next.x-prev.x)+next.amplitude+prev.amplitude+0.34-(next.w+prev.w)/2+2*halfWidth;
-            if(gap>travel || (occupied.length && !openColumn(prev,next,occupied)))continue;
-            // 충전은 35초 이후 실제 접지 대기 시간을 지불한다. 문 판정은 왕복 전체 궤적을 쓴다.
-            const reposition=occupied.length && prev.w>=18 ? 1.55 : 0.12;
-            const launch=stride===1?times[prev.id]+reposition:Math.max(35.1,times[prev.id])+0.49+reposition;
+            const margin=halfWidth+0.17+0.065;
+            const prevRadius=prev.w/2-prev.amplitude-margin, nextRadius=next.w/2-next.amplitude-margin;
+            if(prevRadius<=0 || nextRadius<=0)continue;
+            const x0=landingX[prev.id];
+            let land, takeoff;
+            if(occupied.length){
+              land=nearestColumn(Math.max(prev.x-prevRadius,next.x-nextRadius),
+                Math.min(prev.x+prevRadius,next.x+nextRadius),x0,occupied);
+              if(land===undefined)continue;
+              takeoff=land;
+            }else{
+              land=clamp(x0,next.x-nextRadius,next.x+nextRadius);
+              takeoff=clamp(land,prev.x-prevRadius,prev.x+prevRadius);
+              if(travelSeconds(Math.abs(land-takeoff))+2*dt>flight)continue;
+            }
+            const walking=travelSeconds(Math.abs(x0-takeoff))+dt;
+            // 5층 충전 홉은 정점이 6층보다 낮아서 내려오는 길에 상위 발판에 먼저 닿지 않는다.
+            const launch=stride===1?times[prev.id]+walking:Math.max(35.1,times[prev.id])+0.49+walking;
             const arrival=launch+flight+dt;
-            if(launch<prev.collapseAt && arrival<Math.min(next.collapseAt,map.limit))
-              times[next.id]=Math.min(times[next.id],arrival);
+            if(launch<prev.collapseAt && arrival<Math.min(next.collapseAt,map.limit,times[next.id])){
+              times[next.id]=arrival;landingX[next.id]=land;
+            }
           }
         }
       }
@@ -157,8 +181,11 @@
 
   function generateMap(seed, mode='race') {
     mode=mode==='practice' ? 'practice' : 'race';
-    const {floors,limit}=COURSES[mode], rng=random(seed);
-    for(;;) {
+    const {floors,limit}=COURSES[mode];
+    let rng=random(seed);
+    for(let attempt=0;attempt<=16;attempt++) {
+      // 정해진 횟수 안에 증명되지 않으면, 두 모드에서 검증된 시드 1의 코스를 마지막 후보로 쓴다.
+      if(attempt===16)rng=random(1);
       const platforms=[], levels=[], barriers=[], gates=gatePlan(floors,mode,rng);
       for(let level=0;level<=floors;level++) {
         const row=[];levels.push(row);
@@ -174,16 +201,17 @@
             y:level*RULES.spacing, w:n===1?(end?9.6:18):(early?4.3:3.1-.72*progress)+rng()*(early?.55:1.05),
             kind:level===0?'start':end?'goal':moving?'moving':(!early&&rng()<.4?'wafer':'cloud'),
             amplitude:n>1&&moving?.35+.44*rng():0,phase:rng()*2*Math.PI,
-            collapseAt:end?limit+20:mode==='practice'?36+level*.89:24+Math.min(level,52)*.48+Math.max(0,level-52)*.79
+            collapseAt:end?limit+20:mode==='practice'?36+level*.89:24+Math.min(level,68)*.41+Math.max(0,level-68)*.69
           };
           platforms.push(p);row.push(p);
         }
       }
-      const map={mode,limit,seed:seed>>>0,width:18,goalY:floors*RULES.spacing,platforms,levels,barriers};
+      const map={mode,limit,retries:attempt,seed:seed>>>0,width:18,goalY:floors*RULES.spacing,platforms,levels,barriers};
       for(const [level,gate] of gates)buildGate(map,gate,level,rng);
       map.barrierRows=groupBarriers(map);
       if(validateMap(map))return map;
     }
+    throw Error('기본 코스의 통과 경로를 검사하지 못했습니다.');
   }
 
   // 움직이는 직사각형에 대해 이전 중심에서 다음 중심까지의 선분을 검사한다.
@@ -226,8 +254,9 @@
     return touched;
   }
 
-  function chargeBonus(time, contactTime) {
-    return time > 35 ? Math.min(10, Math.max(0,contactTime-0.29)*65) : 0;
+  function chargeBonus(time, contactTime, mode='race') {
+    const delay=mode==='practice'?0.29:0.33;
+    return time > 35 ? Math.min(10, Math.max(0,contactTime-delay)*65) : 0;
   }
 
   // 한 틱 안에 여러 마리가 도착하면 결승 영역에 먼저 접촉한 비율을 비교한다.
@@ -360,13 +389,16 @@
     }
 
     scenery() {
+      const long=this.map.mode==='race';
+      const finale=long && (this.time>=this.map.limit-30 || this.climax);
+      const middle=long && this.time>=80;
       if (this.time >= this.nextItem) {
         this.spawn('item');
-        this.nextItem = this.time + (this.time < 22 || this.climax ? 0.85 : 1.55);
+        this.nextItem = this.time + (long ? (finale ? 0.72 : this.time<30 ? 0.85 : middle ? 1.62 : 1.35) : (this.time < 22 || this.climax ? 0.85 : 1.55));
       }
       if (this.time >= this.nextHazard) {
         this.spawn('hazard');
-        this.nextHazard = this.time + (this.time < 55 ? 3.2 : this.climax ? 0.95 : 1.6);
+        this.nextHazard = this.time + (long ? (finale ? 0.88 : this.time<80 ? 3.2 : this.time<190 ? 2.0 : 1.45) : (this.time < 55 ? 3.2 : this.climax ? 0.95 : 1.6));
       }
       this.items = this.items.filter(o => {
         const pad = this.map.platforms[o.pad];
@@ -441,7 +473,7 @@
         let vy = p.vy;
         if (p.grounded && input.jump && !stunned) {
           vy = this.time < p.springUntil ? p.springJump : RULES.jump;
-          vy += chargeBonus(this.time,p.contactTime);
+          vy += chargeBonus(this.time,p.contactTime,this.map.mode);
           p.contactTime = 0;
           p.grounded = false; p.platformId = null;
         }
