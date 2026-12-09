@@ -9,6 +9,8 @@ const { type, release, arch, loadavg } = require('node:os');
 async function main() {
   const width = 1280, height = 800;
   const loadBefore = loadavg()[0];
+  const seed=Number(process.env.RACE_SEED || 27);
+  if(!Number.isInteger(seed) || seed<0 || seed>0xffffffff)throw Error('시드는 0~4294967295 정수여야 합니다.');
   const options = { headless: true, args: ['--enable-unsafe-swiftshader'] };
   if (process.env.CHROME_BIN) options.executablePath = process.env.CHROME_BIN;
   const browser = await chromium.launch(options);
@@ -22,13 +24,21 @@ async function main() {
       const intervals = [], cpuTimes = [], slow = [];
       const detailFrames = {'기본':0,'중간':0,'전체':0};
       const round = v => Math.round(v*10)/10;
-      let frame = null, frameNumber = 0, initialMs = 0;
+      let frame = null, frameNumber = 0, initialMs = 0, course = null, simulationSeconds = 0;
       // 실제 규칙과 그리기는 그대로 실행하고 각 호출 전후 벽시계 시간만 관찰한다.
       function observeFactory(globalName, method, methods) {
         Object.defineProperty(window,globalName,{configurable:true,set(api) {
           const factory=api[method];
           const wrapper={...api,[method](...args) {
             const object=factory.apply(api,args);
+            if(globalName==='HopView'){
+              const setMap=object.setMap;
+              object.setMap=map=>{
+                course={mode:map.mode,seed:map.seed,limitSeconds:map.limit,floors:map.levels.length-1,
+                  barriers:(map.barriers||[]).length};
+                return setMap.call(object,map);
+              };
+            }
             for(const [name,field] of methods) {
               const original=object[name];
               object[name]=function(...parameters) {
@@ -38,7 +48,7 @@ async function main() {
                 finally {
                   frame[field]+=performance.now()-start;
                   if(name==='render'){
-                    frame.sim=parameters[0].time;
+                    frame.sim=simulationSeconds=parameters[0].time;
                     if(started && object.detailLevel in detailFrames) detailFrames[object.detailLevel]++;
                   }
                 }
@@ -85,7 +95,7 @@ async function main() {
             device=gl ? gl.getParameter(extension ? extension.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : '확인 불가';
             intervals.sort((a,b)=>a-b); cpuTimes.sort((a,b)=>a-b);slow.sort((a,b)=>b.callbackMs-a.callbackMs);
             const rounded = n=>Number(n.toFixed(2));
-            window.frameReport = {participants:peakRoster, floors:HopCore.RULES.floors, renderer:device, frameCount:intervals.length,
+            window.frameReport = {participants:peakRoster, course,simulationSeconds:rounded(simulationSeconds),renderer:device, frameCount:intervals.length,
               sampleSeconds:rounded(total/1000), meanMs:rounded(total/intervals.length),
               p95Ms:rounded(intervals[Math.ceil(intervals.length*.95)-1]),
               p99Ms:rounded(intervals[Math.ceil(intervals.length*.99)-1]),
@@ -106,8 +116,9 @@ async function main() {
     });
     const url = new URL(process.env.GAME_URL || pathToFileURL(resolve(__dirname,'../index.html')));
     url.searchParams.set('mode','demo');
+    url.searchParams.set('seed',String(seed));
     await page.goto(url.toString());
-    await page.waitForFunction(()=>window.frameReport,{},{timeout:300000});
+    await page.waitForFunction(()=>window.frameReport,{},{timeout:430000});
     const data = await page.evaluate(()=>window.frameReport);
     if(process.env.VICTORY_PNG) await page.screenshot({path:process.env.VICTORY_PNG});
     const result = { browser: await browser.version(), system: [type(),release()].join(' '), nodeArch:arch(),
@@ -115,7 +126,7 @@ async function main() {
     const output = JSON.stringify(result,null,2)+'\n';
     if(process.argv[2])writeFileSync(process.argv[2],output);
     console.log(output);
-    if(data.participants!==8 || !data.winner || errors.length)process.exitCode=1;
+    if(data.participants!==8 || data.course?.seed!==seed || !data.winner || errors.length)process.exitCode=1;
   } finally { await browser.close(); }
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});

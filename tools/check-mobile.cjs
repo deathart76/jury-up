@@ -12,6 +12,17 @@ async function main() {
   try {
     const ctx = await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
     const page = await ctx.newPage(), errors = [];
+    await page.addInitScript(()=>{
+      Object.defineProperty(window,'HopCore',{configurable:true,set(api){
+        const create=api.createRace;
+        api.createRace=(...args)=>{
+          const race=create(...args);
+          window.mobileCourse={mode:race.map.mode,limit:race.map.limit,floors:race.map.levels.length-1,barriers:race.map.barriers.length};
+          return race;
+        };
+        Object.defineProperty(window,'HopCore',{configurable:true,writable:true,value:api});
+      }});
+    });
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', msg => { if(msg.type()==='error') errors.push(msg.text()); });
     const url = new URL(process.env.GAME_URL || pathToFileURL(resolve(__dirname,'../index.html')));
@@ -27,7 +38,9 @@ async function main() {
           return b.width>0 && b.height>0 && b.left>=0 && b.right<=innerWidth+.5 && b.top>=0 && b.bottom<=innerHeight+.5;
         };
         const rank = Array.from(document.querySelectorAll('#rank li'));
-        return {scrollWidth:document.documentElement.scrollWidth, viewportWidth:innerWidth,
+        const clock=document.querySelector('#clock').textContent;
+        const [minutes,seconds]=clock.split(':').map(Number);
+        return {clock,remainingSeconds:minutes*60+seconds,course:window.mobileCourse,scrollWidth:document.documentElement.scrollWidth, viewportWidth:innerWidth,
           viewportHeight:innerHeight, canvasVisible:fits(document.querySelector('#scene canvas')),
           rankingRows:rank.length, allRanksVisible:rank.every(fits),
           touchButtonsVisible:Array.from(document.querySelectorAll('[data-control]')).every(fits)};
@@ -75,13 +88,14 @@ async function main() {
     try { await page.waitForFunction(()=>inputTravel.dx>.25 && inputTravel.dy>.35,{},{timeout:8000}); }
     finally { await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); }
     const {dx:moveX,dy:jumpedHeight} = await page.evaluate(()=>inputTravel);
+    const course = await page.evaluate(()=>({mode:observedRace.map.mode,limit:observedRace.map.limit,floors:observedRace.map.levels.length-1,barriers:observedRace.map.barriers.length}));
     await capture('mobile-practice');
     const playedCues=await page.evaluate(()=>[...new Set(playedCues)].sort());
     await page.goto(url.toString());
     await page.evaluate(()=>{
       // 여덟 명 모두 찬 참가자 화면의 레이아웃만 검증하는 고정 참가자 목록이다.
       const create = HopCore.createRace;
-      HopCore.createRace = (seed,roster) => create(seed,[...roster,...HopBots.roster().slice(1)]);
+      HopCore.createRace = (seed,roster,...options) => create(seed,[...roster,...HopBots.roster().slice(1)],...options);
     });
     await page.locator('#practice').tap();
     await page.waitForFunction(()=>document.querySelectorAll('#rank li').length===8);
@@ -92,13 +106,15 @@ async function main() {
     await page.waitForFunction(()=>document.querySelectorAll('#rank li').length===8);
     const spectator = await layout();
     await capture('mobile-eight-rabbits');
-    const result = {browser:await browser.version(), mobileEmulation:true, practice, eightPlayerLayoutFixture:fullPlayer, eightBotSpectator:spectator,
+    const result = {browser:await browser.version(), mobileEmulation:true, course, practice, eightPlayerLayoutFixture:fullPlayer, eightBotSpectator:spectator,
       touchMovedMeters:Number(moveX.toFixed(3)),touchJumpMeters:Number(jumpedHeight.toFixed(3)), playedCues, consoleErrors:errors};
     const output = JSON.stringify(result,null,2)+'\n';
     if(process.argv[2])writeFileSync(process.argv[2],output);
     console.log(output);
     if([practice,fullPlayer,spectator].some(v=>v.scrollWidth!==390||!v.canvasVisible||!v.allRanksVisible)||
-       !practice.touchButtonsVisible||!fullPlayer.touchButtonsVisible||spectator.touchButtonsVisible||errors.length)process.exitCode=1;
+       !practice.touchButtonsVisible||!fullPlayer.touchButtonsVisible||spectator.touchButtonsVisible||
+       practice.course.mode!=='practice'||practice.course.limit!==150||practice.remainingSeconds>150||
+       spectator.course.mode!=='race'||spectator.course.limit!==300||spectator.remainingSeconds>300||errors.length)process.exitCode=1;
   } finally { await browser.close(); }
 }
 main().catch(error=>{console.error(error.stack || error.message);process.exitCode=1});

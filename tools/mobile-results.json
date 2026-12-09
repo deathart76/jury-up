@@ -1,7 +1,21 @@
 {
   "browser": "158.0.8127.108",
   "mobileEmulation": true,
+  "course": {
+    "mode": "practice",
+    "limit": 150,
+    "floors": 164,
+    "barriers": 58
+  },
   "practice": {
+    "clock": "2:30",
+    "remainingSeconds": 150,
+    "course": {
+      "mode": "practice",
+      "limit": 150,
+      "floors": 164,
+      "barriers": 58
+    },
     "scrollWidth": 390,
     "viewportWidth": 390,
     "viewportHeight": 844,
@@ -11,6 +25,14 @@
     "touchButtonsVisible": true
   },
   "eightPlayerLayoutFixture": {
+    "clock": "2:30",
+    "remainingSeconds": 150,
+    "course": {
+      "mode": "practice",
+      "limit": 150,
+      "floors": 164,
+      "barriers": 62
+    },
     "scrollWidth": 390,
     "viewportWidth": 390,
     "viewportHeight": 844,
@@ -20,6 +42,14 @@
     "touchButtonsVisible": true
   },
   "eightBotSpectator": {
+    "clock": "5:00",
+    "remainingSeconds": 300,
+    "course": {
+      "mode": "race",
+      "limit": 300,
+      "floors": 470,
+      "barriers": 141
+    },
     "scrollWidth": 390,
     "viewportWidth": 390,
     "viewportHeight": 844,
@@ -28,14 +58,12 @@
     "allRanksVisible": true,
     "touchButtonsVisible": false
   },
-  "touchMovedMeters": 11.115,
-  "touchJumpMeters": 5.574,
+  "touchMovedMeters": 6.311,
+  "touchJumpMeters": 3.939,
   "playedCues": [
     "item.wav",
     "jump.wav",
-    "music.wav",
-    "out.wav",
-    "win.wav"
+    "music.wav"
   ],
   "consoleErrors": []
 }
