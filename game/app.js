@@ -107,7 +107,7 @@
     pointers.clear();
     jumpTap = throwTap = false;
   }
-  function stop() {
+  function stop(keepView = false) {
     clearInterval(backgroundClock);
     clearTimeout(catchupClock);
     catchupClock = lastPublishAt = 0;
@@ -116,9 +116,12 @@
     cancelAnimationFrame(frame);
     frame = 0;
     round++;
-    if (view) view.dispose();
+    if (view && !keepView) {
+      view.dispose();
+      view = null;
+    }
     if (race) race.dispose();
-    race = bots = view = state = map = null;
+    race = bots = state = map = null;
     role = '';
     last = accumulator = 0;
     hudAt = -1;
@@ -380,12 +383,12 @@
     frame = finalTime && now - finalTime > 6500 ? 0 : requestAnimationFrame(animate);
   }
   function startDrawing() {
-    if (!view || !state || frame) return;
+    if (!view || !map || !state || frame) return;
     if (document.hidden) animate(performance.now());
     else frame=requestAnimationFrame(animate);
   }
   async function begin(mode, id, roster, raceSeed) {
-    stop();
+    stop(true);
     const generation = round;
     role = mode;
     self = id;
@@ -421,7 +424,7 @@
         map = HopCore.generateMap(raceSeed);
         state = net?.latest || null;
       }
-      view = HopView.create(el('scene'));
+      if (!view) view = HopView.create(el('scene'));
       view.setMap(map);
       music(true);
       if (race)

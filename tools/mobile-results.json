@@ -1,0 +1,41 @@
+{
+  "browser": "158.0.8127.108",
+  "mobileEmulation": true,
+  "practice": {
+    "scrollWidth": 390,
+    "viewportWidth": 390,
+    "viewportHeight": 844,
+    "canvasVisible": true,
+    "rankingRows": 1,
+    "allRanksVisible": true,
+    "touchButtonsVisible": true
+  },
+  "eightPlayerLayoutFixture": {
+    "scrollWidth": 390,
+    "viewportWidth": 390,
+    "viewportHeight": 844,
+    "canvasVisible": true,
+    "rankingRows": 8,
+    "allRanksVisible": true,
+    "touchButtonsVisible": true
+  },
+  "eightBotSpectator": {
+    "scrollWidth": 390,
+    "viewportWidth": 390,
+    "viewportHeight": 844,
+    "canvasVisible": true,
+    "rankingRows": 8,
+    "allRanksVisible": true,
+    "touchButtonsVisible": false
+  },
+  "touchMovedMeters": 11.115,
+  "touchJumpMeters": 5.574,
+  "playedCues": [
+    "item.wav",
+    "jump.wav",
+    "music.wav",
+    "out.wav",
+    "win.wav"
+  ],
+  "consoleErrors": []
+}

@@ -151,7 +151,10 @@ function winner(){
   return wrap(640,176,confetti+path('M36 57L94 53L90 102L38 106L53 82Z','#d77c99',shade('#bd728f',2))+
     path('M604 57L546 53L550 102L602 106L587 82Z','#d77c99',shade('#bd728f',2))+
     path('M86 48Q316 23 554 48L552 96Q320 71 88 96Z','#ffbfc8',shade('#c47f98',2.7))+
-    line('M97 54Q318 31 543 54M99 87Q318 65 541 87','#fff0cf',2)+sparkle(315,16,12,'#f4cd85')+sparkle(340,18,5,'#f4cd85'));
+    line('M97 54Q318 31 543 54M99 87Q318 65 541 87','#fff0cf',2)+
+    path('M294 49L307 57L320 40L333 57L346 49L339 72H301Z','#ffe59b',shade('#a86c69',2.3))+
+    line('M304 67H336','#fff5ce',2.5)+sparkle(265,58,6,'#fff2cd')+sparkle(375,58,6,'#fff2cd')+
+    sparkle(315,16,12,'#f4cd85')+sparkle(340,18,5,'#f4cd85'));
 }
 function tile(){
   let flecks='';for(let i=0;i<62;i++){const x=n(0,127),y=n(0,127);flecks+=path(`M${x} ${y}l3 -2l3 1l-3 2Z`,i%2?'#ffead8':'#e1aeb5');}

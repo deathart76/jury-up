@@ -741,7 +741,7 @@ dialog::backdrop {
   box-shadow: 0 12px 70px #70315d40;
 }
 .result img {
-  width: 150px;
+  width: min(240px, 95%);
   max-height: 78px;
 }
 .result p {
@@ -1031,4 +1031,14 @@ dialog::backdrop {
 }
 #netStatus:empty {
   display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .result:not(.hidden) > div {
+    animation: winner-arrives 420ms ease-out both;
+  }
+  @keyframes winner-arrives {
+    from { opacity: 0; transform: translateY(12px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
 }
