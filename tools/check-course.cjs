@@ -74,6 +74,11 @@ function checkShutterRace(seed,mode) {
     const from=map.platforms[door.fromPad],to=map.platforms[door.toPad];
     assert.equal(from.role,'shutter-launch');assert.equal(to.role,'shutter-landing');
     assert.equal(to.level,from.level+1);
+    const underside=door.y-door.h/2,airGap=underside-to.y;
+    assert.ok(airGap>=.47 && airGap<2*halfHeight,'착지면 위에 공기가 보이고, 닫힌 문에는 발보다 먼저 머리가 닿는다');
+    const g=core.RULES.gravity,v=core.RULES.jump-g*core.DT/6;
+    const headRise=underside-from.y-2*halfHeight;
+    const hitTick=Math.ceil((v-Math.sqrt(v*v-2*g*headRise))/(g*core.DT));
     const alternate=map.levels[to.level].find(p=>p.id!==to.id);
     assert.ok(Math.abs(alternate.x-door.x)>door.amplitude+door.w/2+halfWidth+.25,'옆 착지대의 중앙은 항상 열려 있다');
     for(const isClosed of [false,true]){
@@ -81,8 +86,7 @@ function checkShutterRace(seed,mode) {
       try{
         let tick=0;
         for(;tick<120;tick++){
-          // 보통 점프가 두 번째 틱에 이 높이를 지난다. 열린 위상·닫힌 위상은 닉네임이나 입력과 무관하다.
-          const dx=Math.abs(core.barrierX(door,(tick+2)*core.DT)-door.routeX);
+          const dx=Math.abs(core.barrierX(door,(tick+hitTick)*core.DT)-door.routeX);
           if(isClosed?dx<door.w/2-.2:dx>door.w/2+halfWidth+.5)break;
         }
         assert.ok(tick<120);
@@ -98,6 +102,16 @@ function checkShutterRace(seed,mode) {
         }
         assert.equal(hit,isClosed,'문이 닫힌 위상에서만 상승이 막힌다');
         assert.equal(p.platformId,isClosed?from.id:to.id,'같은 이륙점과 점프로 열린 때는 목표, 닫힌 때는 아래에 착지한다');
+        if(isClosed){
+          race.tick=tick+hitTick;race.time=race.tick*core.DT;
+          Object.assign(p,{x:door.routeX,y:door.y+door.h/2+halfHeight+.04,vx:0,vy:-2,grounded:false,platformId:null});
+          body.setTranslation({x:p.x,y:p.y},true);body.setLinvel({x:0,y:-2},true);
+          for(let n=0;n<30&&!p.grounded;n++){
+            const before=p.y;race.step({});
+            assert.ok(p.y<before,'닫힌 범퍼의 윗면에서도 멈추지 않고 계속 떨어진다');
+          }
+          assert.equal(p.platformId,to.id,'범퍼를 아래로 통과해 밑에 있는 정식 착지대에 닿는다');
+        }
       }finally{race.dispose();}
     }
   }

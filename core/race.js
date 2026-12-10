@@ -124,7 +124,7 @@
       map.levels[level]=[base];
       map.levels[level+1]=[target,side];
       const b={id:map.barriers.length,level,kind:'shutter',role:'shutter-crossing',routeX,
-        x:routeX+direction*.40,y:base.y+1.58,w:crossings.length?2.12:1.8,h:.30,
+        x:routeX+direction*.40,y:target.y+.65,w:crossings.length?2.12:1.8,h:.30,
         amplitude:2.45,phase:target.phase,collapseAt:base.collapseAt};
       map.barriers.push(b);
       crossings.push({b,base,target});
