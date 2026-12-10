@@ -6,12 +6,13 @@
     "spectators": 1,
     "duplicateColorRejected": true
   },
+  "basePath": "/cotton-hop/",
   "rttAddedMs": 150,
   "courseAndShield": {
     "limit": 300,
-    "floors": 470,
-    "barriers": 133,
-    "seed": 869100766,
+    "floors": 344,
+    "barriers": 84,
+    "seed": 27,
     "shieldCharges": 0,
     "blocks": [
       1,
@@ -19,10 +20,80 @@
     ],
     "pushed": true
   },
+  "beamDescent": {
+    "startY": 123.29,
+    "landingY": 121.86,
+    "platformId": 130,
+    "level": 77,
+    "matchingViews": 3,
+    "landed": [
+      {
+        "role": "방장",
+        "start": {
+          "tick": 0,
+          "at": 0,
+          "grounded": false,
+          "platformId": null,
+          "x": -5.917,
+          "y": 123.29
+        },
+        "landing": {
+          "tick": 9,
+          "at": 0.3,
+          "grounded": true,
+          "platformId": 130,
+          "x": -5.916999816894531,
+          "y": 121.86
+        }
+      },
+      {
+        "role": "참가",
+        "start": {
+          "tick": 0,
+          "at": 0,
+          "grounded": false,
+          "platformId": null,
+          "x": -5.917,
+          "y": 123.29
+        },
+        "landing": {
+          "tick": 42,
+          "at": 1.4,
+          "grounded": true,
+          "platformId": 130,
+          "x": -6.014529012737611,
+          "y": 121.86000010608633
+        }
+      },
+      {
+        "role": "관전",
+        "start": {
+          "tick": 0,
+          "at": 0,
+          "grounded": false,
+          "platformId": null,
+          "x": -5.917,
+          "y": 123.29
+        },
+        "landing": {
+          "tick": 11,
+          "at": 0.36666666666666664,
+          "grounded": true,
+          "platformId": 130,
+          "x": -5.916999816894531,
+          "y": 121.86
+        }
+      }
+    ]
+  },
+  "goalSetup": {
+    "pushDistance": 5.795128823070837,
+    "atTick": 171
+  },
   "goalFixture": {
-    "winner": "p-093e0013-d4cc-4c35-8e9c-1ef0a917dedb",
+    "winner": "p-57afab5c-89ab-411f-b9cc-50428f0ddd57",
     "ranks": [
-      "p-093e0013-d4cc-4c35-8e9c-1ef0a917dedb",
+      "p-57afab5c-89ab-411f-b9cc-50428f0ddd57",
       "host"
     ],
     "names": [
@@ -30,7 +101,7 @@
       "구름별"
     ],
     "reason": "goal",
-    "time": 17.166666666666668
+    "time": 5.733333333333333
   },
   "matchingViews": 3,
   "consoleErrors": []

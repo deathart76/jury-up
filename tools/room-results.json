@@ -6,26 +6,11 @@
     "spectators": 1,
     "duplicateColorRejected": true
   },
-  "push": {
-    "rttAddedMs": 150,
-    "threeViewsShowFall": true,
-    "run": "별도 로컬 3탭 접촉 재현",
-    "final": {
-      "winner": "host",
-      "ranks": [
-        "host",
-        "p-4298e7a0-ec54-4201-a0c6-7a903cb25586"
-      ],
-      "names": [
-        "구름별",
-        "달토끼"
-      ],
-      "reason": "eliminated",
-      "time": 25.066666666666666
-    }
-  },
   "naturalRound": {
-    "run": "2026-12-09T10:18:40.097Z",
+    "run": "2026-12-10T01:07:40.642Z",
+    "seed": 2797656928,
+    "floors": 344,
+    "limit": 300,
     "untouchedSpawns": [
       {
         "id": "host",
@@ -34,7 +19,7 @@
         "peak": 0
       },
       {
-        "id": "p-7b5e55a3-abcd-4ba3-86de-90aa4057adf7",
+        "id": "p-2e8300ee-4344-43bf-8655-8a6e65f5defb",
         "x": -0.85,
         "y": 0.44,
         "peak": 0
@@ -44,28 +29,29 @@
       "winner": "host",
       "ranks": [
         "host",
-        "p-7b5e55a3-abcd-4ba3-86de-90aa4057adf7"
+        "p-2e8300ee-4344-43bf-8655-8a6e65f5defb"
       ],
       "names": [
         "구름별",
         "달토끼"
       ],
       "reason": "eliminated",
-      "time": 20.966666666666665
+      "time": 22.3
     }
   },
+  "basePath": "/cotton-hop/",
   "final": {
     "winner": "host",
     "ranks": [
       "host",
-      "p-7b5e55a3-abcd-4ba3-86de-90aa4057adf7"
+      "p-2e8300ee-4344-43bf-8655-8a6e65f5defb"
     ],
     "names": [
       "구름별",
       "달토끼"
     ],
     "reason": "eliminated",
-    "time": 20.966666666666665
+    "time": 22.3
   },
   "rematch": true,
   "throw": {
@@ -73,27 +59,32 @@
     "namePairShown": true,
     "cooldownButton": true,
     "display": {
-      "text": "다시 던지기 0.9초",
+      "text": "다시 던지기 0.3초",
       "disabled": true
     },
     "from": "host",
-    "to": "p-7b5e55a3-abcd-4ba3-86de-90aa4057adf7",
-    "t": 0.6333333333333333,
-    "stunUntil": 0.8833333333333333,
+    "to": "p-2e8300ee-4344-43bf-8655-8a6e65f5defb",
+    "t": 0.6,
+    "stunUntil": 0.85,
     "cooldownUntil": 7.1,
     "label": true,
     "out": true,
-    "run": "2026-12-09T10:18:40.097Z"
+    "run": "2026-12-10T01:07:40.642Z"
+  },
+  "push": {
+    "rttAddedMs": 150,
+    "threeViewsShowFall": true,
+    "run": "2026-12-10T01:07:40.642Z"
   },
   "hostExit": [
-    "방장 화면에서 응답이 없어요. 새 방에서 다시 시작해 주세요.",
-    "방장 화면에서 응답이 없어요. 새 방에서 다시 시작해 주세요."
+    "방장과의 연결이 종료됐어요. 새 방을 만들거나 다시 입장해 주세요.",
+    "방장과의 연결이 종료됐어요. 새 방을 만들거나 다시 입장해 주세요."
   ],
   "hostExitCheck": {
-    "run": "2026-12-09T10:23:36.424Z",
+    "run": "2026-12-10T01:07:40.642Z",
     "phaseWhenClosed": "racing",
-    "rttAddedMs": 0,
-    "observedWithinSeconds": 52.389
+    "rttAddedMs": 150,
+    "observedWithinSeconds": 0.763
   },
   "consoleErrors": []
 }

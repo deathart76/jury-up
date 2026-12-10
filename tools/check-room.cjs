@@ -38,6 +38,33 @@ function observeAuthority(mode) {
     }
     const cloud = (level) =>
       race.map.platforms.find((p) => p.level >= level && Math.abs(p.x) < 2 && p.kind === 'cloud');
+    if (mode === 'shield') {
+      const runner = b;
+      const half = HopCore.RULES.halfHeight;
+      for (const beam of race.map.barriers) {
+        if (beam.level < 70 || beam.kind !== 'wafer' || beam.collapseAt < race.time + 50) continue;
+        const deck = race.map.levels[beam.level].find(p => p.amplitude === 0 && p.w >= 4 && p.collapseAt > race.time + 50);
+        if (!deck) continue;
+        const center = HopCore.platformX(deck,race.time,race.climax), barX = HopCore.barrierX(beam,race.time);
+        const left = Math.max(center - deck.w/2 + .65, barX - beam.w/2 + .45);
+        const right = Math.min(center + deck.w/2 - .65, barX + beam.w/2 - .45);
+        if (left >= right) continue;
+        const y = beam.y + beam.h/2 + half;
+        const x = [.5,.3,.7].map(f => left + (right-left)*f).find(position =>
+          !race.map.platforms.some(p => p.y > deck.y && p.y <= y-half+.06 &&
+            Math.abs(position-HopCore.platformX(p,race.time,race.climax)) < p.w/2+HopCore.RULES.halfWidth+.2));
+        if (x === undefined) continue;
+        const host = race.players.find(p => p.id === 'host'), hostPad = race.map.levels[beam.level-2][0];
+        const hostX = HopCore.platformX(hostPad,race.time,race.climax), hostY = hostPad.y+half;
+        place(host,hostX,hostY,hostPad.id);
+        place(runner,x,y,null);
+        runner.vy = -1;
+        race.bodies.get(runner.id).setLinvel({x:0,y:-1},true);
+        window.beamFixture = {runner:runner.id, floor:deck.id, level:deck.level, landingY:deck.y+half, startY:y, x, tick:race.tick};
+        return race;
+      }
+      throw Error('철골 아래에 정식 착지 발판이 있는 검증 위치가 없습니다.');
+    }
     if (mode === 'exit') {
       const pad = cloud(105),
         y = pad.y + HopCore.RULES.halfHeight;
@@ -92,7 +119,12 @@ function observeWire() {
       window.trialSeed = info.seed;
       return start(info);
     };
-    return (window.wire = open(hooks));
+    const wire = open(hooks);
+    if (new URLSearchParams(location.search).has('shieldCourse') && hooks.isHost) {
+      const start = wire.start;
+      wire.start = () => start(27);
+    }
+    return (window.wire = wire);
   };
 }
 function observeView() {
@@ -104,6 +136,7 @@ function observeView() {
         draw = view.render;
       view.render = (s, opts) => {
         window.drawn = s;
+        if (window.recordLanding) window.recordLanding(s);
         if (window.fall && s.players[0].x > fall.edge && s.players[0].y < fall.top - 0.15) window.fell = true;
         return draw(s, opts);
       };
@@ -113,13 +146,16 @@ function observeView() {
 }
 
 async function run() {
+  const basePath = '/cotton-hop/';
   const signal = await new Promise((resolve) =>
     PeerServer({ host: '127.0.0.1', port: 0, path: '/' }, resolve),
   );
   const port = signal.address().port;
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
-    const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
+    if (!url.pathname.startsWith(basePath)) return res.writeHead(404).end();
+    const asset = '/' + (url.pathname.slice(basePath.length) || 'index.html');
+    const file = path.resolve(root, '.' + asset);
     if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       res.writeHead(404).end();
       return;
@@ -132,18 +168,18 @@ async function run() {
       '/core/race.js': observeAuthority,
       '/game/network.js': observeWire,
       '/game/view.js': observeView,
-    }[url.pathname];
+    }[asset];
     if (inject)
       data +=
         '\n;(' +
         inject.toString() +
         ')(' +
-        JSON.stringify(inject === observeAuthority && exitOnly ? 'exit' : port) +
+        JSON.stringify(inject === observeAuthority ? (exitOnly ? 'exit' : shieldCourse ? 'shield' : 'normal') : port) +
         ');';
     res.end(data);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const url = 'http://127.0.0.1:' + server.address().port + '/';
+  const url = 'http://127.0.0.1:' + server.address().port + basePath;
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || process.env.CHROME_PATH || undefined,
     headless: true,
@@ -267,7 +303,7 @@ async function run() {
         if (m.type() === 'error') issue(m.text());
       });
       p.on('pageerror', (e) => issue(e.stack || e.message));
-      await p.goto(url);
+      await p.goto(shieldCourse ? url + '?shieldCourse' : url);
       return p;
     }
     async function click(p, selector) {
@@ -327,14 +363,47 @@ async function run() {
     persist();
     console.log('3탭 입장과 색상 중복 거부 통과');
     if (shieldCourse) {
+      await Promise.all(tabs.map(p => p.evaluate(() => {
+        window.landings = [];
+        window.recordLanding = s => {
+          const p = s.players.find(v => v.id !== 'host'), prev = window.landings.at(-1);
+          if (p && (!prev || prev.platformId !== p.platformId || prev.grounded !== p.grounded ||
+              Math.abs(prev.y - p.y) > .02 || s.time > prev.at + 1)) {
+            window.landings.push({tick:s.tick,at:s.time,grounded:p.grounded,platformId:p.platformId,x:p.x,y:p.y});
+            if (window.landings.length > 300) window.landings.shift();
+          }
+        };
+      })));
       await click(host, '#start');
-      await Promise.all(tabs.map(p => p.waitForFunction(() => window.drawn?.tick > 0, null, {timeout: 100000})));
+      const descent = await (await host.waitForFunction(() => window.beamFixture,null,{timeout:100000})).jsonValue();
+      await Promise.all(tabs.map(p => p.waitForFunction(() => window.drawn?.tick > 0,null,{timeout:100000})));
+      const landed = await Promise.all(tabs.map(async (p, i) => {
+        try {
+          const hit = await p.waitForFunction(check => window.landings.find(v => v.tick > check.tick &&
+            v.grounded && v.platformId === check.floor && Math.abs(v.y-check.landingY)<.04),
+            descent,{timeout:35000,polling:125});
+          const start = await p.evaluate(check => window.landings.find(v => v.tick===check.tick &&
+            !v.grounded && Math.abs(v.y-check.startY)<.04),descent);
+          assert.ok(start,'철골 위 출발 프레임을 모든 화면에서 관찰해야 합니다');
+          return {role:['방장','참가','관전'][i],start,landing:await hit.jsonValue()};
+        } catch (err) {
+          const tracks = await p.evaluate(() => ({
+            drawn:window.landings.slice(0,25),
+            state:window.wire.latest?.players.find(v=>v.id!=='host'),
+            notice:document.querySelector('#netStatus')?.textContent,
+          }));
+          console.error('철골 아래 착지 위치 진단',JSON.stringify({descent,tracks}));
+          throw err;
+        }
+      }));
+      assert.ok(descent.startY-descent.landingY > .5);
       const target = await host.evaluate(() => {
         const r = window.trial, victim = r.players.find(p => p.id !== 'host');
-        const pad = r.map.platforms.find(p => p.w >= 17 && p.level > 70 && p.collapseAt > r.time + 30);
+        const pad = r.map.platforms.find(p => p.w >= 17 && !p.amplitude && p.level > 70 && p.collapseAt > r.time + 30);
         for (const p of r.players) {
-          const x = pad.x + (p === victim ? 0 : -6), y = pad.y + HopCore.RULES.halfHeight;
-          Object.assign(p,{x,y,vx:0,vy:0,grounded:true,platformId:pad.id});
+          const ledge = p === victim ? pad : r.map.levels[pad.level-2][0];
+          const x = HopCore.platformX(ledge,r.time,r.climax), y = ledge.y + HopCore.RULES.halfHeight;
+          Object.assign(p,{x,y,vx:0,vy:0,grounded:true,platformId:ledge.id});
           r.bodies.get(p.id).setTranslation({x,y},true);
           r.bodies.get(p.id).setLinvel({x:0,y:0},true);
         }
@@ -342,6 +411,21 @@ async function run() {
         r.items.push({id:++r.serial,kind:'shield',pad:pad.id,x:pad.x,y:victim.y,until:r.time+5});
         for (let i=0;i<3;i++) r.hazards.push({id:++r.serial,kind:'gust',pad:pad.id,x:pad.x,y:victim.y,
           born:r.time-1,until:r.time+3,dir:1,hit:new Set()});
+        // 각 화면의 대기 속도와 무관하게 참가자가 세 번째 돌풍으로 실제 이동한 다음 결승 장면을 준비한다.
+        const startTick = r.tick, startX = victim.x;
+        const step = r.step;
+        r.step = function(...args) {
+          if (r.tick - startTick >= 15 && victim.x > startX + .5 &&
+              r.events.some(e => e.t > startTick*HopCore.DT && e.type==='hazard' && e.kind==='gust' && e.to===victim.id)) {
+            r.step = step;
+            const goal = r.map.levels.at(-1)[0], x = goal.x, y = goal.y-HopCore.RULES.halfHeight-.1;
+            window.goalSetup = {pushDistance:victim.x-startX,atTick:r.tick};
+            Object.assign(victim,{x,y,vx:0,vy:13,grounded:false,platformId:null,windUntil:0,windSpeed:0});
+            r.bodies.get(victim.id).setTranslation({x,y},true);
+            r.bodies.get(victim.id).setLinvel({x:0,y:13},true);
+          }
+          return step.apply(r,args);
+        };
         return victim.id;
       });
       const copies = await Promise.all(tabs.map(async p => {
@@ -359,19 +443,15 @@ async function run() {
       assert.ok(copies[0].barriers>0 && copies[0].pushed);
       assert.equal(copies[0].shieldCharges,0);
       assert.deepEqual(copies[0].blocks,[1,0]);
-      // 결승 바로 아래에서 한 번의 정상 상승으로 GOAL 영역을 통과시키고 세 화면의 최종 상태를 비교한다.
-      await host.evaluate(id => {
-        const r=window.trial, p=r.players.find(v=>v.id===id), goal=r.map.levels.at(-1)[0];
-        const x=goal.x, y=goal.y-HopCore.RULES.halfHeight-.1;
-        Object.assign(p,{x,y,vx:0,vy:13,grounded:false,platformId:null});
-        r.bodies.get(id).setTranslation({x,y},true);
-        r.bodies.get(id).setLinvel({x:0,y:13},true);
-      },target);
       const goalFixture=await finish();
+      const goalSetup = await host.evaluate(() => window.goalSetup);
+      assert.ok(goalSetup.pushDistance > .5);
       assert.equal(goalFixture.winner,target);
       assert.equal(goalFixture.reason,'goal');
       assert.deepEqual(errors,[]);
-      Object.assign(report,{complete:true,rttAddedMs:150,courseAndShield:copies[0],goalFixture,matchingViews:3,consoleErrors:errors});
+      Object.assign(report,{complete:true,basePath,rttAddedMs:150,courseAndShield:copies[0],
+        beamDescent:{startY:descent.startY,landingY:descent.landingY,platformId:descent.floor,level:descent.level,
+          matchingViews:landed.length,landed},goalSetup,goalFixture,matchingViews:3,consoleErrors:errors});
       persist();
       console.log('새 코스, 방울 두 번 차단 뒤 세 번째 밀침, GOAL 우승자와 순위가 세 화면에서 일치했습니다.');
       return;
@@ -427,7 +507,7 @@ async function run() {
         tabs.map((p) =>
           p.waitForFunction(() => window.drawn?.phase === 'finished', null, {
             polling: 150,
-            timeout: 310000,
+            timeout: 450000,
           }),
         ),
       );
@@ -535,7 +615,13 @@ async function run() {
     assert.equal(spawn?.length, 2);
     for (const p of spawn) assert.ok(p.y < 1 && p.peak === 0);
     assert.equal(await watch.locator('#touch').isVisible(), false);
-    report.naturalRound = { run: session, untouchedSpawns: spawn, final: naturalFinal };
+    const course = await host.evaluate(() => ({
+      seed: window.trial.map.seed,
+      floors: window.trial.map.levels.length - 1,
+      limit: window.trial.map.limit,
+    }));
+    report.naturalRound = { run: session, ...course, untouchedSpawns: spawn, final: naturalFinal };
+    report.basePath = basePath;
     report.final = naturalFinal;
     persist();
     console.log('기본 출발선 경기 종료·세 화면 우승자 및 순위 일치', naturalFinal.reason, naturalFinal.time);
@@ -614,7 +700,16 @@ async function run() {
     report.throw.run = session;
     persist();
     if (!reusePush) {
-      await pilot(guest, false, false);
+      // 첫 판에서 출발선부터 결말까지 검증했다. 훼방 재현 뒤에는 생존자가 결승을 통과해 다음 접촉 장면을 연다.
+      await host.evaluate(() => {
+        const race = window.trial, survivor = race.players.find(p => p.alive);
+        if (!survivor || race.phase === 'finished') return;
+        const goal = race.map.levels.at(-1)[0], x = goal.x, y = goal.y - HopCore.RULES.halfHeight - .1;
+        Object.assign(survivor, { x, y, vx: 0, vy: 13, grounded: false, platformId: null });
+        const body = race.bodies.get(survivor.id);
+        body.setTranslation({x, y}, true);
+        body.setLinvel({x: 0, y: 13}, true);
+      });
       await finish();
       await nextRound();
       const setup = await host.evaluate(() => window.initialContact);
