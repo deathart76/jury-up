@@ -1,19 +1,33 @@
 (function () {
   'use strict';
   const prefix = 'cotton-hop-v1-',
-    version = 6;
+    version = 7;
   const errors = {
     'peer-unavailable': '그 코드로 열린 방을 찾지 못했어요. 방장에게 4자리 코드를 다시 확인해 주세요.',
     'browser-incompatible':
       '이 브라우저에서 WebRTC를 사용할 수 없어요. 최신 브라우저로 HTTPS 주소를 열어 주세요.',
     'unavailable-id': '접속 코드가 사용 중이에요. 방 만들기를 다시 눌러 주세요.',
     network: '공개 연결 중개 서비스에 닿지 못했어요. 네트워크를 바꾸거나 혼자 연습해 주세요.',
-    webrtc: '두 기기를 직접 연결하지 못했어요. 같은 Wi-Fi 또는 다른 네트워크에서 다시 시도해 주세요.',
+    webrtc: '두 기기 사이에 WebRTC 경로를 열지 못했어요. 두 기기를 같은 일반 Wi-Fi나 한 휴대폰의 핫스팟에 연결한 뒤 다시 시도해 주세요.',
   };
+  const stages = {
+    broker: [15000, '공개 중개 서비스에 이 기기를 등록하고 있어요.',
+      '중개 서비스 등록 시간이 초과됐어요. 두 기기의 인터넷 연결을 확인한 뒤 다시 시도해 주세요.'],
+    transport: [45000, '방장 기기와 연결 중이에요. 직접 연결과 중계 경로를 확인하고 있어요.',
+      '방장과의 WebRTC 연결 시간이 초과됐어요. 방장 화면을 열어 두고, 두 기기를 같은 일반 Wi-Fi나 한 휴대폰의 핫스팟에 연결한 뒤 다시 시도해 주세요.'],
+    admission: [15000, '기기 연결을 마쳤어요. 방장의 입장 응답을 기다리고 있어요.',
+      '기기는 연결됐지만 방장의 입장 응답 시간이 초과됐어요. 방장이 게임 탭을 열어 둔 뒤 다시 시도해 주세요.'],
+    room: [12000, '방장이 입장을 승인했어요. 대기실 정보를 받고 있어요.',
+      '입장 승인 후 대기실 정보를 받는 시간이 초과됐어요. 방장 화면을 열어 둔 뒤 다시 시도해 주세요.'],
+  };
+  const stageCodes={broker:'REG',transport:'ICE',admission:'JOIN',room:'ROOM'};
+  const uniqueId=()=>crypto.randomUUID?.() ||
+    Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
   const random = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
   function open(hooks) {
     const channels = new Map(),
-      pairs = new Map();
+      pairs = new Map(),
+      admissions = new Map();
     let peer,
       upstream,
       closed = false,
@@ -23,6 +37,9 @@
       epoch = 0,
       lastSeen = Date.now(),
       timer,
+      stage = null,
+      iceInfo = null,
+      stopIceWatch = null,
       heartbeat;
     let code = hooks.code,
       roster = [],
@@ -62,10 +79,49 @@
     function broadcast(msg) {
       for (const c of channels.values()) send(c, msg);
     }
+    function trackIce(c) {
+      const rtc=c.peerConnection;
+      if(!rtc)return;
+      // 연결 실패 뒤 곧바로 읽을 판정값만 보관한다. 주소나 SDP 원문은 수집하지 않는다.
+      const info=iceInfo={answer:false,state:'new',relay:false};
+      const update=()=>{
+        if(rtc.remoteDescription)info.answer=true;
+        if(rtc.iceConnectionState && rtc.iceConnectionState!=='closed')info.state=rtc.iceConnectionState;
+      };
+      const candidate=e=>{
+        if(e.candidate?.type==='relay' || / typ relay(?: |$)/.test(e.candidate?.candidate||''))info.relay=true;
+      };
+      update();
+      rtc.addEventListener('icecandidate',candidate);
+      rtc.addEventListener('iceconnectionstatechange',update);
+      rtc.addEventListener('signalingstatechange',update);
+      stopIceWatch=()=>{
+        update();
+        rtc.removeEventListener('icecandidate',candidate);
+        rtc.removeEventListener('iceconnectionstatechange',update);
+        rtc.removeEventListener('signalingstatechange',update);
+        stopIceWatch=null;
+      };
+    }
+    function beginStage(name) {
+      clearTimeout(timer);
+      stage=name;
+      const [duration,message,reason]=stages[name];
+      hooks.onProgress?.(name,message);
+      const clock=setTimeout(()=>{if(timer===clock && stage===name)fail(reason,true);},duration);
+      timer=clock;
+    }
+    function endStage() {
+      clearTimeout(timer);
+      stage=null;
+    }
     function close() {
       if (closed) return;
       closed = true;
-      clearTimeout(timer);
+      stopIceWatch?.();
+      endStage();
+      for(const clock of admissions.values())clearTimeout(clock);
+      admissions.clear();
       clearTimeout(prepareTimer);
       clearInterval(heartbeat);
       if (host) broadcast({ k: 'end' });
@@ -73,10 +129,16 @@
       channels.clear();
       pairs.clear();
     }
-    function fail(msg) {
+    function fail(msg,retryable=false) {
       if (closed) return;
+      stopIceWatch?.();
+      if(stage==='transport' && iceInfo){
+        msg+=' (방장 협상 응답 '+(iceInfo.answer?'수신':'미수신')+', ICE '+iceInfo.state+
+          ', 로컬 중계 후보 '+(iceInfo.relay?'관찰됨':'미관찰')+')';
+      }
+      const detail=stage?' ['+stageCodes[stage]+']':'';
       close();
-      hooks.onError(msg);
+      hooks.onError(msg+detail,retryable);
     }
     function info() {
       return { code, players: roster.slice() };
@@ -88,7 +150,7 @@
     }
     function reject(c, msg) {
       send(c, { k: 'reject', msg });
-      setTimeout(() => c.close(), 250);
+      admissions.set(c,setTimeout(()=>{admissions.delete(c);c.close();},250));
     }
     function admit(c, hello) {
       if (channels.has(c.peer)) return reject(c, '이미 이 방에 입장한 연결이에요.');
@@ -102,7 +164,7 @@
         if (roster.length >= 8) return reject(c, '참가자 8명이 모두 모였어요. 관전으로 입장해 주세요.');
         if (roster.some((p) => p.color === hello.color))
           return reject(c, '이 방에서 이미 사용 중인 색상이에요. 다른 색상을 골라 주세요.');
-        id = 'p-' + crypto.randomUUID();
+        id = 'p-' + uniqueId();
         roster.push({ id, name, color: hello.color });
       }
       channels.set(c.peer, c);
@@ -111,16 +173,29 @@
       lobby();
     }
     function listen(c) {
-      let hello = false;
-      const admission = setTimeout(() => {
-        if (!hello) c.close();
-      }, 12000);
+      let hello=false,ended=false;
+      function stopClock(){
+        clearTimeout(admissions.get(c));
+        admissions.delete(c);
+      }
+      function waitForHello(ms){
+        stopClock();
+        if(ended || closed || hello)return;
+        admissions.set(c,setTimeout(()=>{
+          ended=true;
+          stopClock();
+          c.close();
+        },ms));
+      }
+      // 들어온 offer와 열린 데이터 채널은 별개다. ICE 협상 중에는 입장 요청 시간을 차감하지 않는다.
+      waitForHello(c.open?15000:50000);
+      c.on('open',()=>waitForHello(15000));
       c.on('data', (m) => {
-        if (closed || !m || typeof m !== 'object') return;
+        if (closed || ended || !m || typeof m !== 'object') return;
         if (!hello) {
           if (m.k !== 'hello') return;
           hello = true;
-          clearTimeout(admission);
+          stopClock();
           admit(c, m);
           return;
         }
@@ -155,7 +230,8 @@
         });
       });
       const depart = () => {
-        clearTimeout(admission);
+        ended=true;
+        stopClock();
         if (closed || channels.get(c.peer) !== c) return;
         channels.delete(c.peer);
         const p = pairs.get(c.peer);
@@ -255,12 +331,16 @@
           fail('방장이 나가서 레이스가 끝났어요. 새 방을 만들거나 다른 방의 코드로 입장해 주세요.');
           break;
         case 'accept':
+          if(joined || stage!=='admission')break;
           joined = true;
           localId = m.id;
-          clearTimeout(timer);
+          beginStage('room');
           break;
         case 'room':
-          if (joined) hooks.onRoom(m.room, localId);
+          if (joined) {
+            endStage();
+            hooks.onRoom(m.room, localId);
+          }
           break;
         case 'back':
           phase = 'lobby';
@@ -306,30 +386,53 @@
     function connect() {
       if (closed) return;
       if (host) code = String(random(10000)).padStart(4, '0');
-      const instance = new Peer(host ? prefix + code : undefined, {
-        debug: 0,
-        config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] },
-      });
+      beginStage('broker');
+      // 명시적인 ID가 있으면 별도 HTTP ID 발급을 거치지 않는다. ICE는 설치된 PeerJS의 STUN·TURN 기본값을 사용한다.
+      const peerId=host ? prefix+code : 'cotton-hop-guest-'+uniqueId();
+      const defaults=window.peerjs?.util?.defaultConfig;
+      const options={debug:0};
+      if(Array.isArray(defaults?.iceServers)){
+        options.config={...defaults,iceServers:[...defaults.iceServers,{urls:'stun:stun.cloudflare.com:3478'}]};
+      }
+      const instance=new Peer(peerId,options);
       peer = instance;
       const active = () => !closed && instance === peer;
       instance.on('open', () => {
         if (!active()) return;
         if (host) {
-          clearTimeout(timer);
+          endStage();
           joined = true;
           localId = 'host';
           roster = [{ id: localId, ...hooks.p }];
           lobby();
         } else {
-          const c = instance.connect(prefix + code, { reliable: true, serialization: 'binary' });
-          upstream = c;
-          c.on('open', () => send(c, { k: 'hello', v: version, watch: !hooks.p, ...hooks.p }));
-          c.on('data', receive);
-          c.on('error', () => fail(joined ? '방장과의 연결이 종료됐어요. 새 방을 만들어 주세요.' : errors.webrtc));
-          c.on('close', () =>
-            fail(joined ? '방장과의 연결이 종료됐어요. 새 방을 만들거나 다시 입장해 주세요.' : errors.webrtc),
-          );
+          beginStage('transport');
+          const c=instance.connect(prefix+code,{reliable:true,serialization:'binary'});
+          if(!c)return fail(errors.webrtc,true);
+          upstream=c;
+          trackIce(c);
+          const current=()=>active() && upstream===c;
+          c.on('open',()=>{
+            if(!current())return;
+            stopIceWatch?.();
+            beginStage('admission');
+            send(c,{k:'hello',v:version,watch:!hooks.p,...hooks.p});
+          });
+          c.on('data',m=>{if(current())receive(m);});
+          const lost=()=>{
+            if(!current())return;
+            if(!stage)return fail('방장과의 연결이 종료됐어요. 새 방을 만들거나 다시 입장해 주세요.');
+            const message=stage==='transport'?errors.webrtc:'입장 절차 중 방장과의 연결이 끊겼어요. 방장 화면과 코드를 확인한 뒤 다시 시도해 주세요.';
+            fail(message,true);
+          };
+          c.on('error',lost);
+          c.on('close',lost);
         }
+      });
+      instance.on('disconnected',()=>{
+        if(!active())return;
+        if(!joined)return fail('공개 중개 서비스와의 연결이 끊겼어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.',true);
+        if(host)hooks.onNotice('중개 연결이 끊겼어요. 입장한 참가자는 계속 플레이할 수 있어요. 새 참가자가 들어오려면 방을 다시 만들어 주세요.');
       });
       instance.on('connection', (c) => {
         if (host && active()) listen(c);
@@ -361,16 +464,10 @@
         fail(
           errors[e.type] ||
             '연결을 완료하지 못했어요. 네트워크와 접속 코드를 확인하고 다시 시도해 주세요. (' + e.type + ')',
+          !joined && e.type!=='browser-incompatible' && e.type!=='peer-unavailable',
         );
       });
     }
-    timer = setTimeout(
-      () =>
-        fail(
-          '연결 시간이 초과됐어요. 중개 서비스 차단 또는 직접 연결 제한일 수 있어요. 다른 Wi-Fi에서 시도하거나 혼자 연습해 주세요.',
-        ),
-      15000,
-    );
     heartbeat = setInterval(() => {
       if (!joined || closed) return;
       if (host) {
@@ -399,7 +496,7 @@
       try {
         connect();
       } catch {
-        fail(errors.webrtc);
+        fail(errors.webrtc,true);
       }
     });
     return api;

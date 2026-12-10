@@ -143,8 +143,11 @@
         ? '파일로 열었습니다. 혼자 연습할 수 있어요. 방 플레이는 배포된 HTTPS 주소에서 열어 주세요.'
         : '');
   }
-  function errorDialog(message) {
-    dialog('<h2>연결 안내</h2><p id="dialogError"></p><button class="primary" id="dismiss">확인</button>');
+  function errorDialog(message,retry) {
+    dialog('<h2>연결 안내</h2><p id="dialogError"></p>'+
+      (retry?'<button class="primary" id="retryConnect">다시 연결</button><button class="secondary" id="dismiss">닫기</button>':
+        '<button class="primary" id="dismiss">확인</button>'));
+    if(retry)el('retryConnect').onclick=retry;
     el('dialogError').textContent = message;
     el('dismiss').onclick = () => el('dialog').close();
   }
@@ -499,12 +502,16 @@
     }
     if (net) net.close();
     dialog(
-      '<h2>방 연결 중</h2><p>접속 코드를 확인하고 토끼들을 연결하고 있어요.</p><button id="cancelConnect" class="secondary">취소</button>',
+      '<h2>방 연결 중</h2><p id="connectProgress" role="status">연결을 준비하고 있어요.</p><button id="cancelConnect" class="secondary">취소</button>',
     );
     net = HopNet.open({
       isHost,
       p,
       code,
+      onProgress(stage,message) {
+        const status=el('connectProgress');
+        if(status){status.dataset.stage=stage;status.textContent=message;}
+      },
       onRoom(info, id) {
         self = id;
         el('dialog').close();
@@ -544,9 +551,9 @@
         displayRoster(info);
         el('roomNotice').textContent = info.message || '';
       },
-      onError(msg) {
+      onError(msg,retryable) {
         home(msg);
-        errorDialog(msg);
+        errorDialog(msg,retryable?()=>connect(isHost,p,code):null);
       },
       onNotice(msg) {
         el('roomNotice').textContent = msg;
@@ -556,7 +563,7 @@
     el('cancelConnect').onclick = () => home('연결을 취소했어요.');
   }
   el('dialog').addEventListener('close', () => {
-    if (net && !room && !role) home('연결을 종료했어요.');
+    if (net && !room && !role && !el('dialog').open) home('연결을 종료했어요.');
   });
   el('practice').onclick = () => practice();
   el('join').onclick = () => showJoin(false);
