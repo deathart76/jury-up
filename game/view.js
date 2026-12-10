@@ -8,8 +8,7 @@
     cloud: ['#e5b3bf', '#fbe7e0', '#fff7e9'],
     start: ['#d6a5ad', '#96c7a2', '#cef0bc'],
     moving: ['#a49bc9', '#b6b2df', '#e4dcfa'],
-    wafer: ['#d19d88', '#e9b78d', '#ffe0ac'],
-    goal: ['#d6a47c', '#eec671', '#ffe7a7']
+    wafer: ['#d19d88', '#e9b78d', '#ffe0ac']
   };
   const colorCache = new Map();
 
@@ -23,6 +22,28 @@
     const slab = new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 4 });
     slab.translate(0, 0, -.5);
     return slab;
+  }
+
+  function shipHull(T) {
+    const s=new T.Shape();
+    // 윗변은 양 끝까지 수평이다. 이 y=0 선이 실제 탑승 판정과 일치한다.
+    s.moveTo(-.5,0); s.lineTo(.5,0);
+    s.quadraticCurveTo(.49,-.25,.405,-.47);
+    s.quadraticCurveTo(.28,-.97,.06,-1); s.lineTo(-.28,-.89);
+    s.quadraticCurveTo(-.40,-.74,-.43,-.39); s.lineTo(-.5,-.24); s.lineTo(-.5,0);
+    const hull=new T.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,curveSegments:7});
+    hull.translate(0,0,-.5); return hull;
+  }
+
+  function meteorStar(T) {
+    const s=new T.Shape();
+    for(let i=0;i<10;i++){
+      const angle=Math.PI/2+i*Math.PI/5, radius=i%2===0?1:.44;
+      const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+      if(i===0)s.moveTo(x,y);else s.lineTo(x,y);
+    }
+    s.lineTo(0,1);
+    return new T.ExtrudeGeometry(s,{depth:.06,bevelEnabled:false});
   }
 
   function isAtRisk(p, state, map) {
@@ -147,6 +168,8 @@
     batch('gem', new T.OctahedronGeometry(1), mat, 320);
     batch('ring', new T.TorusGeometry(1, .12, 7, 22), mat, 90);
     batch('stick', new T.CylinderGeometry(1, 1, 1, 9), mat, 140);
+    batch('hull',shipHull(T),mat,14);
+    batch('meteorStar',meteorStar(T),unlit,24);
     renderer.compile(scene,camera);
     const tint = new T.Color();
     let depthOffset = 0;
@@ -236,7 +259,43 @@
       label.style.display = 'block';
       label.style.transform = `translate(${px}px,${py}px) translate(-50%,-100%)`;
     }
+    function goalShip(p,x,t) {
+      const y=p.y,w=p.w, bridge=x+w*.27, rear=x-w*.40;
+      // 조타실과 꼬리날개는 갑판 뒤, 승선하는 토끼는 선체의 모든 장식보다 앞에 그린다.
+      piece('gem','#d78aa5',rear,y+.27,-.88,.39,.79,.19,-.41);
+      piece('gem','#f6c6b5',rear+.09,y+.27,-.77,.17,.46,.055,-.41);
+      piece('ball','#647b9d',bridge,y+.09,-.90,w*.15,.66,.44);
+      piece('ball','#87c9d3',bridge,y+.17,-.62,w*.134,.52,.255);
+      piece('ball','#d8f9ec',bridge-w*.04,y+.40,-.40,w*.050,.065,.026,.21);
+      piece('stick','#7791a2',bridge+w*.083,y+.73,-.88,.041,.64,.041,-.20);
+      piece('ball','#ffd079',bridge+w*.092,y+1.05,-.86,.11);
+      piece('hull','#727ca1',x,y-.075,-.45,w,1.00,1.06);
+      piece('hull','#e7c6cf',x,y-.08,-.34,w*.995,.85,1.03);
+      piece('hull','#d18ba6',x,y-.065,-.22,w,.34,1.01);
+      piece('hull','#fff0bd',x,y,-.13,w,.115,1.02);
+      for(let i=0;i<5;i++){
+        const wx=x+w*(-.255+i*.108);
+        piece('ball','#8a758d',wx,y-.49,.329,.181,.163,.047);
+        piece('ball','#79b9cc',wx,y-.49,.369,.126,.113,.024);
+        piece('ink','#daf6e7',wx-.038,y-.450,.389,.044,.026,.01,.28);
+      }
+      for(const side of [-1,1]){
+        const engine=x+side*w*.276, flame=motion?.07*Math.sin(t*7+side):0;
+        piece('slab','#777392',engine,y-.84,-.36,.78,.36,.45);
+        piece('slab','#c9bbd3',engine,y-1.02,-.33,.58,.13,.48);
+        piece('ball','#89d5d6',engine,y-1.17,-.36,.185,.29+flame,.12);
+        piece('ball','#e8ffe7',engine,y-1.12,-.22,.096,.19+flame*.5,.04);
+        const end=x+side*w*.454;
+        piece('stick','#ba8097',end,y+.22,-.62,.041,.44,.041);
+        piece('ball','#ffe197',end,y+.49,-.61,.098);
+      }
+      for(let i=0;i<9;i++)piece('slab',i%2?'#cb7797':'#f9d6bd',x+w*(i-4)*.074,
+        y-.10,.401,w*.071,.091,.022);
+      tag('goal','GOAL · 우주선 탑승',x,y+1.18,'#c99085',true);
+    }
+
     function platform(p, x, t, warn) {
+      if(p.kind==='goal'){goalShip(p,x,t);return;}
       const [base, trim, top] = p.role==='catch' && p.kind==='cloud'
         ? ['#b4aaa9','#bfd2ba','#e3f0cb'] : colors[p.kind] || colors.cloud;
       const w = p.w, y = p.y;
@@ -276,19 +335,6 @@
       }
       if (p.kind === 'moving') {
         for (const side of [-1, 1]) piece('gem', '#eee7ff', x + side*w*.37, y-.34, .54, .12, .067, .018);
-      }
-      if (p.kind === 'goal') {
-        for (const side of [-1, 1]) {
-          const post = x+side*w*.48;
-          piece('stick', '#bd8a88', post, y+1.13, -.34, .051, 2.27, .051);
-          piece('ball', '#ffcc6f', post, y+2.32, -.34, .135);
-        }
-        piece('slab','#fff0d4',x,y+2.04,-.34,w*.96,.39,.06);
-        for(let column=0;column<18;column++){
-          const blockX=x+w*.96*((column+.5)/18-.5);
-          piece('slab','#e783a0',blockX,y+1.947+(column%2)*.185,-.295,w*.96/18,.175,.022);
-        }
-        tag('goal', '★ GOAL', x, y+2.27, '#df9a78', true);
       }
     }
     function solidBarrier(barrier,t) {
@@ -464,6 +510,79 @@
         piece('slab','#fff0d9',x,y-.032,.276,.047,.112,.022);
       }
     }
+    function saucer(b,t) {
+      const x=b.x,y=b.y, facing=b.facing||1, aiming=b.action==='aim';
+      const red='#cf4d61',pink='#f79b9d';
+      // 좌표가 가리키는 것은 공격의 출발점이다. 조종석은 그 뒤에서 토끼 몸통만 감싼다.
+      piece('ball','#b44963',x,y+.14,-.05,.285,.29,.20);
+      for(const side of [-1,1]){
+        const ex=x+side*.13, tilt=side*.13-facing*.09;
+        piece('ball',red,ex,y+.70,-.06,.095,.274,.084,tilt);
+        piece('ball',pink,ex,y+.71,.012,.048,.184,.027,tilt);
+      }
+      const hx=x+facing*.045;
+      piece('ball',red,hx,y+.39,.015,.322,.264,.225);
+      piece('ball','#f8b2a4',hx+facing*.025,y+.30,.201,.14,.068,.045);
+      for(const side of [-1,1]){
+        piece('slab','#292837',hx+side*.133,y+.433,.227,.245,.139,.047,-side*.09);
+        piece('ink','#7c777e',hx+side*.133-.034,y+.465,.256,.034,.012,.008,.36);
+      }
+      piece('slab','#292837',hx,y+.443,.25,.093,.041,.025);
+      piece('ink','#88445a',hx+facing*.04,y+.344,.251,.024,.017,.012);
+      piece('ball','#707a96',x,y-.084,-.06,.58,.174,.35);
+      piece('ball','#c6a6c0',x,y-.035,-.04,.60,.109,.34);
+      piece('ball','#859cb1',x,y+.012,-.12,.485,.098,.29);
+      for(let i=-1;i<=1;i++)piece('ink','#ffdfa1',x+i*.26,y-.068,.262,.045,.027,.016);
+      const muzzleY=y-.3;
+      piece('ball',aiming?'#d26366':'#747489',x,muzzleY+.071,.08,.116,.107,.099);
+      if(aiming) {
+        const flash=motion?.018*Math.sin(t*18):0;
+        piece('ink','#ffdda0',x,muzzleY,.161,.072+flash,.067+flash,.028);
+      }
+    }
+
+    function warning(h,t,visible) {
+      const meteor=h.kind==='meteor', dx=h.targetX-h.startX,dy=h.targetY-h.startY;
+      const length=Math.hypot(dx,dy),count=Math.min(28,Math.max(2,Math.ceil(length/.48)));
+      const progress=clamp((t-h.born)/(h.activeAt-h.born),0,1);
+      const tint=meteor?'#b78eaf':'#d76778', bright=meteor?'#ffdc9d':'#ffc59d';
+      if(meteor && visible(h.x,h.y,h.radius))spaceProjectile(h,false);
+      // 충돌체가 화면 위에 있어도 실제 사선과 조준점 중 화면에 들어온 부분은 보인다.
+      for(let i=1;i<count;i++){
+        const f=i/count,x=h.startX+dx*f,y=h.startY+dy*f;
+        if(visible(x,y))piece('ink',i%3===0?bright:tint,x,y,-.48,.039,.039,.016);
+      }
+      const x=h.targetX,y=h.targetY;
+      if(!visible(x,y,1))return;
+      const r=h.radius+.28+(1-progress)*.16;
+      for(const side of [-1,1]) {
+        piece('slab',tint,x+side*r,y,-.34,.19,.052,.027);
+        piece('slab',tint,x,y+side*r,-.34,.052,.19,.027);
+      }
+      piece('ring',bright,x,y,-.40,r*.85,r*.85,.055);
+    }
+
+    function spaceProjectile(h,flying=true) {
+      const x=h.x,y=h.y,r=h.radius, speed=Math.hypot(h.vx,h.vy)||1;
+      const dx=h.vx/speed,dy=h.vy/speed,angle=Math.atan2(-dx,dy);
+      const meteor=h.kind==='meteor';
+      for(let i=flying?2:0;i>=1;i--){
+        const tail=r*(.65+i*.60);
+        piece('ball',meteor?(i===2?'#d8adc0':'#f4c39d'):(i===2?'#e88e99':'#ffbd7d'),
+          x-dx*tail,y-dy*tail,-.09,r*(.48-i*.11),r*(.77-i*.11),r*.16,angle);
+      }
+      if(meteor) {
+        piece('ball','#a487a5',x,y,.015,r,r,r*.82);
+        piece('ball','#bf97ae',x-r*.49,y+r*.38,r*.48,r*.13,r*.096,r*.045);
+        piece('ball','#826a90',x+r*.46,y-r*.37,r*.52,r*.15,r*.105,r*.047);
+        // 앞면의 별은 꼭짓점 다섯 개로 만든 단 하나의 도형이다.
+        piece('meteorStar','#ffe58a',x,y,r*.84+.025,r*.61,r*.61,.15,-.09);
+      } else {
+        piece('ball','#e36d7e',x,y,.025,r,r,r*.75);
+        piece('ball','#ffdb96',x+dx*r*.15,y+dy*r*.15,r*.53,r*.64,r*.64,r*.26);
+        piece('ink','#fff3be',x+dx*r*.22,y+dy*r*.22,r*.77,r*.31,r*.31,r*.08);
+      }
+    }
     function hazard(h,t) {
       const x=h.x, y=h.y;
       if(h.kind==='hammer'){
@@ -507,6 +626,12 @@
           lookX+=clamp((x-player.x)*.20,-halfX*.23,halfX*.23);
           if(!opts.spectator && opts.localId===player.id) landingHint={x,pad:next,row:above};
         }
+      }
+      if (halfX<6 && player.y>map.goalY-3) {
+        // 세로 화면에서는 승선할 때 선수와 뱃머리·꼬리가 함께 화면에 들어오게 한다.
+        const deck=map.levels[map.levels.length-1][0];
+        const approach=clamp((player.y-map.goalY+3)/3,0,1);
+        lookX=clamp(mix(lookX,deck.x,approach),player.x-halfX+.5,player.x+halfX-.5);
       }
       const aimX = clamp(lookX, -span, span);
       const smoothing = 1 - Math.exp(-dt*9);
@@ -590,7 +715,17 @@
           nearestSweet=it; sweetDistance=distance;
         }
       }
-      for(const h of s.hazards) if(visible(h.x,h.y)) hazard(h,t);
+      // 발판 전면에서 진행하는 공중 공격은 비행접시와 탄체의 실루엣 전체가 보인다.
+      depthOffset=.98;
+      if(s.boss && visible(s.boss.x,s.boss.y,1.1))saucer(s.boss,t);
+      for(const h of s.hazards) {
+        if(h.kind==='meteor' || h.kind==='ufoBolt'){
+          depthOffset=.98;
+          if(h.phase==='warning')warning(h,t,visible);
+          else if(visible(h.x,h.y,h.radius*2))spaceProjectile(h);
+        } else if(visible(h.x,h.y)){depthOffset=.65;hazard(h,t);}
+      }
+      depthOffset=.65;
       for(const shot of s.shots) if(visible(shot.x,shot.y)) {
         const x=shot.x,y=shot.y;
         piece('stick','#d29d9c',x-.05,y-.13,.15,.026,.36,.026,-.4);

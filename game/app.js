@@ -274,10 +274,15 @@
     const subject = mine?.alive ? mine : players.get(view?.focusId);
     const boosted = s.phase === 'racing' && subject?.alive && subject.springUntil > s.time;
     const boostLabel = boosted
-      ? (subject === mine ? '' : subject.name + ' · ') + '도약 사탕 · 점프 강화 ' +
+      ? (subject === mine ? '' : subject.name + ' · ') + '도약 사탕 ×' + (subject.springStacks || 1) + ' · 남은 ' +
         (Math.ceil((subject.springUntil - s.time) * 10 - 1e-8) / 10).toFixed(1) + '초'
       : '';
-    textAt(el('springStatus'), boostLabel);
+    const springStatus = el('springStatus');
+    textAt(springStatus, boostLabel);
+    if (boosted) {
+      const duration = subject.springUntil - (subject.springPickedAt ?? s.time);
+      springStatus.style.setProperty('--remaining', Math.min(1,(subject.springUntil-s.time)/Math.max(dt,duration)).toFixed(3));
+    }
     el('danger').textContent =
       mine && !mine.alive
         ? '탈락 · 솜사탕으로 응원해요'
@@ -305,7 +310,7 @@
       el('champion').textContent = record ? '최고 ' + Math.floor(mine.peak) + 'm' : players.get(s.winner).name;
       el('finishReason').textContent = record
         ? (s.reason === 'timeout' ? '연습 시간 종료' : '구름 아래로 떨어졌어요')
-        : {goal: 'GOAL 첫 도착', timeout: '시간 종료 · 최고 높이', eliminated: '전원 탈락 · 최고 높이'}[s.reason];
+        : {goal: 'GOAL 우주선 첫 착지', timeout: '시간 종료 · 최고 높이', eliminated: '전원 탈락 · 최고 높이'}[s.reason];
       const champion = players.get(s.winner), second = players.get(s.ranks[1]);
       let caption = '우승!';
       if (!record && s.reason !== 'goal' && second && champion.peak === second.peak) {

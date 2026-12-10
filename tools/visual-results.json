@@ -30,11 +30,15 @@
     "upwardSpeed": 10.000003814697266
   },
   "finish": "goal",
+  "boarded": true,
   "scenes": {
     "cloud-start": {
       "time": 0,
       "suits": 0,
       "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0,
       "footHeight": 0,
       "peak": 0,
@@ -44,6 +48,9 @@
       "time": 0,
       "suits": 0,
       "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0,
       "footHeight": 21.937,
       "peak": 0,
@@ -53,6 +60,9 @@
       "time": 0.367,
       "suits": 0,
       "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0,
       "footHeight": 21.937,
       "peak": 0,
@@ -62,6 +72,9 @@
       "time": 0,
       "suits": 0,
       "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0,
       "footHeight": 0,
       "peak": 0,
@@ -71,73 +84,220 @@
       "time": 0.2,
       "suits": 0,
       "trails": 1,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0,
       "footHeight": 1.978,
       "peak": 1.98,
       "candyLabels": 0
     },
     "cloud-mid": {
-      "time": 44.4,
+      "time": 43.367,
       "suits": 0,
-      "trails": 1,
+      "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0,
-      "footHeight": 83.603,
-      "peak": 83.6,
+      "footHeight": 83.548,
+      "peak": 83.55,
       "candyLabels": 1
     },
     "space-before": {
-      "time": 59.933,
+      "time": 62.5,
       "suits": 0,
       "trails": 1,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0.475,
       "footHeight": 115.277,
       "peak": 115.28,
-      "candyLabels": 1
+      "candyLabels": 0
     },
     "space-after": {
-      "time": 59.967,
+      "time": 62.533,
       "suits": 1,
       "trails": 1,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0.525,
       "footHeight": 115.539,
       "peak": 115.54,
-      "candyLabels": 1
+      "candyLabels": 0
     },
     "returned-to-cloud": {
-      "time": 60.733,
+      "time": 63.3,
       "suits": 1,
       "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0,
       "footHeight": 108.384,
       "peak": 115.54,
       "candyLabels": 0
     },
     "mixed-suits": {
-      "time": 59.967,
+      "time": 62.533,
       "suits": 1,
       "trails": 2,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0.525,
       "footHeight": 115.539,
       "peak": 115.54,
+      "candyLabels": 0
+    },
+    "meteor-warning": {
+      "time": 0.567,
+      "suits": 0,
+      "trails": 0,
+      "meteorStars": 1,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
+      "orbitOpacity": 0,
+      "footHeight": 94.349,
+      "peak": 94.35,
+      "candyLabels": 0
+    },
+    "meteor-flight": {
+      "time": 1.367,
+      "suits": 0,
+      "trails": 0,
+      "meteorStars": 1,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
+      "orbitOpacity": 0,
+      "footHeight": 94.349,
+      "peak": 94.35,
+      "candyLabels": 0
+    },
+    "ufo-patrol": {
+      "time": 0.933,
+      "suits": 1,
+      "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 3,
+      "shipDecks": 0,
+      "orbitOpacity": 1,
+      "footHeight": 153.864,
+      "peak": 153.864,
+      "candyLabels": 0
+    },
+    "ufoBolt-warning": {
+      "time": 2.067,
+      "suits": 1,
+      "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 3,
+      "shipDecks": 0,
+      "orbitOpacity": 1,
+      "footHeight": 153.864,
+      "peak": 153.864,
+      "candyLabels": 0
+    },
+    "ufoBolt-flight": {
+      "time": 2.8,
+      "suits": 1,
+      "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 3,
+      "shipDecks": 0,
+      "orbitOpacity": 1,
+      "footHeight": 153.864,
+      "peak": 153.864,
+      "candyLabels": 0
+    },
+    "boarding": {
+      "time": 117.833,
+      "suits": 1,
+      "trails": 1,
+      "meteorStars": 0,
+      "sunglassesPieces": 3,
+      "shipDecks": 1,
+      "orbitOpacity": 1,
+      "footHeight": 177.601,
+      "peak": 177.69,
       "candyLabels": 1
     },
     "summit": {
-      "time": 149.3,
+      "time": 117.867,
       "suits": 1,
-      "trails": 1,
+      "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 3,
+      "shipDecks": 1,
       "orbitOpacity": 1,
-      "footHeight": 176.77,
-      "peak": 176.77,
-      "candyLabels": 0
+      "footHeight": 177.544,
+      "peak": 177.69,
+      "candyLabels": 1
     },
     "next-round": {
       "time": 0,
       "suits": 0,
       "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 0,
+      "shipDecks": 0,
       "orbitOpacity": 0,
       "footHeight": 0,
       "peak": 0,
       "candyLabels": 0
+    }
+  },
+  "mobileEmulation": {
+    "meteor-warning": {
+      "width": 390,
+      "scrollWidth": 390,
+      "canvas": true,
+      "ranking": true,
+      "touch": true
+    },
+    "meteor-flight": {
+      "width": 390,
+      "scrollWidth": 390,
+      "canvas": true,
+      "ranking": true,
+      "touch": true
+    },
+    "ufo-patrol": {
+      "width": 390,
+      "scrollWidth": 390,
+      "canvas": true,
+      "ranking": true,
+      "touch": true
+    },
+    "ufoBolt-warning": {
+      "width": 390,
+      "scrollWidth": 390,
+      "canvas": true,
+      "ranking": true,
+      "touch": true
+    },
+    "ufoBolt-flight": {
+      "width": 390,
+      "scrollWidth": 390,
+      "canvas": true,
+      "ranking": true,
+      "touch": true
+    },
+    "boarding": {
+      "width": 390,
+      "scrollWidth": 390,
+      "canvas": true,
+      "ranking": true,
+      "touch": true
+    },
+    "summit": {
+      "width": 390,
+      "scrollWidth": 390,
+      "canvas": true,
+      "ranking": true,
+      "touch": true
     }
   },
   "consoleErrors": []

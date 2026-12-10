@@ -811,7 +811,7 @@ dialog::backdrop {
   left: 10px;
   bottom: 10px;
   max-width: calc(100% - 20px);
-  padding: 5px 10px;
+  padding: 6px 11px 9px;
   border: 1px solid #dc91b2;
   border-radius: 10px;
   background: #fff6fbf5;
@@ -820,6 +820,16 @@ dialog::backdrop {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+  overflow: hidden;
+}
+#springStatus::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  transform-origin: left;
+  transform: scaleX(var(--remaining, 1));
+  background: #cf417f;
 }
 #springStatus:empty { display: none; }
 @media (min-width: 1500px) {

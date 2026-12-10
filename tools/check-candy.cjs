@@ -78,6 +78,31 @@ function ceiling() {
     return {level:pad.level, centerYUnderBeam:round(maxY), observedApexY:result.apexY, remainingShield:p.shieldCharges};
   } finally { r.dispose(); }
 }
+function stackedJump(pickups) {
+  const r = core.createRace(seed,roster.slice(0,1),'practice');
+  try {
+    r.nextItem = Infinity;
+    const p = r.players[0], pad = r.map.platforms[0];
+    let previousUntil = 0;
+    for (let i=0;i<pickups;i++) {
+      for (let n=0;n<10;n++) r.step();
+      item(r,pad,'spring');
+      r.step();
+      assert.equal(p.springStacks,Math.min(i+1,4));
+      assert.ok(p.springUntil>previousUntil);
+      previousUntil=p.springUntil;
+    }
+    const {springJump:launch,springStacks:stacks} = p;
+    const {riseM} = jump(r,p);
+    while (r.time<p.springUntil) r.step();
+    assert.equal(p.springStacks,0);
+    place(r,p,pad);
+    item(r,pad,'spring'); r.step();
+    assert.equal(p.springStacks,1);
+    assert.equal(p.springJump,14);
+    return {pickups,stacks,launch,riseM};
+  } finally { r.dispose(); }
+}
 function raceBenefits() {
   const r = core.createRace(seed,roster,'race');
   try {
@@ -110,8 +135,11 @@ async function physics() {
   assert.equal(expired.riseM,basic.riseM);
   near(candy.firstTickVy,14-core.RULES.gravity*core.DT);
   near(basic.firstTickVy,core.RULES.jump-core.RULES.gravity*core.DT);
+  const stacks = [1,2,3,4,5].map(stackedJump);
+  assert.ok(stacks.slice(1,4).every((entry,i)=>entry.riseM>stacks[i].riseM));
+  assert.equal(stacks[3].riseM,stacks[4].riseM);
   return {seed,mode:'practice',basic,candy,expired,addedHeightM: round(candy.riseM-basic.riseM),
-    race:raceBenefits(), ceiling:ceiling()};
+    stacks,race:raceBenefits(), ceiling:ceiling()};
 }
 
 // 정적 배포 파일을 그대로 열어 실제 HUD와 카메라를 관찰한다.
@@ -141,6 +169,9 @@ async function inspectScreen(page,spectator) {
   const settings = await page.evaluate(isSpectator => {
     const r = window.candyRace, view = window.candyView;
     const p = r.players.find(v => v.id === (isSpectator ? view.focusId : 'local'));
+    // 이번 검사는 고정 위치에 놓은 두 사탕의 획득과 만료만 추적한다.
+    r.items.length=0;
+    r.nextItem=Infinity;
     const status = document.querySelector('#springStatus'), shield = document.querySelector('#danger');
     const camera = document.querySelector('#cameraTag'), scene = document.querySelector('#scene');
     const visible = el => {
@@ -155,8 +186,9 @@ async function inspectScreen(page,spectator) {
     r.bodies.get(p.id).setTranslation({x,y},true);
     r.bodies.get(p.id).setLinvel({x:0,y:0},true);
     const sample = () => ({at:r.time,label:status.textContent,visible:visible(status),shield:shield.textContent,
-      camera:camera.textContent,charges:p.shieldCharges,boostUntil:p.springUntil});
-    const result = window.candyScreen = {target:p.name, before:sample(), during:null, expired:null, labels:[]};
+      fill:Number(status.style.getPropertyValue('--remaining')),
+      camera:camera.textContent,charges:p.shieldCharges,shieldUntil:p.shieldUntil,boostUntil:p.springUntil});
+    const result = window.candyScreen = {target:p.name, before:sample(), during:null, expired:null, labels:[],fills:[]};
     const since = r.time;
     const observe = () => {
       const pickup = r.events.find(e=>e.type==='pickup' && e.to===p.id && e.kind==='spring' && e.t>since);
@@ -165,10 +197,13 @@ async function inspectScreen(page,spectator) {
       if (!pickup) return;
       result.pickedAt = pickup.t;
       const active = sample();
-      if (p.springUntil > r.time && active.visible && active.label.includes('점프 강화') &&
+      if (p.springUntil > r.time && active.visible && active.label.includes('도약 사탕 ×2') &&
           (isSpectator ? active.camera.includes(p.name) && active.label.includes(p.name) : active.shield.includes('보호 방울'))) {
         if (!result.during) result.during = active;
-        if (result.labels.at(-1)!==active.label) result.labels.push(active.label);
+        if (result.labels.at(-1)!==active.label) {
+          result.labels.push(active.label);
+          result.fills.push(active.fill);
+        }
         if (window.takeCandyPhoto && result.labels.length >= 2 && !result.photo) {
           result.photo = '촬영 중';
           window.candyPhotoPending = true;
@@ -184,7 +219,7 @@ async function inspectScreen(page,spectator) {
     new MutationObserver(observe).observe(document.querySelector('#game'),{
       attributes:true,childList:true,subtree:true,characterData:true,
     });
-    for (const kind of ['spring','shield']) r.items.push({id:++r.serial,kind,pad:pad.id,x:center,y:pad.y+.7,until:r.time+15});
+    for (const kind of ['spring','spring','shield']) r.items.push({id:++r.serial,kind,pad:pad.id,x:center,y:pad.y+.7,until:r.time+15});
     return {name:p.name,local:!isSpectator};
   },spectator);
   if (!spectator) {
@@ -203,13 +238,15 @@ async function inspectScreen(page,spectator) {
   assert.ok(s.during.at >= s.pickedAt && s.during.at < s.during.boostUntil);
   assert.ok(s.expired.at >= s.during.boostUntil && !s.expired.visible);
   assert.ok(s.labels.length >= 2,'잔여 시간의 감소가 실제 HUD에서 관찰되어야 합니다.');
-  assert.match(s.during.label,/도약 사탕 · 점프 강화 \d+\.\d초$/);
+  assert.ok(s.fills[0]<=1 && s.fills.at(-1)<s.fills[0] && s.fills.at(-1)>0);
+  assert.match(s.during.label,/도약 사탕 ×2 · 남은 \d+\.\d초$/);
   for (const text of s.labels) assert.ok(Number(text.match(/([\d.]+)초$/)[1]) <= 2.1);
   if (spectator) assert.ok(s.during.label.startsWith(settings.name+' · '));
   else {
     assert.equal(s.worldLabel,'도약 사탕 ↑');
     assert.match(s.during.shield,/보호 방울 2\/2/);
-    assert.match(s.expired.shield,/보호 방울 2\/2/);
+    if (s.expired.charges>0 && s.expired.at<s.expired.shieldUntil) assert.match(s.expired.shield,/보호 방울 2\/2/);
+    else assert.doesNotMatch(s.expired.shield,/보호 방울/);
   }
   return s;
 }
@@ -240,7 +277,11 @@ async function browserCheck() {
     url.searchParams.set('mode','demo');
     url.searchParams.set('seed',String(seed));
     await page.goto(url.href);
-    await page.waitForFunction(()=>window.candyRace?.tick>1 && window.candyView?.focusId);
+    await page.waitForFunction(()=>window.candyRace?.tick>1 && window.candyView?.focusId,undefined,{timeout:60000})
+      .catch(async error=>{
+        const notice=await page.locator('#notice').textContent();
+        throw Error('관전 시작 실패 · '+notice+' · '+errors.join(', '),{cause:error});
+      });
     const spectator = await inspectScreen(page,true);
     assert.deepEqual(errors,[]);
     return {version:await browser.version(),spectatorMode:'8봇 자동 관전',width:390,practice,spectator,consoleErrors:errors};

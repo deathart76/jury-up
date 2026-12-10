@@ -17,10 +17,10 @@ async function main() {
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
-    const capture = async (name) => {
+    const capture = async (name, source=page) => {
       if (process.env.CAPTURE_DIR) {
         mkdirSync(process.env.CAPTURE_DIR, { recursive: true });
-        await page.screenshot({ path: join(process.env.CAPTURE_DIR, name + '.png') });
+        await source.screenshot({ path: join(process.env.CAPTURE_DIR, name + '.png') });
       }
     };
     await page.goto(process.env.GAME_URL || pathToFileURL(resolve(__dirname, '../index.html')).href);
@@ -110,6 +110,27 @@ async function main() {
         upwardSpeed: eater.vy,
       };
       itemRace.dispose();
+      for (const kind of ['meteor', 'ufoBolt']) {
+        const stageRace = core.createRace(seed, racers, 'practice');
+        const altitude = kind === 'meteor' ? stageRace.meteorY : stageRace.bossY;
+        const pad = map.platforms.find(p => p.w >= 17 && p.y >= altitude);
+        const seated = place(stageRace, pad.x, pad.y + height, pad.id);
+        seated.peak = pad.y;
+        stageRace.nextHazard = stageRace.nextItem = Infinity;
+        if (kind === 'ufoBolt') stageRace.nextMeteor = Infinity;
+        for (let i = 0; i < 115; i++) {
+          stageRace.step({});
+          const state = stageRace.snapshot(), hazard = state.hazards.find(p => p.kind === kind);
+          if (kind === 'ufoBolt' && state.time > .93 && state.boss?.action === 'patrol')
+            samples['ufo-patrol'] ??= state;
+          if (!hazard) continue;
+          if (hazard.phase === 'warning' && state.time - hazard.born > .36)
+            samples[kind + '-warning'] ??= state;
+          if (hazard.phase === 'flying' && state.time - hazard.activeAt > .14)
+            samples[kind + '-flight'] ??= state;
+        }
+        stageRace.dispose();
+      }
       const controller = HopBots.createController(seed, racers, map);
       let previous = race.snapshot();
       samples['cloud-start'] = previous;
@@ -122,6 +143,7 @@ async function main() {
           samples['space-before'] = previous;
           samples['space-after'] = state;
         }
+        if(state.reason==='goal')samples.boarding=previous;
         previous = state;
       }
       samples['summit'] = previous;
@@ -161,22 +183,26 @@ async function main() {
         suitColor = new THREE.Color('#556b88'),
         trailColor = new THREE.Color('#e973a6');
       const original = THREE.InstancedMesh.prototype.setColorAt;
-      let suits = 0,
-        trails = 0;
+      let suits=0, trails=0, stars=0, lenses=0, decks=0;
+      const starColor=new THREE.Color('#ffe58a'),glassesColor=new THREE.Color('#292837'),deckColor=new THREE.Color('#fff0bd');
       THREE.InstancedMesh.prototype.setColorAt = function (index, color) {
         if (color.equals(suitColor)) suits++;
         if (color.equals(trailColor)) trails++;
+        if (color.equals(starColor)) stars++;
+        if (color.equals(glassesColor)) lenses++;
+        if (color.equals(deckColor)) decks++;
         return original.call(this, index, color);
       };
       window.visualScene = (name) => {
         const snapshot = samples[name];
         view.setMap(name === 'next-round' ? nextMap : map);
-        suits = trails = 0;
+        suits=trails=stars=lenses=decks=0;
         view.render(snapshot, { localId: probe.id, dt: 1 / 60 });
         return {
           time: +snapshot.time.toFixed(3),
           suits,
           trails,
+          meteorStars:stars, sunglassesPieces:lenses, shipDecks:decks,
           orbitOpacity: Number(stage.querySelector('.orbit-sky').style.opacity),
           footHeight: +(snapshot.players[0].y - height).toFixed(3),
           peak: snapshot.players[0].peak,
@@ -185,6 +211,8 @@ async function main() {
           ).length,
         };
       };
+      window.visualState=name=>samples[name];
+      const landed=samples.summit.players[0], deck=map.levels.at(-1)[0];
       return {
         seed,
         boundary,
@@ -195,6 +223,7 @@ async function main() {
         outcomes,
         candy,
         finish: samples.summit.reason,
+        boarded:landed.grounded && landed.platformId===deck.id && Math.abs(landed.y-height-deck.y)<.001,
       };
     });
     const scenes = {};
@@ -209,6 +238,7 @@ async function main() {
       'space-after',
       'returned-to-cloud',
       'mixed-suits',
+      'meteor-warning','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','boarding',
       'summit',
       'next-round',
     ]) {
@@ -232,10 +262,66 @@ async function main() {
     assert.equal(scenes['next-round'].suits, 0);
     assert.equal(scenes['next-round'].orbitOpacity, 0);
     assert.equal(evidence.finish, 'goal');
+    assert.equal(evidence.boarded,true);
+    assert.equal(scenes.summit.shipDecks,1);
+    assert.equal(scenes['meteor-flight'].meteorStars,1);
+    assert.equal(scenes['meteor-warning'].meteorStars,1);
+    assert.equal(scenes['ufo-patrol'].sunglassesPieces,3);
+    assert.equal(scenes['ufoBolt-warning'].sunglassesPieces,3);
+    // 같은 실제 경기를 세로 화면의 조작 버튼·순위표와 함께 재생한다.
+    const mobileScenes=['meteor-warning','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','boarding','summit'];
+    const states=await page.evaluate(names=>Object.fromEntries(names.map(name=>[name,visualState(name)])),mobileScenes);
+    await page.close();
+    const mobile=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+    mobile.on('pageerror',e=>errors.push(e.message));
+    mobile.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+    await mobile.goto(process.env.GAME_URL || pathToFileURL(resolve(__dirname,'../index.html')).href);
+    await mobile.evaluate(({seed,states})=>{
+      const create=HopCore.createRace;
+      HopCore.createRace=(_,roster,mode)=>{
+        const race=create(seed,roster,mode),current=roster[0];
+        for(const state of Object.values(states)) {
+          const source=state.players[0].id;
+          Object.assign(state.players[0],{id:current.id,name:current.name});
+          state.ranks=[current.id];
+          if(state.winner===source)state.winner=current.id;
+          for(const event of state.events) {
+            if(event.from===source)event.from=current.id;
+            if(event.to===source)event.to=current.id;
+          }
+        }
+        window.showSample='meteor-warning';
+        race.step=()=>{race.tick++;race.time=race.tick*HopCore.DT;};
+        race.snapshot=()=>{window.shownSample=window.showSample;return states[window.showSample];};
+        return race;
+      };
+    },{seed:evidence.seed,states});
+    await mobile.locator('#nickname').fill('달토끼');
+    await mobile.locator('#practice').tap();
+    const mobileLayouts={};
+    for(const name of mobileScenes) {
+      await mobile.evaluate(name=>{window.showSample=name;},name);
+      await mobile.waitForFunction(name=>window.shownSample===name && document.querySelectorAll('#rank li').length===1,name);
+      // 다른 고도의 장면으로 넘어가면 평상시의 카메라 이동을 마칠 시간을 준다.
+      await mobile.waitForTimeout(900);
+      mobileLayouts[name]=await mobile.evaluate(()=>{
+        const fits=node=>{
+          const r=node.getBoundingClientRect();
+          return r.width>0 && r.height>0 && r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1;
+        };
+        return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,
+          canvas:fits(document.querySelector('#scene canvas')),ranking:fits(document.querySelector('#rank li')),
+          touch:[...document.querySelectorAll('[data-control]')].every(fits)};
+      });
+      const layout=mobileLayouts[name];
+      assert.ok(layout.width===390 && layout.scrollWidth===390 && layout.canvas && layout.ranking && (name==='summit'||layout.touch));
+      await capture('mobile-'+name,mobile);
+    }
+    await mobile.close();
     assert.deepEqual(errors, []);
     const output =
       JSON.stringify(
-        { browser: await browser.version(), ...evidence, scenes, consoleErrors: errors },
+        { browser: await browser.version(), ...evidence, scenes, mobileEmulation:mobileLayouts, consoleErrors: errors },
         null,
         2,
       ) + '\n';
