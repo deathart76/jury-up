@@ -251,18 +251,18 @@
   },
   "candidate": {
     "source": "working-tree",
-    "coreSha256": "de2eb7e0488d88a50a14accb506e0b852429d4f5f97b0136b67bcbbdb22b6801",
+    "coreSha256": "11d821f13b8ee9b960625a9ed9a6d3307f90c1f91802a0ba4968e51218cee13a",
     "practice": {
       "first12": {
         "rows": 384,
-        "platforms": 526,
+        "platforms": 524,
         "widthM": {
           "min": 2.506,
-          "p10": 2.948,
+          "p10": 2.926,
           "median": 3.46,
           "p90": 6.2,
           "max": 18,
-          "mean": 4.653
+          "mean": 4.657
         },
         "riseM": {
           "min": 0.925,
@@ -272,46 +272,46 @@
           "max": 2.137,
           "mean": 1.601
         },
-        "narrowAtMost3mPct": 12.167,
-        "wideAtLeast6mPct": 12.548,
+        "narrowAtMost3mPct": 12.214,
+        "wideAtLeast6mPct": 12.595,
         "platformsPerRow": {
-          "one": 242,
-          "two": 142,
+          "one": 244,
+          "two": 140,
           "threeOrMore": 0
         },
-        "meanPlatformCoverPct": 35.41,
-        "fourRowsWithBodyWideVerticalOverlapPct": 17.361,
+        "meanPlatformCoverPct": 35.302,
+        "fourRowsWithBodyWideVerticalOverlapPct": 17.708,
         "rowsWithSolidBarrierPct": 8.333
       },
       "course": {
         "rows": 3488,
-        "platforms": 5601,
+        "platforms": 5608,
         "widthM": {
           "min": 2.375,
           "p10": 2.8,
-          "median": 3.45,
-          "p90": 5.514,
+          "median": 3.46,
+          "p90": 5.484,
           "max": 18,
-          "mean": 4.459
+          "mean": 4.452
         },
         "riseM": {
           "min": 0.925,
-          "p10": 1.106,
-          "median": 1.693,
-          "p90": 2.018,
+          "p10": 1.105,
+          "median": 1.689,
+          "p90": 2.019,
           "max": 2.155,
           "mean": 1.608
         },
-        "narrowAtMost3mPct": 20.461,
-        "wideAtLeast6mPct": 8.891,
+        "narrowAtMost3mPct": 20.364,
+        "wideAtLeast6mPct": 8.791,
         "platformsPerRow": {
-          "one": 1375,
-          "two": 2113,
+          "one": 1368,
+          "two": 2120,
           "threeOrMore": 0
         },
-        "meanPlatformCoverPct": 39.772,
-        "fourRowsWithBodyWideVerticalOverlapPct": 32.311,
-        "rowsWithSolidBarrierPct": 9.203
+        "meanPlatformCoverPct": 39.765,
+        "fourRowsWithBodyWideVerticalOverlapPct": 32.577,
+        "rowsWithSolidBarrierPct": 9.146
       },
       "liveJumpOnly20s": {
         "highestLanded": {
@@ -336,26 +336,26 @@
         "firstFloor": {
           "min": 2.242,
           "p10": 2.301,
-          "median": 2.425,
+          "median": 2.417,
           "p90": 2.627,
           "max": 2.659,
-          "mean": 2.457
+          "mean": 2.453
         },
         "secondFloor": {
           "min": 2.242,
           "p10": 2.301,
-          "median": 2.425,
+          "median": 2.417,
           "p90": 2.627,
           "max": 2.659,
-          "mean": 2.457
+          "mean": 2.453
         },
         "twelfthFloor": {
           "min": 11.196,
           "p10": 12.364,
-          "median": 13.103,
+          "median": 13.039,
           "p90": 15.395,
           "max": 16.356,
-          "mean": 13.337
+          "mean": 13.319
         }
       },
       "example": {

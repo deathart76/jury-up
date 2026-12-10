@@ -123,6 +123,58 @@ function checkElevation(map) {
   }
 }
 
+function checkChargedWalk(mode) {
+  const race=core.createRace(1,roster,mode);
+  try {
+    const route=[];
+    assert.ok(core.validateMap(race.map,route));
+    for(const edge of route){
+      const actual=core.RULES.jump+core.chargeBonus(edge.launchTick*core.DT,edge.contactTicks*core.DT,mode);
+      assert.ok(Math.abs(actual-edge.velocity)<1e-8 && edge.contactTicks>=edge.walkingTicks);
+    }
+    const edge=route.find(e=>!e.reset && e.walkingTicks>=17 && e.contactTicks===e.walkingTicks &&
+      e.launchTick*core.DT>35 && Math.abs(e.startX-e.takeoff)>3 && Math.abs(e.takeoff-e.land)<.001);
+    assert.ok(edge,'긴 횡단으로 충전된 실전 경로가 있어야 한다');
+    const p=race.players[0],body=race.bodies.get(p.id);
+    function placeAtStart(segment,first) {
+      const pad=race.map.platforms[segment.from];
+      race.tick=first.launchTick-(first.contactTicks ?? first.walkingTicks);
+      race.time=race.tick*core.DT;race.lowest=0;
+      race.nextItem=Infinity;race.nextHazard=Infinity;
+      Object.assign(p,{x:segment.startX,y:pad.y+halfHeight,vx:0,vy:0,grounded:true,platformId:pad.id,contactTime:0});
+      body.setTranslation({x:p.x,y:p.y},true);body.setLinvel({x:0,y:0},true);
+    }
+    function walkAndJump(x,ticks) {
+      for(let tick=1;tick<=ticks;tick++){
+        const dx=x-p.x,dir=Math.sign(dx),brake=p.vx*p.vx/(2*core.RULES.acceleration)+.075;
+        let move=Math.abs(dx)<.06?0:dir;
+        if(dir===Math.sign(p.vx) && Math.abs(dx)<brake)move=-dir;
+        race.step({trial:{move,jump:tick===ticks}});
+      }
+    }
+    function checkLanding(id,ticks) {
+      let airborne=1;
+      while(airborne<90 && !p.grounded){race.step({});airborne++;}
+      assert.equal(p.platformId,id,'증명에서 선택한 정식 착지대에 도착한다');
+      assert.equal(airborne,ticks,'예상한 물리 틱에 착지한다');
+    }
+    placeAtStart(edge,edge);
+    walkAndJump(edge.takeoff,edge.contactTicks);
+    assert.ok(Math.abs(p.vy+core.RULES.gravity*core.DT-edge.velocity)<.001,'이동 전체가 접지 충전에 들어간다');
+    checkLanding(edge.to,edge.flightTicks);
+
+    const fresh=route.find(e=>e.reset && Math.abs(e.takeoff-e.land)<.001);
+    assert.ok(fresh,'관문에서 짧게 머리를 부딪힌 뒤 새로 접지하는 경로');
+    placeAtStart(fresh,fresh.reset);
+    walkAndJump(fresh.reset.x,fresh.reset.walkingTicks);
+    assert.equal(p.vy,0,'관문 밑면에서 충전 점프가 멈춘다');
+    checkLanding(fresh.from,fresh.reset.flightTicks);
+    walkAndJump(fresh.takeoff,fresh.contactTicks);
+    assert.ok(Math.abs(p.vy+core.RULES.gravity*core.DT-fresh.velocity)<.001,'재착지 이후의 접지만 다음 점프에 쓰인다');
+    checkLanding(fresh.to,fresh.flightTicks);
+  }finally{race.dispose();}
+}
+
 function checkWorld(mode) {
   const r=core.createRace(19,roster,mode);
   try {
@@ -160,6 +212,7 @@ function checkWorld(mode) {
     checkGeometry(core.generateMap(17,mode));
     checkElevation(core.generateMap(17,mode));
     checkFirstSteps(mode);
+    checkChargedWalk(mode);
     assert.notDeepEqual(core.generateMap(18,mode).levelYs,core.generateMap(17,mode).levelYs);
     checkFallingThroughCeiling(mode,false);
     checkFallingThroughCeiling(mode,true);

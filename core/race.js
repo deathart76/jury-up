@@ -136,48 +136,91 @@
       distance/RULES.speed+RULES.speed/RULES.acceleration;
   }
 
-  function validateMap(map) {
+  function validateMap(map, route) {
     if(!map?.levels?.length || !Array.isArray(map.barriers) || !Array.isArray(map.levelYs) ||
        map.levels.some((row,i)=>!row?.length || row[0].y!==map.levelYs[i]))return false;
-    const rows=groupBarriers(map), normal=RULES.jump;
-    // 14틱 착지 후 이륙이라는 실제 입력을 증명에 사용한다. 충전량은 모드·접지 틱과 일치한다.
-    const hold=14*dt,charged=normal+chargeBonus(36,hold,map.mode);
-    const times=new Float64Array(map.platforms.length).fill(Infinity);
-    const landingX=new Float64Array(map.platforms.length);
-    for(const p of map.levels[0])if(p.kind==='start')times[p.id]=0;
-    const columns=(from,to)=>{
+    const rows=groupBarriers(map), normal=RULES.jump, gravity=RULES.gravity;
+    const arrivalTicks=new Float64Array(map.platforms.length).fill(Infinity);
+    const landingX=new Float64Array(map.platforms.length), edges=route ? [] : null;
+    for(const p of map.levels[0])if(p.kind==='start')arrivalTicks[p.id]=0;
+    if(route)route.length=0;
+
+    // 접지 틱마다 실제로 낼 수 있는 속도만 열거한다. 완충 이후에는 같은 속도가 유지된다.
+    const launches=[{velocity:normal,minimumTicks:1}];
+    const full=normal+chargeBonus(36,2,map.mode);
+    for(let ticks=1;launches.at(-1).velocity<full;ticks++){
+      const velocity=normal+chargeBonus(36,ticks*dt,map.mode);
+      if(velocity!==launches.at(-1).velocity)launches.push({velocity,minimumTicks:ticks});
+    }
+    function columns(from,to) {
       const occupied=[];
-      for(let l=Math.max(0,levelAtY(map,from));l<=Math.min(rows.length-1,levelAtY(map,to));l++) {
-        for(const b of rows[l]) {
+      for(let l=Math.max(0,levelAtY(map,from));l<=levelAtY(map,to);l++){
+        for(const b of rows[l]){
           if(b.y+b.h/2<from || b.y-b.h/2>to)continue;
           const radius=b.w/2+b.amplitude+halfWidth+0.07;
           occupied.push([b.x-radius,b.x+radius]);
         }
       }
       return occupied.sort((a,b)=>a[0]-b[0]);
-    };
-    for(let i=1;i<map.levels.length;i++) {
-      const nextRow=map.levels[i];
-      if(!nextRow.length)return false;
-      for(const stride of [1,2,4,5,6]) {
-        if(i<stride)continue;
-        const prevRow=map.levels[i-stride],low=prevRow[0].y,dy=nextRow[0].y-low;
-        const velocity=stride<=2?normal:charged;
-        if(dy<=0 || dy+0.15>=velocity**2/(2*RULES.gravity))continue;
-        if(map.levelYs[i+1]!==undefined && map.levelYs[i+1] < low+velocity**2/(2*RULES.gravity)+.02)continue;
-        const flight=(velocity+Math.sqrt(velocity**2-2*RULES.gravity*dy))/RULES.gravity;
-        // 준비 발판은 전폭이다. 두 발이 넘어간 뒤 머리가 천장에 닿아도 착지한다.
+    }
+    function fallAfterBump(effective,ceiling,landing) {
+      const up=(effective-Math.sqrt(effective**2-2*gravity*ceiling))/gravity;
+      const loss=gravity*dt/6;
+      const down=(Math.sqrt(loss**2+2*gravity*(ceiling-landing-.018))-loss)/gravity;
+      return Math.ceil(up/dt)+Math.ceil(down/dt);
+    }
+    function departure(arrived,distance,minimumTicks,velocity) {
+      const walkingTicks=Math.ceil(travelSeconds(distance)/dt)+1;
+      let contactTicks=Math.max(walkingTicks,minimumTicks);
+      if(velocity>normal)contactTicks=Math.max(contactTicks,Math.floor(35/dt)+1-arrived);
+      const launchTick=arrived+contactTicks;
+      const actual=normal+chargeBonus(launchTick*dt,contactTicks*dt,map.mode);
+      return Math.abs(actual-velocity)<1e-8 ? {walkingTicks,contactTicks,launchTick,velocity:actual} : null;
+    }
+    function resetUnderBeam(prev,x0,takeoff,arrived) {
+      if(prev.w<18)return null;
+      let closest, resetX;
+      for(const b of rows[prev.level]){
+        if(b.level!==prev.level || b.amplitude)continue;
+        const inside=b.w/2+halfWidth-.12;
+        const x=clamp(takeoff,b.x-inside,b.x+inside);
+        if(Math.abs(x)>prev.w/2-halfWidth-.17 || closest && Math.abs(x-takeoff)>=Math.abs(resetX-takeoff))continue;
+        closest=b;resetX=x;
+      }
+      if(!closest)return null;
+      const walkingTicks=Math.ceil(travelSeconds(Math.abs(x0-resetX))/dt)+1;
+      const launchTick=arrived+walkingTicks;
+      const velocity=normal+chargeBonus(launchTick*dt,walkingTicks*dt,map.mode);
+      const effective=velocity-gravity*dt/6;
+      const height=closest.y-closest.h/2-2*halfHeight-prev.y;
+      if(height<=.018 || velocity**2/(2*gravity)<=height+.1)return null;
+      const flightTicks=fallAfterBump(effective,height,0);
+      if((launchTick+flightTicks)*dt>=Math.min(closest.collapseAt,prev.collapseAt))return null;
+      return {x:resetX,walkingTicks,launchTick,flightTicks,velocity};
+    }
+    for(let i=0;i<map.levels.length-1;i++){
+      const prevRow=map.levels[i],low=map.levelYs[i];
+      for(const {velocity,minimumTicks} of launches){
+        // Rapier는 한 물리 틱을 세 하위 단계로 적분한다. 그 정점 아래에서 가장 높은 층만 착지 후보로 삼는다.
+        const effective=velocity-gravity*dt/6, peak=effective**2/(2*gravity);
+        const j=levelAtY(map,low+peak+.035);
+        if(j<=i)continue;
+        const nextRow=map.levels[j],rise=map.levelYs[j]-low;
+        if(rise+.12>=peak)continue;
+        const flight=(effective+Math.sqrt(effective**2-2*gravity*(rise+.018)))/gravity;
+        const flightTicks=Math.ceil(flight/dt);
         const staging=nextRow.length===1 && nextRow[0].w>=18;
-        const high=staging?nextRow[0].y+2*halfHeight+0.06:low+velocity**2/(2*RULES.gravity)+2*halfHeight;
-        const occupied=columns(low,high);
-        for(const prev of prevRow) {
-          if(!Number.isFinite(times[prev.id]))continue;
-          for(const next of nextRow) {
+        const clearance=staging ? map.levelYs[j]+2*halfHeight+.06 : low+peak+2*halfHeight+.015;
+        const occupied=columns(low,clearance);
+        for(const prev of prevRow){
+          const arrived=arrivalTicks[prev.id];
+          if(!Number.isFinite(arrived))continue;
+          for(const next of nextRow){
             const margin=halfWidth+0.17+0.065;
-            const prevRadius=prev.w/2-prev.amplitude-margin, nextRadius=next.w/2-next.amplitude-margin;
+            const prevRadius=prev.w/2-prev.amplitude-margin,nextRadius=next.w/2-next.amplitude-margin;
             if(prevRadius<=0 || nextRadius<=0)continue;
             const x0=landingX[prev.id];
-            let land, takeoff;
+            let land,takeoff;
             if(occupied.length){
               land=nearestColumn(Math.max(prev.x-prevRadius,next.x-nextRadius),
                 Math.min(prev.x+prevRadius,next.x+nextRadius),x0,occupied);
@@ -188,18 +231,45 @@
               takeoff=clamp(land,prev.x-prevRadius,prev.x+prevRadius);
               if(travelSeconds(Math.abs(land-takeoff))+2*dt>flight)continue;
             }
-            const walking=travelSeconds(Math.abs(x0-takeoff))+dt;
-            // 충전 홉은 정점 위에 다음 층이 있는 경우만 허용한다.
-            const launch=stride<=2?times[prev.id]+walking:Math.max(35.1,times[prev.id])+hold+dt+walking;
-            const arrival=launch+flight+dt;
-            if(launch<prev.collapseAt && arrival<Math.min(next.collapseAt,map.limit,times[next.id])){
-              times[next.id]=arrival;landingX[next.id]=land;
+            // 이동과 대기 모두 접지 시간이다. 충전 개시 시각을 기다렸다면 그 틱도 포함한다.
+            let launch=departure(arrived,Math.abs(x0-takeoff),minimumTicks,velocity),reset=null;
+            if(!launch){
+              // 넓은 관문에서는 낮은 고정 천장을 한 번 치고 같은 데크에 돌아와 접지를 새로 시작할 수 있다.
+              reset=resetUnderBeam(prev,x0,takeoff,arrived);
+              if(!reset)continue;
+              launch=departure(reset.launchTick+reset.flightTicks,Math.abs(reset.x-takeoff),minimumTicks,velocity);
+              if(!launch)continue;
             }
+            let airborne=flightTicks;
+            if(staging){
+              // 같은 x로 전폭 데크에 진입할 때 그 위 고정 천장에 가장 먼저 닿는 높이를 반영한다.
+              if(Math.abs(land-takeoff)>.025)continue;
+              const beams=rows[j].filter(b=>b.level===j);
+              const roof=beams.find(b=>!b.amplitude && Math.abs(land-b.x)<b.w/2+halfWidth-.06);
+              const limit=roof ? roof.y-roof.h/2-2*halfHeight-low : Infinity;
+              if(limit<peak){
+                if(limit<=rise+.018)continue;
+                airborne=fallAfterBump(effective,limit,rise);
+              }else if(beams.some(b=>Math.abs(land-b.x)<b.w/2+b.amplitude+halfWidth+.06)){
+                // 왕복문 가장자리의 불확실한 충돌 시간은 경로 증명에서 사용하지 않는다.
+                continue;
+              }
+            }
+            const arrival=launch.launchTick+airborne;
+            if(launch.launchTick*dt>=prev.collapseAt || arrival*dt>=Math.min(next.collapseAt,map.limit) ||
+                arrival>=arrivalTicks[next.id])continue;
+            arrivalTicks[next.id]=arrival;landingX[next.id]=land;
+            if(edges)edges[next.id]={from:prev.id,to:next.id,startX:x0,takeoff,land,...launch,flightTicks:airborne,reset};
           }
         }
       }
     }
-    return map.levels.at(-1).some(p=>p.kind==='goal' && Number.isFinite(times[p.id]));
+    const goal=map.levels.at(-1).find(p=>p.kind==='goal' && Number.isFinite(arrivalTicks[p.id]));
+    if(goal && edges){
+      for(let edge=edges[goal.id];edge;edge=edges[edge.from])route.push(edge);
+      route.reverse();
+    }
+    return Boolean(goal);
   }
 
   // 한 구간의 주행선·단차·폭·곁길을 함께 정한다. 좌우 반사와 폭 변주는 시드에 따른다.

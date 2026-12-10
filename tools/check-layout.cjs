@@ -255,7 +255,7 @@ function drawComparison(a, b) {
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="${height}" viewBox="0 0 1100 ${height}" role="img" aria-labelledby="title desc">
 <title id="title">시드 27 연습 코스 출발부터 12층까지 비교</title>
-<desc id="desc">두 도면의 가로와 세로는 동일 축척이다. 가로선은 발판의 실제 폭과 높이, 빗금 사각형은 부딪히는 고체 지형이며 원점은 출발 중앙이다.</desc>
+<desc id="desc">두 도면의 가로와 세로는 동일 축척이다. 가로선은 발판의 실제 폭과 높이, 빗금은 철골과 왕복문이다. 변경 코스의 철골과 문은 올라갈 때만 머리를 막는다.</desc>
 <defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#f3c4af"/><path d="M-1 1L1 -1M0 5L5 0M4 6L6 4" stroke="#9c422c" stroke-width="1.2"/></pattern></defs>
 <style>text{font-family:system-ui,sans-serif;fill:#2a3547}.head{font-size:23px;font-weight:700}.sub{font-size:14px}.cap{font-size:17px;font-weight:700}.tick{font-size:11px}.grid{stroke:#d3dce3;stroke-width:.65}.axis{stroke:#526271;stroke-width:1;fill:none}</style>
 <rect width="1100" height="${height}" fill="#fbfcfd"/><text x="45" y="34" class="head">출발부터 12층까지</text>
@@ -294,7 +294,7 @@ function drawComparison(a, b) {
   }
   const ly = height - 45;
   svg.push(`<path d="M48 ${ly}h23" stroke="#1d6d80" stroke-width="3"/><text x="80" y="${ly + 4}" class="sub">발판 윗면</text>
-<rect x="203" y="${ly - 5}" width="22" height="8" fill="url(#hatch)" stroke="#953a2c"/><text x="236" y="${ly + 4}" class="sub">고체 천장·문</text>
+<rect x="203" y="${ly - 5}" width="22" height="8" fill="url(#hatch)" stroke="#953a2c"/><text x="236" y="${ly + 4}" class="sub">철골·왕복문</text>
 <circle cx="397" cy="${ly}" r="3.6" fill="#472d60"/><text x="410" y="${ly + 4}" class="sub">출발 원점 (0m, 0m)</text>
 <text x="45" y="${height - 14}" class="tick">가로는 좌우 위치, 세로는 출발 발판으로부터의 높이입니다. 이동하는 발판과 문도 같은 시각의 위치를 표시했습니다.</text></svg>\n`);
   return svg.join('\n');
