@@ -88,23 +88,23 @@
       "seed": 27,
       "level": 302,
       "surfaceY": 481.911,
-      "warningAt": 1.7,
-      "activeAt": 2.65,
+      "warningAt": 1.967,
+      "activeAt": 2.917,
       "origin": [
         1.167,
-        485.251
+        484.051
       ],
       "lockedTarget": [
         0,
         482.351
       ],
       "firstFlight": [
-        1.122,
-        485.14
+        1.099,
+        483.952
       ],
       "patrolTravelM": 3.667,
       "event": "hazard",
-      "hitAt": 3,
+      "hitAt": 3.1,
       "displacementM": -1.933
     },
     {
@@ -114,19 +114,19 @@
       "seed": 27,
       "level": 302,
       "surfaceY": 481.911,
-      "warningAt": 1.7,
-      "activeAt": 2.65,
+      "warningAt": 1.967,
+      "activeAt": 2.917,
       "origin": [
         1.167,
-        485.251
+        484.051
       ],
       "lockedTarget": [
         0,
         482.351
       ],
       "firstFlight": [
-        1.122,
-        485.14
+        1.099,
+        483.952
       ],
       "patrolTravelM": 3.667,
       "event": null,
@@ -140,23 +140,23 @@
       "seed": 27,
       "level": 302,
       "surfaceY": 481.911,
-      "warningAt": 1.7,
-      "activeAt": 2.65,
+      "warningAt": 1.967,
+      "activeAt": 2.917,
       "origin": [
         1.167,
-        485.251
+        484.051
       ],
       "lockedTarget": [
         0,
         482.351
       ],
       "firstFlight": [
-        1.122,
-        485.14
+        1.099,
+        483.952
       ],
       "patrolTravelM": 3.667,
       "event": "shieldBlock",
-      "hitAt": 3,
+      "hitAt": 3.1,
       "displacementM": 0
     },
     {
@@ -244,23 +244,23 @@
       "seed": 27,
       "level": 96,
       "surfaceY": 153.864,
-      "warningAt": 1.7,
-      "activeAt": 2.65,
+      "warningAt": 1.967,
+      "activeAt": 2.917,
       "origin": [
         1.167,
-        157.204
+        156.004
       ],
       "lockedTarget": [
         0,
         154.304
       ],
       "firstFlight": [
-        1.122,
-        157.093
+        1.099,
+        155.905
       ],
       "patrolTravelM": 3.667,
       "event": "hazard",
-      "hitAt": 3,
+      "hitAt": 3.1,
       "displacementM": -1.933
     },
     {
@@ -270,19 +270,19 @@
       "seed": 27,
       "level": 96,
       "surfaceY": 153.864,
-      "warningAt": 1.7,
-      "activeAt": 2.65,
+      "warningAt": 1.967,
+      "activeAt": 2.917,
       "origin": [
         1.167,
-        157.204
+        156.004
       ],
       "lockedTarget": [
         0,
         154.304
       ],
       "firstFlight": [
-        1.122,
-        157.093
+        1.099,
+        155.905
       ],
       "patrolTravelM": 3.667,
       "event": null,
@@ -296,24 +296,48 @@
       "seed": 27,
       "level": 96,
       "surfaceY": 153.864,
-      "warningAt": 1.7,
-      "activeAt": 2.65,
+      "warningAt": 1.967,
+      "activeAt": 2.917,
       "origin": [
         1.167,
-        157.204
+        156.004
       ],
       "lockedTarget": [
         0,
         154.304
       ],
       "firstFlight": [
-        1.122,
-        157.093
+        1.099,
+        155.905
       ],
       "patrolTravelM": 3.667,
       "event": "shieldBlock",
-      "hitAt": 3,
+      "hitAt": 3.1,
       "displacementM": 0
     }
-  ]
+  ],
+  "stomp": {
+    "stunSeconds": 1,
+    "immunitySeconds": 1.5,
+    "releasedAfter": 1,
+    "restunGap": 1.5
+  },
+  "descend": {
+    "aimAltitudeAboveFront": 2,
+    "originMatchesBoss": true,
+    "stompAfterJump": 0.2,
+    "peakRise": 1.836
+  },
+  "ram": {
+    "ramSeed": 10,
+    "stompWindowSeconds": 0.1,
+    "stompLeadTicks": [
+      4,
+      5,
+      6
+    ],
+    "standDisplacement": 8.615,
+    "attacks": 38,
+    "rams": 9
+  }
 }

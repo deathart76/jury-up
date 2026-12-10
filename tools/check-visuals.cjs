@@ -131,6 +131,18 @@ async function main() {
         }
         stageRace.dispose();
       }
+      // 돌진·스턴 장면: 실제 순찰 장면의 상태에서 보스 행동만 바꿔 그린다(화면 표현 확인용).
+      for (const [name, boss] of [
+        ['ufo-windup', { action: 'windup', ramDir: 1, windupUntil: 99, ramEnd: 7, ramFrom: -7 }],
+        ['ufo-charge', { action: 'charge', ramDir: 1, ramEnd: 7, ramFrom: -7 }],
+        ['ufo-stunned', { action: 'stunned', stunUntil: 99 }],
+      ]) {
+        const base = samples['ufo-patrol'];
+        if (!base) continue;
+        const state = JSON.parse(JSON.stringify(base));
+        Object.assign(state.boss, boss, { x: -2, y: state.boss.y });
+        samples[name] = state;
+      }
       const controller = HopBots.createController(seed, racers, map);
       let previous = race.snapshot();
       samples['cloud-start'] = previous;
@@ -238,7 +250,7 @@ async function main() {
       'space-after',
       'returned-to-cloud',
       'mixed-suits',
-      'meteor-warning','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','boarding',
+      'meteor-warning','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','ufo-windup','ufo-charge','ufo-stunned','boarding',
       'summit',
       'next-round',
     ]) {
@@ -268,6 +280,7 @@ async function main() {
     assert.equal(scenes['meteor-warning'].meteorStars,1);
     assert.equal(scenes['ufo-patrol'].sunglassesPieces,3);
     assert.equal(scenes['ufoBolt-warning'].sunglassesPieces,3);
+    for(const name of ['ufo-windup','ufo-charge','ufo-stunned'])assert.equal(scenes[name].sunglassesPieces,3);
     // 같은 실제 경기를 세로 화면의 조작 버튼·순위표와 함께 재생한다.
     const mobileScenes=['meteor-warning','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','boarding','summit'];
     const states=await page.evaluate(names=>Object.fromEntries(names.map(name=>[name,visualState(name)])),mobileScenes);

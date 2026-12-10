@@ -1,5 +1,5 @@
 {
-  "browser": "158.0.8127.108",
+  "browser": "151.0.7922.34",
   "seed": 27,
   "boundary": 115.40360000000001,
   "goalY": 177.544,
@@ -189,7 +189,7 @@
       "candyLabels": 0
     },
     "ufoBolt-warning": {
-      "time": 2.067,
+      "time": 2.333,
       "suits": 1,
       "trails": 0,
       "meteorStars": 0,
@@ -201,7 +201,43 @@
       "candyLabels": 0
     },
     "ufoBolt-flight": {
-      "time": 2.8,
+      "time": 3.067,
+      "suits": 1,
+      "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 3,
+      "shipDecks": 0,
+      "orbitOpacity": 1,
+      "footHeight": 153.864,
+      "peak": 153.864,
+      "candyLabels": 0
+    },
+    "ufo-windup": {
+      "time": 0.933,
+      "suits": 1,
+      "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 3,
+      "shipDecks": 0,
+      "orbitOpacity": 1,
+      "footHeight": 153.864,
+      "peak": 153.864,
+      "candyLabels": 0
+    },
+    "ufo-charge": {
+      "time": 0.933,
+      "suits": 1,
+      "trails": 0,
+      "meteorStars": 0,
+      "sunglassesPieces": 3,
+      "shipDecks": 0,
+      "orbitOpacity": 1,
+      "footHeight": 153.864,
+      "peak": 153.864,
+      "candyLabels": 0
+    },
+    "ufo-stunned": {
+      "time": 0.933,
       "suits": 1,
       "trails": 0,
       "meteorStars": 0,
@@ -213,19 +249,19 @@
       "candyLabels": 0
     },
     "boarding": {
-      "time": 117.833,
+      "time": 117.267,
       "suits": 1,
-      "trails": 1,
+      "trails": 0,
       "meteorStars": 0,
       "sunglassesPieces": 3,
       "shipDecks": 1,
       "orbitOpacity": 1,
-      "footHeight": 177.601,
-      "peak": 177.69,
+      "footHeight": 177.696,
+      "peak": 178.12,
       "candyLabels": 1
     },
     "summit": {
-      "time": 117.867,
+      "time": 117.3,
       "suits": 1,
       "trails": 0,
       "meteorStars": 0,
@@ -233,7 +269,7 @@
       "shipDecks": 1,
       "orbitOpacity": 1,
       "footHeight": 177.544,
-      "peak": 177.69,
+      "peak": 178.12,
       "candyLabels": 1
     },
     "next-round": {
