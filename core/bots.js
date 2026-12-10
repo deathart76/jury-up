@@ -24,7 +24,6 @@
 
   function createController(seed, contestants, map) {
     const core = root.HopCore;
-    const index = new Map(map.platforms.map(p => [p.id, p]));
     const memory = new Map(contestants.map((p, i) => {
       const skill = Number.isInteger(p.skill) ? Math.max(0, Math.min(7, p.skill)) : i % 8;
       const random = randomSource((seed >>> 0) ^ Math.imul(2038074743, skill + 1));
@@ -74,7 +73,7 @@
         return;
       }
 
-      const base = index.get(p.platformId);
+      const base = map.platforms[p.platformId];
       const delay = m.profile.reactionMs / 1000;
       const feet = p.y - 0.44;
       if (p.grounded) {

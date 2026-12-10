@@ -9,7 +9,14 @@
     bossStun: 1, bossStunImmunity: 1.5, bossBoltDelay: 0.6,
     bossHeadX: 0.32, bossHeadBottom: 0.13, bossHeadTop: 0.75,
     bossDescendDrop: 2.0, bossDescendSpeed: 5, bossRamChance: 0.3, bossRamSpeed: 6, bossRamWindup: 0.8, bossChargeSpeed: 9,
-    bossRamBodyDrop: 0.1, bossHullX: 0.58, bossHullBottom: 0.26, bossHullTop: 0.10
+    bossRamBodyDrop: 0.1, bossHullX: 0.58, bossHullBottom: 0.26, bossHullTop: 0.10,
+    // 무한 모드(endless) 전용 상수. race/practice 규칙에는 쓰이지 않는다.
+    meteorFloor: 100, meteorBase: 8.0, meteorDiv: 70, meteorMin: 2.4, meteorJitter: 2, meteorCountDiv: 220, meteorMax: 3,
+    bossFloors: Object.freeze([120, 250, 380]), bossGapMin: 0.55, bossGapDiv: 900,
+    weatherFirst: 45, weatherWarning: 3, weatherActive: 12, solarActive: 8, weatherGapBase: 16, weatherGapDiv: 30, weatherGapMin: 6,
+    galeAir: 9, galeGround: 3, galeMax: 4.5, galeDecay: 12, galeFlip: 4,
+    rainBrake: 0.35, rainTurn: 0.7,
+    quakeAmp: 0.35, quakePeriod: 0.9, quakeFade: 0.3
   });
   const { dt, halfHeight, halfWidth } = RULES;
   const physicsSubsteps=3;
@@ -26,16 +33,28 @@
     };
   }
 
-  function platformX(p, t, climax) {
+  // 지진(quake) 악천후의 발판 흔들림. 예고·종료 구간에서는 0이고 시작·끝 0.3초는 서서히 커지고 줄어든다.
+  function quakeShift(p, t, weather) {
+    const fade = RULES.quakeFade;
+    const envelope = clamp(Math.min((t - weather.startsAt) / fade, (weather.endsAt - t) / fade), 0, 1);
+    if (!envelope) return 0;
+    return envelope * RULES.quakeAmp * Math.sin(p.phase * 3 + t * 2 * Math.PI / RULES.quakePeriod);
+  }
+
+  // weather는 선택 인자다. 스냅샷의 weather(또는 null)를 그대로 넘기면 지진 흔들림이 더해진다.
+  function platformX(p, t, climax, weather) {
     if (p.kind === 'start' || p.kind === 'goal') return p.x;
     const movement = p.amplitude * Math.sin(p.phase + t * 1.45);
     const tremor = climax ? 0.17 * Math.sin(p.phase + t * 3.8) : 0;
+    if (weather && weather.kind === 'quake') return p.x + movement + tremor + quakeShift(p, t, weather);
     return p.x + movement + tremor;
   }
 
   const COURSES = {
     race: {floors: 344, limit: 300},
-    practice: {floors: 110, limit: 150}
+    practice: {floors: 110, limit: 150},
+    // 무한 모드: 맵을 구간 단위로 이어 붙이므로 고정 층수가 없다(조각 생성기 참고).
+    endless: {limit: 300}
   };
 
   function barrierX(b, time) {
@@ -76,7 +95,7 @@
     const gates = new Map();
     let group = 0;
     for(let base=6; base<floors-4;) {
-      const progress=base/floors;
+      const progress=Math.min(1,base/floors);
       const count=progress<0.34 ? 1 : progress<0.75 ? 2 : 3;
       const facing=rng()<0.5 ? -1 : 1;
       for(let k=0;k<count && base+4*k<floors-3;k++) {
@@ -166,13 +185,18 @@
       distance/RULES.speed+RULES.speed/RULES.acceleration;
   }
 
-  function validateMap(map, route) {
+  // resume은 무한 모드 구간 이어 붙이기용 선택 인자다(basicOnly:true면 기본 점프만 허용). {from, rows:[{id,arrival,x}]}를 주면 그 층부터 이어서 검사하고,
+  // 통과 후 다음 이어 검사를 위한 상태를 resume.out에 남긴다.
+  function validateMap(map, route, resume) {
     if(!map?.levels?.length || !Array.isArray(map.barriers) || !Array.isArray(map.levelYs) ||
        map.levels.some((row,i)=>!row?.length || row[0].y!==map.levelYs[i]))return false;
     const rows=groupBarriers(map), normal=RULES.jump, gravity=RULES.gravity;
+    // 무한 모드의 경로 증명은 제한시간이 아니라 발판 붕괴 시각만 따진다(최상층은 제한시간 안에 닿을 수 없다).
+    const horizon=map.mode==='endless' ? Infinity : map.limit;
     const arrivalTicks=new Float64Array(map.platforms.length).fill(Infinity);
     const landingX=new Float64Array(map.platforms.length), edges=route ? [] : null;
-    for(const p of map.levels[0])if(p.kind==='start')arrivalTicks[p.id]=0;
+    if(resume?.rows)for(const r of resume.rows){arrivalTicks[r.id]=r.arrival;landingX[r.id]=r.x;}
+    else for(const p of map.levels[0])if(p.kind==='start')arrivalTicks[p.id]=0;
     if(route)route.length=0;
 
     // 접지 틱마다 실제로 낼 수 있는 속도만 열거한다. 완충 이후에는 같은 속도가 유지된다.
@@ -182,6 +206,7 @@
       const velocity=normal+chargeBonus(36,ticks*dt,map.mode);
       if(velocity!==launches.at(-1).velocity)launches.push({velocity,minimumTicks:ticks});
     }
+    if(resume?.basicOnly)launches.length=1; // 조각 단독 검사용: 충전 점프 없이 기본 점프만으로 통과하는지 본다.
     function columns(from,to) {
       const occupied=[];
       for(let l=Math.max(0,levelAtY(map,from));l<=levelAtY(map,to);l++){
@@ -228,7 +253,7 @@
       if((launchTick+flightTicks)*dt>=Math.min(closest.collapseAt,prev.collapseAt))return null;
       return {x:resetX,walkingTicks,launchTick,flightTicks,velocity};
     }
-    for(let i=0;i<map.levels.length-1;i++){
+    for(let i=resume?.from||0;i<map.levels.length-1;i++){
       const prevRow=map.levels[i],low=map.levelYs[i];
       for(const {velocity,minimumTicks} of launches){
         // Rapier는 한 물리 틱을 세 하위 단계로 적분한다. 그 정점 아래에서 가장 높은 층만 착지 후보로 삼는다.
@@ -287,7 +312,7 @@
               }
             }
             const arrival=launch.launchTick+airborne;
-            if(launch.launchTick*dt>=prev.collapseAt || arrival*dt>=Math.min(next.collapseAt,map.limit) ||
+            if(launch.launchTick*dt>=prev.collapseAt || arrival*dt>=Math.min(next.collapseAt,horizon) ||
                 arrival>=arrivalTicks[next.id])continue;
             arrivalTicks[next.id]=arrival;landingX[next.id]=land;
             if(edges)edges[next.id]={from:prev.id,to:next.id,startX:x0,takeoff,land,...launch,flightTicks:airborne,reset};
@@ -295,7 +320,12 @@
         }
       }
     }
-    const goal=map.levels.at(-1).find(p=>p.kind==='goal' && Number.isFinite(arrivalTicks[p.id]));
+    const goal=map.levels.at(-1).find(p=>(p.kind==='goal' || map.mode==='endless') && Number.isFinite(arrivalTicks[p.id]));
+    if(resume && goal){
+      // 마지막 4개 층의 도착 상태만 남긴다. 한 번의 점프로 닿는 층은 이보다 멀지 않다.
+      const from=Math.max(0,map.levels.length-4);
+      resume.out={from,rows:map.levels.slice(from).flat().map(p=>({id:p.id,arrival:arrivalTicks[p.id],x:landingX[p.id]}))};
+    }
     if(goal && edges){
       for(let edge=edges[goal.id];edge;edge=edges[edge.from])route.push(edge);
       route.reverse();
@@ -324,7 +354,7 @@
     let room=[],cursor=0,entrance=0,direction=1,lastX=0,y=0,previousRise=0;
     for(let level=0;level<=floors;level++){
       const row=[];levels.push(row);
-      const progress=level/floors, end=level===floors;
+      const progress=Math.min(1,level/floors), end=level===floors;
       const collapseAt=end?limit+20:mode==='practice'?55+level*1.36:36+Math.min(level,56)*.76+Math.max(0,level-56)*1.05;
       let rise, pads=[];
       if(level<opening.length){
@@ -378,8 +408,281 @@
     return map;
   }
 
-  function generateMap(seed, mode='race') {
-    mode=mode==='practice'?'practice':'race';
+  // ───────── 무한 모드(endless) 조각 기반·구간 이어 붙이기 생성 ─────────
+  // 행 표기: [rise, [offset,width,amp?], ...] — offset은 입구 x 기준(진행 방향 +), amp는 움직이는 발판 진폭.
+  // disabled:true인 조각은 라이브러리에 남기되 배치하지 않는다.
+  const PIECES = Object.freeze([
+    {id:'zigzag',name:'지그재그',grade:1,intent:'좌우 번갈아 뛰는 기본기',rows:[[1.25,[2.6,4.2]],[1.55,[-0.4,4.0]],[1.3,[2.8,3.8]],[1.6,[-0.2,3.8]],[1.35,[2.6,4.4]]]},
+    {id:'wide-stairs',name:'넓은 계단',grade:1,intent:'한 방향으로 오르다 되돌아옴',rows:[[1.1,[2.4,5.2]],[1.5,[4.8,4.6]],[1.2,[7.0,4.2]],[1.7,[4.6,4.6]],[1.3,[2.0,5.4]]]},
+    {id:'rest',name:'쉼터',grade:1,rest:true,intent:'숨 고르기, 넓은 발판',rows:[[1.2,[1.5,7.5]],[1.6,[4.0,3.6],[-2.6,3.2]],[1.3,[1.0,6.5]]]},
+    {id:'narrow-stairs',name:'좁은 계단',grade:2,intent:'착지 정밀도',rows:[[1.5,[2.6,2.9]],[1.6,[5.2,2.7]],[1.5,[7.6,2.6]],[1.7,[5.0,2.7]],[1.6,[2.4,2.9]],[1.4,[0.2,3.6]]]},
+    {id:'fork',name:'갈림길',grade:2,intent:'곧은 좁은 길(빠름) vs 돌아가는 넓은 길(안전)',rows:[[1.6,[0.4,2.4],[4.6,5.0]],[1.7,[0.6,2.4],[6.8,4.6]],[1.6,[0.2,2.5],[4.4,4.8]],[1.4,[1.0,5.6]]]},
+    {id:'raft',name:'구름 뗏목',grade:2,intent:'움직이는 발판 타이밍',rows:[[1.3,[2.4,4.6]],[1.6,[5.0,3.4,0.45]],[1.5,[2.2,3.4,0.45]],[1.6,[5.0,3.4,0.45]],[1.3,[2.4,4.8]]]},
+    {id:'stepping-stones',name:'징검다리',grade:2,intent:'같은 높이에서 가로로 건너뛰기',rows:[[1.4,[2.0,2.3],[5.2,2.3],[8.4,2.3]],[1.7,[8.0,3.0]],[1.5,[4.8,2.3],[1.6,2.3]],[1.6,[1.0,4.6]]]},
+    {id:'big-leap',name:'큰 도약',grade:3,intent:'최대 높이·최대 거리 점프 연속, 아래층이 받아 줌',rows:[[2.0,[3.2,2.6]],[1.0,[0.2,5.6]],[2.05,[3.3,2.5]],[1.0,[6.4,5.0]],[2.0,[3.2,2.8]]]},
+    {id:'bottleneck',name:'병목',grade:3,bottleneck:true,intent:'한 줄 통로에서 몸싸움',rows:[[1.3,[1.2,6.4]],[1.8,[1.2,2.4]],[1.7,[1.4,2.4]],[1.3,[1.0,6.0]]]},
+    {id:'swing-bridge',name:'흔들 다리',grade:3,intent:'크게 움직이는 발판에 올라타 건너기',rows:[[1.3,[2.0,4.4]],[1.7,[5.0,3.6,1.0]],[1.5,[8.0,2.8]],[1.7,[5.2,3.2,0.8]]]},
+    {id:'needle-stairs',name:'바늘 계단',grade:3,intent:'좁고 움직이는 발판 혼합',rows:[[1.6,[2.8,2.5]],[1.6,[5.6,2.4,0.3]],[1.7,[2.8,2.4]],[1.6,[0.0,2.4,0.3]],[1.4,[2.6,3.8]]]},
+    {id:'lookout',name:'전망대',grade:1,rest:true,intent:'조각 사이 연결·회복',rows:[[1.3,[0.8,8.0]],[1.5,[3.0,4.0]]]}
+  ]);
+  // 기존 rooms 5개는 '기본' 조각으로 편입한다(등급은 표시용 — 40% 몫으로 따로 뽑히므로 등급 가중에는 쓰이지 않는다).
+  const ROOM_GRADES = [1,2,2,2,1];
+  const SEGMENT = {first:200,step:100,retries:16,growMargin:60};
+  const SPACE_Y = 357; // 우주복 경계(m). 대전 344층의 65% 지점 높이의 시드 평균에 맞춘 고정값
+  const endlessState = new WeakMap();
+
+  // (시드, 구간 번호, 재시도 번호)에서만 파생하는 난수. 시간·기기와 무관하다.
+  function segmentRng(seed,index,attempt) {
+    let h=(seed>>>0)^0x5bd1e995;
+    for(const v of [index+1,attempt+1]){
+      h=Math.imul(h^v,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;
+    }
+    return random(h>>>0);
+  }
+
+  const collapseTime = level => 36+Math.min(level,56)*.76+Math.max(0,level-56)*1.05;
+
+  // 병목류 조각: 8명이 가장 좁은 층을 지나가는 데 걸리는 시간이 그 층들의 붕괴 시각 폭보다 짧아야 한다.
+  function bottleneckOk(piece,level) {
+    if(!piece.bottleneck)return true;
+    const capacity=Math.min(...piece.rows.map(([,...pads])=>pads.reduce((n,[,w])=>n+Math.floor(w/1.1),0)));
+    const need=Math.ceil(8/Math.max(1,capacity))*.9;
+    return need<=collapseTime(level+piece.rows.length)-collapseTime(level);
+  }
+
+  // 조각 한 개를 구체 좌표의 행 목록으로 바꾼다. 좌우 방향·폭/위치/단차 변주는 rng에서만 정한다.
+  function pieceRows(piece,lastX,rng) {
+    const entrance=clamp(lastX,-5.8,5.8);
+    const overflow=dir=>{
+      let left=0,right=0;
+      for(const [,...pads] of piece.rows)for(const [off,w] of pads){
+        const x=entrance+dir*off;
+        left=Math.max(left,-8.8-(x-w/2));right=Math.max(right,x+w/2-8.8);
+      }
+      return {shift:left-right,over:left+right};
+    };
+    let dir=entrance>1?-1:entrance< -1?1:rng()<.5?-1:1;
+    if(overflow(dir).over>.3 && overflow(-dir).over<overflow(dir).over)dir=-dir;
+    const {shift}=overflow(dir);
+    return piece.rows.map(([base,...pads])=>({
+      rise:clamp(base+(rng()-.5)*.2,1.0,2.06),
+      pads:pads.map(([off,w0,amp=0])=>{
+        const w=Math.max(2.3,w0+(rng()-.5)*.44), edge=8.8-w/2-amp;
+        const x=clamp(entrance+dir*off+shift+(rng()-.5)*.48,-edge,edge);
+        return {x,w,amp,role:w>=5?'catch':w>=4?'terrace':'perch'};
+      })
+    }));
+  }
+
+  // 기존 room을 count행까지 구체화한다(철골 앞에서 잘릴 수 있다). 규칙은 makeTerrain과 같다.
+  function roomRows(room,count,lastX,rng) {
+    const entrance=clamp(lastX,-5.8,5.8);
+    const direction=entrance>1?-1:entrance< -1?1:rng()<.5?-1:1;
+    return room.slice(0,count).map(([offset,step,width,branch])=>{
+      const w=width+(rng()-.5)*.45, edge=8.8-w/2;
+      const rise=step+(rng()-.5)*.19;
+      const x=clamp(entrance+direction*offset+(rng()-.5)*.48,-edge,edge);
+      const pads=[{x,w,amp:0,role:w>=5?'catch':w>=4?'terrace':'perch',movable:true}];
+      if(branch){
+        const bw=2.65+rng()*1.25,limitX=8.85-bw/2;
+        let side=direction*Math.sign(branch);
+        if(Math.abs(x+side*Math.abs(branch))>limitX+.7)side=-side;
+        const bx=clamp(x+side*Math.abs(branch),-limitX,limitX);
+        if(Math.abs(bx-x)>(w+bw)/2+.9)pads.push({x:bx,w:bw,amp:0,role:'fork',movable:true});
+      }
+      return {rise,pads};
+    });
+  }
+
+  function gradeWeights(level) {
+    return level<80?[.7,.3,0]:level<220?[.3,.5,.2]:[.2,.4,.4];
+  }
+
+  // 이 구간의 철골 문 계획. 한 묶음(1~3개)은 구간 끝에서 잘리지 않게 줄이거나 버린다.
+  function planSegmentGates(lo,hi,index,rng) {
+    const gates=new Map();
+    let base=index===0?6:lo+4+Math.floor(rng()*8);
+    for(;;){
+      const progress=Math.min(1,base/COURSES.race.floors);
+      let count=progress<0.34 ? 1 : progress<0.75 ? 2 : 3;
+      const facing=rng()<0.5 ? -1 : 1;
+      while(count>0 && base+4*(count-1)+3>hi-4)count--;
+      if(!count)break;
+      for(let k=0;k<count;k++)gates.set(base+4*k,{dir:facing*(k%2?-1:1),stage:progress,group:0});
+      base+=23+Math.floor(rng()*6);
+    }
+    return gates;
+  }
+
+  // 이 구간 안의 왕복문 위치. 구간을 넘나드는 쌍은 만들지 않고, 직전 왕복문과의 간격만 이어서 센다.
+  function planCrossings(gates,previous) {
+    const fixed=[...gates.keys()],plan=[];
+    for(let i=1;i<fixed.length;i++){
+      const left=fixed[i-1],right=fixed[i],level=Math.floor((left+right)/2);
+      if(right-left<13 || level-previous<49)continue;
+      previous=level;
+      plan.push({level,dir:gates.get(left).dir});
+    }
+    return plan;
+  }
+
+  // 구간 한 개(lo..끝 층)의 행을 map.levels에 채운다. 실패해도 호출 쪽이 길이를 되돌린다.
+  function fillSegment(map,rng,index,state) {
+    const lo=map.levels.length, hi=SEGMENT.first+SEGMENT.step*index;
+    const gates=planSegmentGates(lo,hi,index,rng), crossings=planCrossings(gates,state.lastCrossing);
+    const special=new Map(), stops=[hi];
+    for(const [level,gate] of gates){special.set(level,{gate:true});special.set(level+1,{lastX:-4.9*gate.dir});stops.push(level);}
+    for(const c of crossings){special.set(c.level,{gate:true});special.set(c.level+1,{lastX:c.dir*2.85});stops.push(c.level);}
+    const opening=[
+      [0,0,18,'start'],[4.35,1.37,3.35,'perch'],[0.55,1.81,6.2,'catch'],
+      [-4.05,1.16,3.05,'perch'],[-0.15,1.99,3.1,'perch'],[3.7,1.4,3.7,'terrace']
+    ];
+    const mirror=index===0 ? (rng()<0.5?-1:1) : 1;
+    let y=lo?map.levelYs[lo-1]:0, previousRise=lo>1?y-map.levelYs[lo-2]:0, lastX=lo?map.levels[lo-1][0].x:0;
+    const queue=[], units=[];
+    let lastName=map.units.at(-1)?.name ?? null, sinceRest=0, restEvery=3+(rng()<.5?1:0), afterHard=false;
+    function choose(level,span,cursor) {
+      // 등급 3 조각은 뒤에 쉼터/전망대(2층 이상)가 올 자리를 남겨야 한다(끝까지 차지하거나 2층 이상 남김).
+      const fits=p=>!p.disabled && p.rows.length<=span && (p.grade<3 || p.rest || span-p.rows.length!==1) && bottleneckOk(p,level);
+      const pick=list=>list[Math.floor(rng()*list.length)];
+      let piece=null;
+      if((afterHard || (sinceRest>=restEvery && span>=3)) && !PIECES.some(p=>p.rest && p.name===lastName)){
+        const rests=PIECES.filter(p=>p.rest && fits(p) && p.name!==lastName);
+        if(rests.length)piece=pick(rests);
+      }
+      if(!piece && rng()<.6){
+        const [w1,w2]=gradeWeights(level), r=rng(), first=r<w1?1:r<w1+w2?2:3;
+        // 먼저 '남는 칸이 0이거나 4층 이상'인 조각만 본다(자투리가 잘린 room으로 채워지는 것을 줄인다). 없으면 제한을 푼다.
+        for(const strict of [true,false])for(const grade of [first,...[1,2,3].filter(g=>g!==first)]){
+          const list=PIECES.filter(p=>!p.rest && p.grade===grade && p.name!==lastName && fits(p) && (!strict || span-p.rows.length===0 || span-p.rows.length>=4));
+          if(list.length){piece=pick(list);break;}
+        }
+      }
+      if(piece)return {name:piece.name,grade:piece.grade,rest:!!piece.rest,kind:'piece',rows:pieceRows(piece,cursor,rng)};
+      const choices=rooms.map((_,i)=>i).filter(i=>'기본 '+(i+1)!==lastName);
+      const ri=pick(choices);
+      return {name:'기본 '+(ri+1),grade:ROOM_GRADES[ri],rest:false,kind:'room',rows:roomRows(rooms[ri],span,cursor,rng)};
+    }
+    function refill(level) {
+      const stop=Math.min(...stops.filter(s=>s>level));
+      let span=stop-level, cursor=lastX, at=level;
+      while(span>0){
+        const unit=choose(at,span,cursor);
+        units.push({name:unit.name,grade:unit.grade,kind:unit.kind,from:at,to:at+unit.rows.length-1});
+        queue.push(...unit.rows);
+        afterHard=unit.grade===3 && !unit.rest;
+        if(unit.rest){sinceRest=0;restEvery=3+(rng()<.5?1:0);}else sinceRest++;
+        lastName=unit.name;
+        cursor=unit.rows.at(-1).pads[0].x;at+=unit.rows.length;span-=unit.rows.length;
+      }
+    }
+    for(let level=lo;level<=hi;level++){
+      const row=[];map.levels.push(row);
+      const progress=Math.min(1,level/COURSES.race.floors), sp=special.get(level), end=level===hi;
+      let rise,pads;
+      if(index===0 && level<opening.length){
+        const [offset,step,w,role]=opening[level];
+        rise=level ? step+(rng()-.5)*.16 : 0;
+        pads=[{x:mirror*(offset+(level?(rng()-.5)*.44:0)),w,role,amp:0}];
+      }else if(end || sp?.gate){
+        rise=1.72+rng()*.36;
+        pads=[{x:0,w:end?9.6:18,role:'terrace',amp:0}];
+        queue.length=0;
+      }else if(sp){
+        rise=1.59+rng()*.33;
+        pads=[{x:-5,w:4.6,role:'perch',amp:0},{x:2,w:4.9,role:'perch',amp:0}];
+        queue.length=0;
+      }else{
+        if(!queue.length)refill(level);
+        ({rise,pads}=queue.shift());
+      }
+      // 보통 홉 한 번에 위쪽 두 선반을 동시에 가로지르지 않도록, 낮은 단차 뒤에는 긴 단차를 놓는다.
+      if(level>1)rise=Math.max(rise,2.52-previousRise);
+      previousRise=rise;
+      y=Math.round((y+rise)*1000)/1000;map.levelYs.push(y);
+      lastX=sp && !sp.gate && !end ? sp.lastX : pads[0].x;
+      const collapseAt=collapseTime(level);
+      for(const pad of pads){
+        let kind,amplitude=pad.amp||0;
+        if(level===0)kind='start';
+        else if(amplitude)kind='moving';
+        else if(pad.movable && level>9 && pad.role!=='catch' && rng()<(progress<.6?.16:.30)){kind='moving';amplitude=.22+.35*rng();}
+        else kind=level>8 && rng()<.4?'wafer':'cloud';
+        row.push({id:-1,level,x:pad.x,w:pad.w,role:pad.role,y,kind,amplitude,phase:rng()*2*Math.PI,collapseAt});
+      }
+    }
+    return {gates,crossings,units};
+  }
+
+  // 새 행들의 철골·왕복문을 붙이고 발판 id를 매긴다.
+  function finishSegment(map,rng,lo,{gates,crossings},done) {
+    for(const [level,gate] of gates)buildGate(map,gate,level,rng);
+    const made=[];
+    for(const c of crossings){
+      const level=c.level,base=map.levels[level][0],row=map.levels[level+1];
+      const target=row[0],side=row[1] || {...target},routeX=c.dir*2.85;
+      Object.assign(base,{x:0,w:12.4,kind:'cloud',role:'shutter-launch',amplitude:0});
+      Object.assign(target,{x:routeX,w:3.35,kind:'cloud',role:'shutter-landing',amplitude:0});
+      Object.assign(side,{x:-c.dir*4.15,w:3.10,kind:'cloud',role:'fork',amplitude:0});
+      map.levels[level]=[base];
+      map.levels[level+1]=[target,side];
+      const b={id:map.barriers.length,level,kind:'shutter',role:'shutter-crossing',routeX,
+        x:routeX+c.dir*.40,y:target.y+.65,w:made.length+done?2.12:1.8,h:.30,
+        amplitude:2.45,phase:target.phase,collapseAt:base.collapseAt};
+      map.barriers.push(b);
+      made.push({b,base,target});
+    }
+    for(const row of map.levels.slice(lo))for(const p of row){p.id=map.platforms.length;map.platforms.push(p);}
+    for(const {b,base,target} of made){b.fromPad=base.id;b.toPad=target.id;}
+  }
+
+  // 구간 한 개를 이어 붙인다. 검사에 실패하면 되돌리고 (시드, 구간 번호, 재시도 번호)로 다시 만든다.
+  function extendMap(map) {
+    const state=endlessState.get(map);
+    if(!state)throw Error('무한 모드 맵만 이어 붙일 수 있습니다.');
+    const index=state.count, lo=map.levels.length, lengths=[map.levelYs.length,map.platforms.length,map.barriers.length];
+    for(let attempt=0;attempt<=SEGMENT.retries;attempt++){
+      const rng=segmentRng(attempt===SEGMENT.retries?1:map.seed,index,attempt);
+      const plan=fillSegment(map,rng,index,state);
+      finishSegment(map,rng,lo,plan,state.crossings);
+      map.meterRows=indexHeights(map.levelYs);
+      const resume={from:state.resume?.from||0,rows:state.resume?.rows,out:null};
+      if(validateMap(map,null,resume)){
+        map.goalY=map.levelYs.at(-1);
+        map.barrierRows=groupBarriers(map);
+        map.units.push(...plan.units);
+        state.count++;state.resume=resume.out;state.retries.push(attempt);
+        if(plan.crossings.length){state.lastCrossing=plan.crossings.at(-1).level;state.crossings+=plan.crossings.length;}
+        return map.levels.length-1;
+      }
+      map.levels.length=lengths[0];map.levelYs.length=lengths[0];
+      map.platforms.length=lengths[1];map.barriers.length=lengths[2];
+    }
+    map.meterRows=indexHeights(map.levelYs);
+    throw Error('무한 모드 구간의 통과 경로를 검사하지 못했습니다.');
+  }
+
+  // 선두 최고점(peakY)이 끝에서 margin층 안으로 들어오거나 맵이 minFloors보다 짧으면 구간을 이어 붙인다. 붙인 구간 수를 돌려준다.
+  function ensureMap(map,peakY,margin=SEGMENT.growMargin,minFloors=0) {
+    if(map.mode!=='endless')return 0;
+    let added=0;
+    while(map.levels.length-1<minFloors || levelAtY(map,peakY)>=map.levels.length-1-margin){extendMap(map);added++;}
+    return added;
+  }
+
+  function makeEndlessMap(seed,floors=0) {
+    const map={mode:'endless',limit:COURSES.endless.limit,retries:0,seed:seed>>>0,width:18,goalY:0,levelYs:[],meterRows:[],
+      platforms:[],levels:[],barriers:[],barrierRows:[],units:[],spaceY:SPACE_Y};
+    endlessState.set(map,{count:0,lastCrossing:-1e9,crossings:0,resume:null,retries:[]});
+    extendMap(map);
+    map.retries=endlessState.get(map).retries[0];
+    ensureMap(map,0,0,floors);
+    return map;
+  }
+
+  function generateMap(seed, mode='race', options) {
+    mode=mode==='practice'||mode==='endless'?mode:'race';
+    if(mode==='endless')return makeEndlessMap(seed,options?.floors);
     let rng=random(seed);
     for(let attempt=0;attempt<=16;attempt++){
       if(attempt===16)rng=random(1);
@@ -413,7 +716,7 @@
     const delay=mode==='practice'?0.28:0.323;
     if(time<=35)return 0;
     const ordinary=Math.min(10,Math.max(0,contactTime-delay)*65);
-    const extra=mode==='race'?Math.min(2.8,Math.max(0,contactTime-.472)*48):0;
+    const extra=mode!=='practice'?Math.min(2.8,Math.max(0,contactTime-.472)*48):0;
     return ordinary+extra;
   }
 
@@ -440,10 +743,15 @@
     return map.width/2 - halfWidth + (time>20 ? 2.5 : 0);
   }
 
-  function horizontal(vx, move, stunned) {
+  // rain이 true이면(비 악천후) 입력을 뗄 때의 감속이 35%, 방향 전환 가속이 70%로 줄어든다.
+  function horizontal(vx, move, stunned, rain) {
     if (stunned) return vx * 0.96;
     const target = clamp(Number(move) || 0, -1, 1) * RULES.speed;
-    const acceleration = target ? RULES.acceleration : 24;
+    let acceleration = target ? RULES.acceleration : 24;
+    if (rain) {
+      if (!target) acceleration = 24 * RULES.rainBrake;
+      else if (vx && Math.sign(target) !== Math.sign(vx)) acceleration = RULES.acceleration * RULES.rainTurn;
+    }
     return vx + clamp(target - vx, -acceleration * dt, acceleration * dt);
   }
 
@@ -465,11 +773,13 @@
       this.phase = 'racing';
       this.items = []; this.hazards = []; this.shots = []; this.events = [];
       this.encounterRng = random(seed ^ 0xa76391bf);
-      this.meteorY = this.map.levelYs[Math.floor(this.lastLevel * .52)];
-      this.bossY = this.map.levelYs[Math.floor(this.lastLevel * .88)];
+      this.endless = this.map.mode === 'endless';
+      this.meteorY = this.endless ? this.map.levelYs[RULES.meteorFloor] : this.map.levelYs[Math.floor(this.lastLevel * .52)];
+      this.bossY = this.endless ? this.map.levelYs[RULES.bossFloors[0]] : this.map.levelYs[Math.floor(this.lastLevel * .88)];
       this.nextMeteor = this.nextBolt = 0;
       this.lastRam = false; this.gap = 4.8; // 직전 공격이 돌진이었는지, 이번 공격 차례의 다음 간격
-      this.boss = null;
+      this.bosses = []; this.brains = []; // 불량 토끼 목록과 마리별 공격 상태(0번은 Race 자신이 겸한다)
+      this.weather = null; this.shake = null; // 무한 모드 악천후(예고·활성)와 마지막 지진 정보
       this.patrolDirection = this.encounterRng() < .5 ? -1 : 1;
       this.bodies = new Map();
       this.nextItem = 0.65; this.nextHazard = 22;
@@ -478,17 +788,31 @@
         const j = Math.floor(this.rng() * (i + 1));
         [starts[i], starts[j]] = [starts[j], starts[i]];
       }
+      if (this.endless) {
+        // 악천후 전용 난수 스트림: 기존 rng·encounterRng와 분리해 대전·연습 결정성을 건드리지 않는다.
+        this.weatherRng = random(seed ^ 0x3c6ef372);
+        this.weatherLast = null;
+        this.weatherPlan = this.planWeather(RULES.weatherFirst);
+      }
       this.players = roster.map(({id,name,color}, i) => {
         const x = starts[i], y = halfHeight;
         const body = this.world.createRigidBody(root.RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).lockRotations());
         this.world.createCollider(root.RAPIER.ColliderDesc.roundCuboid(halfWidth - 0.075, halfHeight - 0.075, 0.075)
           .setFriction(0).setRestitution(0).setMass(1), body);
         this.bodies.set(id, body);
-        return {id,name,color,x,y,vx:0,vy:0,alive:true,grounded:true,platformId:0,peak:0,peakAt:0,
+        const player = {id,name,color,x,y,vx:0,vy:0,alive:true,grounded:true,platformId:0,peak:0,peakAt:0,
           stunUntil:0,immuneUntil:0,throwAt:0,contactTime:0,springUntil:0,springPickedAt:0,springJump:14,springStacks:0,shieldUntil:0,shieldCharges:0,outAt:null};
+        if (this.endless) player.galeV = 0; // 돌풍으로 밀린 속도 성분(악천후 전용)
+        return player;
       });
       this.ranks = this.players.map(p => p.id);
     }
+
+    // 하위 호환: 첫 번째 불량 토끼(없으면 null).
+    get boss() { return this.bosses[0] || null; }
+
+    // 발판의 현재 가로 위치. 지진 흔들림을 포함한다.
+    padX(pad, t) { return platformX(pad, t, this.climax, this.shake); }
 
     emit(type, from, to, extra) {
       this.events.push(Object.assign({id: ++this.serial, t:this.time, type, from, to}, extra));
@@ -543,7 +867,7 @@
       let pad = row.reduce((a,b) => Math.abs(a.x-p.x) < Math.abs(b.x-p.x) ? a : b);
       if (this.rng() < 0.22) pad = row[Math.floor(this.rng()*row.length)];
       const id = ++this.serial;
-      const x = platformX(pad,this.time,this.climax);
+      const x = this.padX(pad,this.time);
       if (item) {
         this.items.push({id,x,y:pad.y+0.7,kind:this.rng()<0.68?'spring':'shield',until:this.time+8,pad:pad.id});
       } else {
@@ -552,19 +876,19 @@
       }
     }
 
-    aimProjectile(kind, sourceX, sourceY, targetX, targetY) {
+    aimProjectile(kind, sourceX, sourceY, targetX, targetY, owner) {
       const meteor = kind === 'meteor';
       const dx = targetX-sourceX, dy = targetY-sourceY;
       const distance = Math.max(.01, Math.hypot(dx,dy)), speed = meteor ? 6.8 : 7.2;
       const activeAt = this.time + (meteor ? 1 : .95);
       this.hazards.push({id:++this.serial,kind,x:sourceX,y:sourceY,startX:sourceX,startY:sourceY,
         targetX,targetY,vx:dx/distance*speed,vy:dy/distance*speed,radius:meteor ? .48 : .31,
-        born:this.time,activeAt,until:activeAt+distance/speed+1,phase:'warning'});
+        born:this.time,activeAt,until:activeAt+distance/speed+1,phase:'warning',...(owner ? {owner} : empty)});
       return activeAt;
     }
 
     // 플레이어 몸통이 불량 토끼 머리(머리+귀)와 겹치면 스턴. 방향 무관, 참가 순서상 첫 한 명만 기록한다.
-    stompBoss(b, live) {
+    stompBoss(b, live, brain = this) {
       if (this.time < b.immuneUntil) return;
       const top = b.y + RULES.bossHeadTop, bottom = b.y + RULES.bossHeadBottom;
       const p = live.find(q => Math.abs(q.x-b.x) < (b.action === 'charge' ? RULES.bossHullX : RULES.bossHeadX) + halfWidth && q.y-halfHeight < top && q.y+halfHeight > bottom &&
@@ -573,12 +897,14 @@
       b.stunUntil = this.time + RULES.bossStun;
       b.immuneUntil = b.stunUntil + RULES.bossStunImmunity;
       b.action = 'stunned'; b.targetId = null; b.fireAt = null;
-      this.nextBolt = Math.max(this.nextBolt, b.stunUntil + RULES.bossBoltDelay);
-      this.hazards = this.hazards.filter(h => !(h.kind === 'ufoBolt' && h.phase === 'warning')); // 발사 전 예고만 취소
-      this.emit('bossStun',p.id,'red-rabbit');
+      brain.nextBolt = Math.max(brain.nextBolt, b.stunUntil + RULES.bossBoltDelay);
+      // 발사 전 예고만 취소한다. 무한 모드에서는 스턴된 그 토끼의 예고만 취소한다.
+      this.hazards = this.hazards.filter(h => !(h.kind === 'ufoBolt' && h.phase === 'warning' && (!this.endless || h.owner === b.id)));
+      this.emit('bossStun',p.id,b.id);
     }
 
     encounters(live) {
+      if (this.endless) return this.endlessEncounters(live);
       if (!live.length || (!this.boss && this.tick % 6)) return;
       const front = live.reduce((best,p) => p.y>best.y ? p : best);
       if (front.y < this.meteorY && !this.boss) return;
@@ -591,26 +917,98 @@
       }
       if (front.y < this.bossY && !this.boss) return;
       if (!this.boss) {
-        this.boss = {id:'red-rabbit',kind:'ufo',x:this.patrolDirection*-5,y:front.y+3.2,
-          facing:this.patrolDirection,action:'patrol',targetId:null,fireAt:null,stunUntil:0,immuneUntil:0};
+        this.bosses.push({id:'red-rabbit',kind:'ufo',x:this.patrolDirection*-5,y:front.y+3.2,
+          facing:this.patrolDirection,action:'patrol',targetId:null,fireAt:null,stunUntil:0,immuneUntil:0});
+        this.brains.push(this);
         this.nextBolt = this.time + 1.5;
       }
-      const b = this.boss;
-      this.stompBoss(b,live);
+      this.runBoss(this.boss,this,live,front,0);
+    }
+
+    // 선두의 현재 층(0부터). 무한 모드의 유성·불량 토끼 증가 기준이다.
+    floorOf(p) { return Math.max(0, levelAtY(this.map, p.y-halfHeight)); }
+
+    // 무한 모드: 선두 층 F에 따라 유성 간격·개수와 불량 토끼 수(최대 3)가 늘어난다.
+    endlessEncounters(live) {
+      if (!live.length || (!this.bosses.length && this.tick % 6)) return;
+      const front = live.reduce((best,p) => p.y>best.y ? p : best);
+      const floor = this.floorOf(front);
+      if (floor >= RULES.meteorFloor && this.time >= this.nextMeteor) this.endlessMeteors(live,front,floor);
+      const index = this.bosses.length;
+      if (index < RULES.bossFloors.length && floor >= RULES.bossFloors[index]) {
+        const brain = index ? {nextBolt:0,gap:4.8,lastRam:false,pickId:null,
+          patrolDirection:index % 2 ? -this.patrolDirection : this.patrolDirection,
+          altOffset:[0,1.8,-1.0][index],bossY:this.map.levelYs[RULES.bossFloors[index]]} : this;
+        this.bosses.push({id:index ? 'red-rabbit-'+(index+1) : 'red-rabbit',kind:'ufo',
+          x:brain.patrolDirection*-(5-index*1.5),y:front.y+3.2+(brain.altOffset || 0),
+          facing:brain.patrolDirection,action:'patrol',targetId:null,fireAt:null,stunUntil:0,immuneUntil:0});
+        this.brains.push(brain);
+        brain.nextBolt = this.time + 1.5;
+      }
+      const scale = Math.max(RULES.bossGapMin, 1 - floor / RULES.bossGapDiv);
+      this.bosses.forEach((b,i) => {
+        this.brains[i].gapScale = scale;
+        this.runBoss(b,this.brains[i],live,front,i);
+      });
+    }
+
+    endlessMeteors(live,front,floor) {
+      const eligible = live.filter(p => this.floorOf(p) >= RULES.meteorFloor);
+      const count = Math.min(RULES.meteorMax, 1 + Math.floor(floor / RULES.meteorCountDiv));
+      const used = new Set();
+      for (let k = 0; k < count; k++) {
+        const pool = eligible.filter(p => !used.has(p.id));
+        let target, offset = 0;
+        if (pool.length) {
+          target = k === 0 && this.encounterRng() < .65 ? front : pool[Math.floor(this.encounterRng()*pool.length)];
+        } else { // 대상이 모자라면 같은 대상의 옆자리를 겨눠 위치를 달리한다.
+          target = eligible[k % eligible.length];
+          offset = (k % 2 ? 1 : -1) * (1.5 + this.encounterRng()*.8);
+        }
+        used.add(target.id);
+        const x = target.x + offset, y = target.y;
+        this.aimProjectile('meteor',x+(this.encounterRng()-.5)*1.8,y+4.8,x,y);
+      }
+      this.nextMeteor = this.time + Math.max(RULES.meteorMin, RULES.meteorBase - floor / RULES.meteorDiv) + this.encounterRng()*RULES.meteorJitter;
+    }
+
+    // 무한 모드에서 여러 마리가 같은 대상을 겨누지 않도록 분산한다: 1번은 선두, 2번은 2위, 3번은 무작위 생존자.
+    bossTarget(b,index,live,front) {
+      if (index === 0) return front;
+      const held = b.targetId && b.action !== 'patrol' ? live.find(p => p.id === b.targetId) : null;
+      if (held) return held; // 공격이 시작된 뒤에는 그 대상을 끝까지 겨눈다.
+      if (index === 1) {
+        const rest = live.filter(p => p !== front);
+        return rest.length ? rest.reduce((best,p) => p.y>best.y ? p : best) : front;
+      }
+      const brain = this.brains[index];
+      let pick = brain.pickId && live.find(p => p.id === brain.pickId);
+      if (!pick) {
+        pick = live[Math.floor(this.encounterRng()*live.length)];
+        brain.pickId = pick.id;
+      }
+      return pick;
+    }
+
+    // 불량 토끼 한 마리의 행동. brain은 마리별 공격 상태(nextBolt·gap·lastRam·patrolDirection·bossY)다.
+    runBoss(b,brain,live,front,index) {
+      this.stompBoss(b,live,brain);
       if (this.time < b.stunUntil) return; // 스턴 중에는 이동·조준·발사를 모두 멈춘다.
       if (b.action === 'aim' && this.time < b.fireAt) return;
       const edge = this.map.width*.34;
       const approach = (v,goal,step) => Math.abs(goal-v) <= step ? goal : v+Math.sign(goal-v)*step;
-      if (b.action === 'descend') { // 조준 전 선두 쪽으로 내려온 뒤, 그 자리에서 조준한다.
+      const target = this.bossTarget(b,index,live,front);
+      const owner = this.endless ? b.id : undefined;
+      if (b.action === 'descend') { // 조준 전 대상 쪽으로 내려온 뒤, 그 자리에서 조준한다.
         b.y = approach(b.y,b.descendY,RULES.bossDescendSpeed*dt);
         if (b.y !== b.descendY) return;
-        b.facing=Math.sign(front.x-b.x) || this.patrolDirection;
-        b.action='aim'; b.targetId=front.id;
-        b.fireAt=this.aimProjectile('ufoBolt',b.x,b.y-.3,front.x,front.y);
-        this.nextBolt=this.time+this.gap;
+        b.facing=Math.sign(target.x-b.x) || brain.patrolDirection;
+        b.action='aim'; b.targetId=target.id;
+        b.fireAt=this.aimProjectile('ufoBolt',b.x,b.y-.3,target.x,target.y,owner);
+        brain.nextBolt=this.time+brain.gap;
         return;
       }
-      if (b.action === 'windup') { // 반대편 가장자리·선두 몸통 높이로 이동한 뒤 0.8초 예고
+      if (b.action === 'windup') { // 반대편 가장자리·대상 몸통 높이로 이동한 뒤 0.8초 예고
         b.x = approach(b.x,b.ramFrom,RULES.bossRamSpeed*dt);
         b.y = approach(b.y,b.ramY,RULES.bossRamSpeed*dt);
         if (b.x !== b.ramFrom || b.y !== b.ramY) return;
@@ -620,42 +1018,43 @@
       }
       if (b.action === 'charge') { // 고정 고도로 수평 돌진, 선체에 닿은 플레이어를 돌진 방향으로 민다
         b.x = approach(b.x,b.ramEnd,RULES.bossChargeSpeed*dt);
-        this.stompBoss(b,live); // 이동 뒤 위치 기준으로도 머리 판정을 먼저 한다(스턴 우선)
+        this.stompBoss(b,live,brain); // 이동 뒤 위치 기준으로도 머리 판정을 먼저 한다(스턴 우선)
         if (b.action === 'stunned') return;
         for (const p of live) {
           if (b.ramHit.includes(p.id)) continue;
           if (Math.abs(p.x-b.x) >= RULES.bossHullX+halfWidth || p.y-halfHeight >= b.y+RULES.bossHullTop ||
               p.y+halfHeight <= b.y-RULES.bossHullBottom) continue;
           b.ramHit.push(p.id);
-          this.pushHazard(p,{kind:'ram',id:++this.serial},b.ramDir);
+          this.pushHazard(p,{kind:'ram',id:++this.serial,src:b.id},b.ramDir);
         }
         if (b.x !== b.ramEnd) return;
-        this.nextBolt=this.time+this.gap;
+        brain.nextBolt=this.time+brain.gap;
       }
       b.action='patrol'; b.targetId=null; b.fireAt=null;
-      b.x = clamp(b.x+this.patrolDirection*2.5*dt,-edge,edge);
-      if (Math.abs(b.x)>=edge) this.patrolDirection *= -1;
-      b.facing=this.patrolDirection;
-      const altitude = clamp(front.y+3.2,this.bossY+2,this.map.goalY+2);
+      b.x = clamp(b.x+brain.patrolDirection*2.5*dt,-edge,edge);
+      if (Math.abs(b.x)>=edge) brain.patrolDirection *= -1;
+      b.facing=brain.patrolDirection;
+      const altitude = clamp(target.y+3.2+(brain.altOffset || 0),brain.bossY+2,this.map.goalY+2);
       b.y += clamp(altitude-b.y,-6*dt,6*dt);
-      if (front.y < this.bossY || this.time < this.nextBolt) return;
+      if (front.y < brain.bossY || this.time < brain.nextBolt) return;
       // 공격 차례마다 encounterRng를 정확히 1회만 쓴다(스턴·분기와 무관). 하나의 값으로 돌진 여부와 다음 간격을 함께 정한다.
-      const r=this.encounterRng(), ram=r < RULES.bossRamChance && !this.lastRam;
-      this.lastRam=ram; this.gap=4.8+((r*10)%1)*1.8;
-      this.nextBolt=this.time+this.gap; // 하강·돌진 도중 스턴돼도 다음 차례가 밀리도록 먼저 예약한다
-      b.targetId=front.id;
+      const r=this.encounterRng(), ram=r < RULES.bossRamChance && !brain.lastRam;
+      brain.lastRam=ram; brain.gap=(4.8+((r*10)%1)*1.8)*(brain.gapScale || 1);
+      brain.nextBolt=this.time+brain.gap; // 하강·돌진 도중 스턴돼도 다음 차례가 밀리도록 먼저 예약한다
+      b.targetId=target.id;
+      if (index > 0) brain.pickId = null; // 3번째 토끼는 다음 공격 때 대상을 다시 고른다.
       if (ram) {
-        const from = front.x >= 0 ? -edge : edge;
-        Object.assign(b,{action:'windup',ramFrom:from,ramEnd:-from,ramDir:-Math.sign(from),ramY:front.y-RULES.bossRamBodyDrop,windupUntil:0,ramHit:[]});
+        const from = target.x >= 0 ? -edge : edge;
+        Object.assign(b,{action:'windup',ramFrom:from,ramEnd:-from,ramDir:-Math.sign(from),ramY:target.y-RULES.bossRamBodyDrop,windupUntil:0,ramHit:[]});
         b.facing=b.ramDir;
         return;
       }
-      b.facing=Math.sign(front.x-b.x) || this.patrolDirection;
-      b.action='descend'; b.descendY=front.y+RULES.bossDescendDrop;
+      b.facing=Math.sign(target.x-b.x) || brain.patrolDirection;
+      b.action='descend'; b.descendY=target.y+RULES.bossDescendDrop;
     }
 
     pushHazard(p,o,side,airborne=false) {
-      const from = o.kind==='ufoBolt' || o.kind==='ram' ? 'red-rabbit' : null;
+      const from = o.kind==='ufoBolt' || o.kind==='ram' ? o.owner || o.src || 'red-rabbit' : null;
       if (this.blockWithShield(p,o.kind,o.id,from)) return;
       // 조작은 유지한다. 하늘에서 온 단발 위협은 돌풍보다 짧고 약하다.
       p.windUntil=this.time+(airborne ? .28 : .98);
@@ -683,7 +1082,7 @@
     }
 
     scenery() {
-      const long=this.map.mode==='race';
+      const long=this.map.mode!=='practice';
       const finale=long && (this.time>=this.map.limit-30 || this.climax);
       const middle=long && this.time>=80;
       if (this.time >= this.nextItem) {
@@ -697,7 +1096,8 @@
       this.items = this.items.filter(o => {
         const pad = this.map.platforms[o.pad];
         if (o.until <= this.time || this.time >= pad.collapseAt) return false;
-        o.x = platformX(pad,this.time,this.climax);
+        o.x = this.padX(pad,this.time);
+        if (o.kind === 'shield' && this.activeWeather() === 'solar') return true; // 태양풍 중에는 방울을 주워도 효과가 없어 그대로 둔다.
         const taker = this.players.find(p => p.alive && Math.abs(p.x-o.x)<0.96 && Math.abs(p.y-o.y)<0.70);
         if (!taker) return true;
         if (o.kind === 'spring') {
@@ -725,7 +1125,7 @@
         const pad = this.map.platforms[o.pad];
         if (o.until <= this.time || this.time >= pad.collapseAt) return false;
         const age = this.time-o.born;
-        o.x = platformX(pad,this.time,this.climax) + (o.kind==='hammer' ? Math.sin(age*2.9)*1.35 : 0);
+        o.x = this.padX(pad,this.time) + (o.kind==='hammer' ? Math.sin(age*2.9)*1.35 : 0);
         if (age < 0.65) return true;
         for (const p of this.players) {
           if (!p.alive || o.hit.has(p.id) || Math.abs(o.y-p.y)>0.85 ||
@@ -736,6 +1136,58 @@
         }
         return true;
       });
+    }
+
+    // 현재 지속 중인 악천후 종류(예고 중이거나 없으면 null).
+    activeWeather() { return this.weather && this.weather.phase === 'active' ? this.weather.kind : null; }
+
+    // 다음 악천후 계획. 종류는 전용 난수로 정하되 같은 종류가 연속되지 않는다.
+    planWeather(warnAt) {
+      const kinds = ['gale','rain','solar','quake'].filter(k => k !== this.weatherLast);
+      const kind = kinds[Math.floor(this.weatherRng()*kinds.length)];
+      const dir = this.weatherRng() < .5 ? -1 : 1;
+      const startsAt = warnAt + RULES.weatherWarning;
+      return {kind,dir,warnAt,startsAt,endsAt:startsAt + (kind === 'solar' ? RULES.solarActive : RULES.weatherActive)};
+    }
+
+    // 예고 3초 → 지속 → 맑음을 반복한다(동시에 하나만).
+    updateWeather() {
+      const t = this.time;
+      if (!this.weather) {
+        const plan = this.weatherPlan;
+        if (t < plan.warnAt) return;
+        this.weather = {kind:plan.kind,phase:'warning',startsAt:plan.startsAt,endsAt:plan.endsAt,warnAt:plan.warnAt,
+          ...(plan.kind === 'gale' ? {dir:plan.dir} : empty)}; // dir은 돌풍에만 있다.
+        if (plan.kind === 'quake') this.shake = this.weather;
+        else this.shake = null;
+        this.emit('weather',null,null,{kind:plan.kind,phase:'warning'});
+      }
+      const w = this.weather;
+      if (w.phase === 'warning' && t >= w.startsAt) {
+        w.phase = 'active';
+        this.emit('weather',null,null,{kind:w.kind,phase:'active'});
+        if (w.kind === 'solar') {
+          let removed = 0;
+          for (const p of this.players) {
+            if (p.shieldCharges > 0 && t < p.shieldUntil) removed++;
+            p.shieldCharges = p.shieldUntil = 0;
+            // 적용 중인 도약 사탕 효과도 즉시 걷어 낸다(처음 상태와 같다). 이미 공중에 뜬 점프 속도는 그대로, 다음 점프부터 기본값.
+            p.springStacks = 0; p.springUntil = 0; p.springPickedAt = 0; p.springJump = 14;
+          }
+          // 맵에 놓인 아이템도 모두 치운다(아이템은 토끼 근처 층에서만 생성됨). hazards·shots는 그대로 둔다.
+          const items = this.items.length;
+          this.items = [];
+          this.emit('solarStrip',null,null,{removed,items});
+        }
+      }
+      if (w.phase !== 'active') return;
+      // 돌풍 방향은 지속 시작부터 4초마다 반전한다(처음 방향은 계획의 dir).
+      if (w.kind === 'gale') w.dir = this.weatherPlan.dir * (Math.floor((t - w.startsAt) / RULES.galeFlip) % 2 ? -1 : 1);
+      if (t < w.endsAt) return;
+      this.emit('weather',null,null,{kind:w.kind,phase:'clear'});
+      this.weather = null;
+      this.weatherLast = w.kind;
+      this.weatherPlan = this.planWeather(w.endsAt + Math.max(RULES.weatherGapMin, RULES.weatherGapBase - w.endsAt / RULES.weatherGapDiv));
     }
 
     out(p) {
@@ -753,9 +1205,18 @@
       this.emit('win',winner.id,winner.id,{reason});
     }
 
+    // 무한 모드: 최고 peak가 끝에서 60층 안이면 다음 구간을 이어 붙인다(참가자 쪽은 더 일찍 확장한다).
+    growMap() {
+      const top = Math.max(...this.players.map(p => p.peak));
+      ensureMap(this.map, top);
+      this.lastLevel = this.map.levels.length - 1;
+    }
+
     step(inputs = empty) {
       if (this.phase !== 'racing') return;
       this.time = ++this.tick * dt;
+      if (this.endless) { this.growMap(); this.updateWeather(); }
+      const weatherKind = this.endless ? this.activeWeather() : null;
       while (this.lowest < this.lastLevel && this.map.levels[this.lowest][0].collapseAt <= this.time) this.lowest++;
       this.collapseY = this.map.levels[this.lowest][0].y;
       for (const p of this.players) {
@@ -766,7 +1227,15 @@
         p.contactTime = p.grounded ? p.contactTime + dt : 0;
         const stunned = this.time < p.stunUntil;
         const wind = p.windUntil > this.time ? p.windSpeed : 0;
-        const vx = horizontal(p.vx - wind,input.move,stunned) + wind;
+        let galeV = 0;
+        if (this.endless) {
+          // 돌풍은 마찰에 먹히지 않도록 별도 속도 성분(galeV)에 가속을 쌓고, 끝나면 서서히 줄인다.
+          if (weatherKind === 'gale') p.galeV = clamp(p.galeV + this.weather.dir * (p.grounded ? RULES.galeGround : RULES.galeAir) * dt, -RULES.galeMax, RULES.galeMax);
+          else if (p.galeV) p.galeV = Math.abs(p.galeV) <= RULES.galeDecay * dt ? 0 : p.galeV - Math.sign(p.galeV) * RULES.galeDecay * dt;
+          galeV = p.galeV;
+        }
+        let vx = horizontal(p.vx - wind - galeV,input.move,stunned,weatherKind === 'rain') + wind;
+        if (galeV) vx += galeV;
         let vy = p.vy;
         if (p.grounded && input.jump && !stunned) {
           vy = this.time < p.springUntil ? p.springJump : RULES.jump;
@@ -787,7 +1256,7 @@
         const edge = sideLimit(this.map,this.time);
         p.x = clamp(pos.x,-edge,edge);
         if (p.grounded && oldPad && this.time < oldPad.collapseAt)
-          p.x += platformX(oldPad,this.time,this.climax) - platformX(oldPad,this.time-dt,this.climax);
+          p.x += this.padX(oldPad,this.time) - this.padX(oldPad,this.time-dt);
         p.y = pos.y; p.vx = vel.x; p.vy = vel.y;
         p.grounded = false; p.platformId = null;
         clipBarriers(this.map,this.time,oldX,oldY,p);
@@ -804,7 +1273,7 @@
                 p.x=oldX+(p.x-oldX)*fraction;
                 // 분율까지 같으면 앞서 입장한 참가자의 기록을 유지한다.
                 if(fraction<first){first=fraction;goal=p;}
-              }else if(Math.abs(p.x-platformX(pad,this.time,this.climax))>pad.w/2+halfWidth*.56)continue;
+              }else if(Math.abs(p.x-this.padX(pad,this.time))>pad.w/2+halfWidth*.56)continue;
               p.y = pad.y+halfHeight; p.vy = 0; p.grounded = true; p.platformId = pad.id;
               break;
             }
@@ -835,8 +1304,11 @@
       if(!goal){this.projectiles();this.scenery();}
       const live = this.players.filter(p=>p.alive);
       if(!goal)this.encounters(live);
-      if (!goal && !this.climax && ((this.players.length > 1 && live.length <= 2) ||
-          live.some(p=>p.peak >= this.map.levelYs[Math.max(0,this.lastLevel-12)]))) {
+      // 무한 모드의 클라이맥스는 층 기준 없이 마지막 30초 또는 다인전 생존자 2명 이하일 때만 발동한다.
+      const climaxNow = this.endless
+        ? this.time >= this.map.limit - 30 || (this.players.length > 1 && live.length <= 2)
+        : (this.players.length > 1 && live.length <= 2) || live.some(p=>p.peak >= this.map.levelYs[Math.max(0,this.lastLevel-12)]);
+      if (!goal && !this.climax && climaxNow) {
         this.climax = true; this.emit('climax');
       }
       const peakOrder = (a,b) => b.peak-a.peak || a.peakAt-b.peakAt ||
@@ -845,7 +1317,7 @@
       else if (!live.length || this.tick >= this.map.limit / dt) {
         this.finish(!live.length?'eliminated':'timeout', [...this.players].sort(peakOrder)[0]);
       }
-      const order = [...this.players].sort(this.phase==='finished' ? peakOrder :
+      const order = [...this.players].sort(this.phase==='finished' || this.endless ? peakOrder :
         (a,b) => Number(b.alive)-Number(a.alive) || (a.alive?b.y-a.y:0) || peakOrder(a,b));
       this.ranks = order.map(p=>p.id);
       if (this.winner !== null) this.ranks = [this.winner,...this.ranks.filter(id=>id!==this.winner)];
@@ -854,6 +1326,8 @@
     snapshot() {
       return {tick:this.tick,time:this.time,phase:this.phase,winner:this.winner,reason:this.reason,
         climax:this.climax,collapseY:this.collapseY,ranks:[...this.ranks],boss:this.boss?{...this.boss}:null,
+        bosses:this.bosses.map(b=>({...b})),weather:this.weather?{...this.weather}:null,mode:this.map.mode,
+        ...(this.endless?{mapFloors:this.map.levels.length-1}:{}),
         players:this.players.map(p=>({...p})),items:this.items.map(o=>({...o})),
         hazards:this.hazards.map(({hit,...o})=>o),shots:this.shots.map(s=>({...s})),events:[...this.events]};
     }
@@ -861,7 +1335,7 @@
     dispose() { if (this.world) this.world.free(); this.world = null; }
   }
 
-  const api = {DT: dt, RULES,random,generateMap,validateMap,levelAtY,goalLandingFraction,platformX,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
+  const api = {DT: dt, RULES,random,generateMap,extendMap,ensureMap,PIECES,ROOMS:rooms,pieceRows,validateMap,levelAtY,goalLandingFraction,platformX,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
   root.HopCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
