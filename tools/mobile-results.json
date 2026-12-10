@@ -9,8 +9,8 @@
     "barriers": 36
   },
   "practice": {
-    "clock": "2:29",
-    "remainingSeconds": 149,
+    "clock": "2:30",
+    "remainingSeconds": 150,
     "course": {
       "seed": 27,
       "mode": "practice",
@@ -42,7 +42,67 @@
     "canvasVisible": true,
     "rankingRows": 8,
     "allRanksVisible": true,
-    "touchButtonsVisible": true
+    "touchButtonsVisible": true,
+    "names": [
+      {
+        "name": "별빛솜사탕우주여행대원봄",
+        "lastGlyph": "봄",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원별",
+        "lastGlyph": "별",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원달",
+        "lastGlyph": "달",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원솔",
+        "lastGlyph": "솔",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원눈",
+        "lastGlyph": "눈",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원꽃",
+        "lastGlyph": "꽃",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원빛",
+        "lastGlyph": "빛",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원샘",
+        "lastGlyph": "샘",
+        "visible": true
+      }
+    ],
+    "avatarLabels": [
+      {
+        "name": "별빛솜사탕우주여행대원봄",
+        "unclipped": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원달",
+        "unclipped": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원꽃",
+        "unclipped": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원빛",
+        "unclipped": true
+      }
+    ]
   },
   "eightBotSpectator": {
     "clock": "5:00",
@@ -62,7 +122,93 @@
     "allRanksVisible": true,
     "touchButtonsVisible": false
   },
-  "touchMovedMeters": 7.811,
+  "desktop1280ResultNames": {
+    "normal": [
+      {
+        "name": "연습 토끼 8",
+        "lastGlyph": "8",
+        "visible": true
+      },
+      {
+        "name": "연습 토끼 2",
+        "lastGlyph": "2",
+        "visible": true
+      },
+      {
+        "name": "연습 토끼 1",
+        "lastGlyph": "1",
+        "visible": true
+      },
+      {
+        "name": "연습 토끼 5",
+        "lastGlyph": "5",
+        "visible": true
+      },
+      {
+        "name": "연습 토끼 3",
+        "lastGlyph": "3",
+        "visible": true
+      },
+      {
+        "name": "연습 토끼 6",
+        "lastGlyph": "6",
+        "visible": true
+      },
+      {
+        "name": "연습 토끼 7",
+        "lastGlyph": "7",
+        "visible": true
+      },
+      {
+        "name": "연습 토끼 4",
+        "lastGlyph": "4",
+        "visible": true
+      }
+    ],
+    "long": [
+      {
+        "name": "별빛솜사탕우주여행대원샘",
+        "lastGlyph": "샘",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원별",
+        "lastGlyph": "별",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원봄",
+        "lastGlyph": "봄",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원눈",
+        "lastGlyph": "눈",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원달",
+        "lastGlyph": "달",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원꽃",
+        "lastGlyph": "꽃",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원빛",
+        "lastGlyph": "빛",
+        "visible": true
+      },
+      {
+        "name": "별빛솜사탕우주여행대원솔",
+        "lastGlyph": "솔",
+        "visible": true
+      }
+    ]
+  },
+  "touchMovedMeters": 8.061,
   "touchJumpMeters": 2.369,
   "playedCues": [
     "item.wav",

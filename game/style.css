@@ -596,7 +596,7 @@ dialog::backdrop {
 }
 .arena {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 215px;
+  grid-template-columns: minmax(0, 1fr) clamp(250px, 24%, 285px);
   gap: 14px;
 }
 .viewport {
@@ -690,10 +690,16 @@ dialog::backdrop {
   width: 15px;
   color: #98738a;
 }
+#rank li {
+  display: grid;
+  grid-template-columns: 15px 12px minmax(0, 1fr) auto;
+  gap: 6px;
+}
 #rank span.name {
-  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#rank small {
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 #rank li.out {
   opacity: 0.61;
@@ -848,7 +854,7 @@ dialog::backdrop {
     height: 21px;
   }
   .arena {
-    grid-template-columns: minmax(0, 1fr) 185px;
+    grid-template-columns: minmax(0, 1fr) 240px;
   }
   .hero-bunny {
     right: 4%;
@@ -991,11 +997,15 @@ dialog::backdrop {
     margin: 3px 0 0;
   }
   #rank li {
+    grid-template-columns: 10px 9px minmax(0, 1fr);
     padding: 2px 0;
     font-size: 11px;
-    gap: 4px;
+    gap: 0 4px;
   }
   #rank small {
+    grid-column: 3;
+    justify-self: start;
+    margin: 0;
     font-size: 9px;
   }
   #rank .dot {

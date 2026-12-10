@@ -208,15 +208,22 @@
       let label = labels.get(key);
       if (!label) {
         label = document.createElement('span');
-        label.style.cssText = 'position:absolute;left:0;top:0;padding:2px 6px;border-radius:6px;font:700 clamp(10px,1vw,13px)/1.3 system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px #fff8;box-shadow:0 1px 2px #663c6128;color:#53344f;background:#fff8efeb;border:1px solid #e2bacb;max-width:11em;overflow:hidden;text-overflow:ellipsis';
+        label.style.cssText = 'position:absolute;left:0;top:0;padding:2px 6px;border-radius:6px;font:700 clamp(10px,1vw,13px)/1.3 system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px #fff8;box-shadow:0 1px 2px #663c6128;color:#53344f;background:#fff8efeb;border:1px solid #e2bacb;max-width:min(17em,calc(100% - 4px));overflow:hidden;text-overflow:ellipsis';
         labels.set(key, label); layer.appendChild(label);
       }
-      if (label.textContent !== value) label.textContent = value;
+      const fontSize=clamp(global.innerWidth*.01,10,13);
+      if (label.textContent!==value || label.hopFontSize!==fontSize) {
+        label.textContent=value;
+        label.hopFontSize=fontSize;
+        // 한글 이름 끝 글자까지 화면 안에 놓는다. 글자 수가 바뀔 때만 배치 폭을 구한다.
+        const units=Array.from(value).reduce((total,c)=>total+(c.codePointAt(0)>=0x2e80?1:.65),0);
+        label.hopRadius=Math.ceil(8+units*fontSize*.52);
+      }
       label.style.borderColor = color;
       label.style.fontWeight = emphatic ? '900' : '700';
       point.set(x, y, .2).project(camera);
       if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return;
-      const radius = Math.min(60, 5 + Array.from(value).length*5.8);
+      const radius = Math.min(width/2-2,label.hopRadius);
       const px = clamp(Math.round((point.x + 1) * width / 2),radius+2,width-radius-2);
       let py = Math.round((1-point.y) * height / 2);
       // 토끼가 같은 발판에 몰리면 이름표 세 줄까지 쌓고 나머지는 순위표에서 확인한다.
