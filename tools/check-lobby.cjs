@@ -37,7 +37,7 @@ async function checkStages() {
       connect(id){return this.channel=new Channel(id);}
       destroy(){this.destroyed=true;}
     }
-    const env={window:{peerjs:{util:{defaultConfig:fallback}}},HopUI:{colors:[['분홍','#123']]},
+    const env={window:{peerjs:{util:{defaultConfig:fallback}}},HopUI:{colors:[['분홍','#123']],device:()=>'0'.repeat(32)},
       Peer,crypto:require('node:crypto').webcrypto,queueMicrotask,setTimeout:later,clearTimeout:id=>timers.delete(id),
       setInterval:()=>null,clearInterval:()=>{}};
     vm.runInNewContext(source,env);
@@ -52,10 +52,10 @@ async function checkStages() {
     if(expected==='host'){
       assert.match(peer.id,/^cotton-hop-v1-[0-9]{4}$/);peer.emit('open');
       const slow=new Channel('slow-offer');peer.emit('connection',slow);advance(20000);
-      slow.opened();advance(11000);slow.emit('data',{k:'hello',v:7,watch:true});
+      slow.opened();advance(11000);slow.emit('data',{k:'hello',v:8,watch:true});
       assert.ok(slow.packets.some(p=>p.k==='accept'),'20초 ICE 뒤에도 입장을 승인한다');
       const stale=new Channel('expired');peer.emit('connection',stale);advance(51000);
-      stale.opened();stale.emit('data',{k:'hello',v:7,watch:true});
+      stale.opened();stale.emit('data',{k:'hello',v:8,watch:true});
       assert.equal(stale.packets.length,0,'이미 만료된 offer의 지연 도착을 무시한다');
     }else{
       assert.match(peer.id,/^cotton-hop-guest-[a-z0-9-]+$/i,'참가할 때 HTTP ID 발급 없이 전달하는 임의 ID');
@@ -128,7 +128,7 @@ async function check() {
   }
   const env = {
     window: {},
-    HopUI: { colors },
+    HopUI: { colors, device: () => 'a'.repeat(32) },
     Peer,
     crypto: require('node:crypto').webcrypto,
     queueMicrotask,
@@ -138,7 +138,7 @@ async function check() {
     clearInterval,
   };
   vm.runInNewContext(readFileSync(join(__dirname, '../game/network.js'), 'utf8'), env);
-  const all = [];
+  const all = [], entries = [], departed = [];
   async function enter(host, n, code) {
     const entry = {};
     const person = n == null ? null : { name: '참가 ' + n, color: colors[n % 8][1] };
@@ -153,9 +153,10 @@ async function check() {
       onError: (e) => (entry.error = e),
       onBack: () => {},
       onNotice: () => {},
-      onDepart: () => {},
+      onDepart: (id) => departed.push(id),
     });
     all.push(entry.net);
+    entries.push(entry);
     await next();
     return entry;
   }
@@ -167,6 +168,11 @@ async function check() {
     const rejection = new Promise(resolve => oldChannel.once('data',resolve));
     oldChannel.send({k:'hello',v:6,watch:true});
     assert.match((await rejection).msg,/버전.*새로고침/);
+    const v7 = new Peer(), v7Channel = v7.connect('cotton-hop-v1-' + code);
+    const v7Rejection = new Promise(resolve => v7Channel.once('data',resolve));
+    v7Channel.send({k:'hello',v:7,watch:true});
+    assert.match((await v7Rejection).msg,/게임 버전이 달라요/, '구버전(v7) hello는 거절한다');
+    v7.destroy();
     oldPeer.destroy();
     for (let i = 1; i < 8; i++) await enter(false, i, code);
     assert.equal(host.room.players.length, 8);
@@ -191,6 +197,16 @@ async function check() {
     await next();
     assert.equal(received.length, 1);
     assert.match((await enter(false, null, code)).error, /이미 시작/);
+    // 경기 중 강퇴: 대상은 안내를 받고 명단에서 빠지며, 같은 기기 토큰은 이후 입장이 거절된다.
+    const target = entries[2], targetId = target.id;
+    assert.equal(host.net.kick('host'), false, '방장 자신은 내보낼 수 없다');
+    assert.equal(all[3].kick(targetId), false, '참가자는 내보내기를 할 수 없다');
+    assert.equal(host.net.kick(targetId), true);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.match(target.error, /방장이 방에서 내보냈어요/);
+    assert.ok(departed.includes(targetId), '기존 퇴장 경로(onDepart)를 탄다');
+    assert.match((await enter(false, 1, code)).error, /내보내진 기기/);
+    assert.match((await enter(false, null, code)).error, /내보내진 기기/);
     console.log('통과: 중개·ICE·승인·로비 시간초과와 취소, 느린 ICE, STUN·TURN 후보 보존, 8인·관전·경기 도중 입장 규칙');
   } finally {
     for (const network of all) network.close();

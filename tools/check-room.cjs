@@ -157,6 +157,143 @@ function observeView() {
   };
 }
 
+// 방장의 참가자 내보내기 검증. 기기 토큰은 브라우저 컨텍스트(localStorage)마다 다르므로 컨텍스트로 기기를 구분한다.
+// 사용: node tools/check-room.cjs --kick [스크린샷 폴더]
+async function checkKick({ browser, context, page, click, errors, url }) {
+  const shotDir = process.argv.slice(3).find((v) => !v.startsWith('--'));
+  if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
+  const contexts = [];
+  async function device(label) {
+    const ctx = await browser.newContext({ viewport: { width: 450, height: 520 }, deviceScaleFactor: 0.75 });
+    await ctx.route('**/*', (route) =>
+      new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
+    );
+    contexts.push(ctx);
+    return ctx;
+  }
+  async function openPage(ctx, label) {
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(28000);
+    p.on('console', (m) => {
+      if (m.type() === 'error') errors.push(label + ' ' + m.text());
+    });
+    p.on('pageerror', (e) => errors.push(label + ' ' + (e.stack || e.message)));
+    await p.goto(url);
+    return p;
+  }
+  async function enter(p, { name, color, watching, code }) {
+    if (name) await p.fill('#nickname', name);
+    if (color) await click(p, 'button[aria-label="' + color + '"]');
+    await click(p, watching ? '#spectate' : '#join');
+    await p.fill('#code', code);
+    await click(p, '#codeForm button');
+  }
+  const names = ['구름별', '달토끼', '가나다라마바사아자차카타', '봄토끼'];
+  const host = await page('방장');
+  await host.fill('#nickname', names[0]);
+  await click(host, '#create');
+  await host.waitForSelector('#room:not(.hidden)');
+  const code = await host.textContent('#roomCode');
+  const ctxA = await device('A'),
+    ctxB = await device('B');
+  const A = await openPage(ctxA, '참가A'),
+    B = await openPage(ctxB, '참가B');
+  await enter(A, { name: names[1], color: '민트', code });
+  await A.waitForSelector('#room:not(.hidden)');
+  await enter(B, { name: names[2], color: '소다', code });
+  await B.waitForSelector('#room:not(.hidden)');
+  await host.waitForFunction(() => document.querySelectorAll('#roster li').length === 3);
+  // (d) 내보내기 버튼은 방장 화면에만 있고 방장 자신의 줄에는 없다.
+  assert.equal(await A.locator('.kick').count(), 0, '참가자 화면에는 내보내기 버튼 DOM이 없다');
+  assert.equal(await B.locator('.kick').count(), 0);
+  assert.equal(await host.locator('#roster .kick').count(), 2);
+  assert.equal(await host.locator('#roster li:first-child .kick').count(), 0, '방장 줄에는 버튼이 없다');
+  const token = await A.evaluate(() => localStorage.getItem('cotton-device'));
+  assert.match(token, /^[0-9a-f]{32}$/);
+  console.log('(d) 참가자 화면 버튼 없음, 방장 화면에만 버튼 통과');
+  // 390px·1280px 방장 대기실 명단 겹침 검사와 스크린샷
+  const fits = {};
+  for (const [w, h] of [[390, 844], [1280, 800]]) {
+    await host.setViewportSize({ width: w, height: h });
+    await host.waitForTimeout(200);
+    fits[w] = await host.evaluate(() => ({
+      scrollOverflow: document.documentElement.scrollWidth > innerWidth,
+      rows: [...document.querySelectorAll('#roster li')].map((li) => {
+        const row = li.getBoundingClientRect(), name = li.querySelector('.dot').nextSibling;
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const text = range.getBoundingClientRect(), b = li.querySelector('.kick')?.getBoundingClientRect();
+        return { overlap: !!b && text.right > b.left + 0.5, inside: !b || b.right <= row.right + 0.5, wraps: li.scrollHeight > 56 };
+      }),
+    }));
+    assert.equal(fits[w].scrollOverflow, false, w + 'px 가로 스크롤');
+    for (const r of fits[w].rows) assert.ok(!r.overlap && r.inside && !r.wraps, w + 'px 명단 줄 겹침 ' + JSON.stringify(r));
+    if (shotDir) await host.screenshot({ path: path.join(shotDir, 'lobby-' + w + '.png'), fullPage: true });
+  }
+  await host.setViewportSize({ width: 450, height: 520 });
+  // (a) 대기실 강퇴
+  await click(host, '#roster button[aria-label="' + names[1] + ' 내보내기"]');
+  assert.equal(await host.textContent('#kickAsk'), names[1] + ' 님을 내보낼까요?');
+  await click(host, '#kickNo');
+  assert.equal(await host.locator('#roster li').count(), 3, '취소하면 그대로다');
+  await click(host, '#roster button[aria-label="' + names[1] + ' 내보내기"]');
+  await click(host, '#kickYes');
+  await A.waitForSelector('#dialogError');
+  assert.match(await A.textContent('#dialogError'), /^방장이 방에서 내보냈어요\./);
+  await host.waitForFunction(() => document.querySelectorAll('#roster li').length === 2);
+  await B.waitForFunction(() => document.querySelectorAll('#roster li').length === 2);
+  for (const p of [host, B]) assert.ok(!(await p.locator('#roster').innerText()).includes(names[1]));
+  console.log('(a) 대기실 강퇴: 대상 안내, 방장·참가자 명단 갱신 통과');
+  // (b) 같은 기기는 참가·관전 모두 거절, 다른 기기는 입장
+  await click(A, '#dismiss');
+  await enter(A, { code });
+  await A.waitForSelector('#dialogError');
+  assert.match(await A.textContent('#dialogError'), /^이 방에서 내보내진 기기예요\./);
+  await click(A, '#dismiss');
+  await enter(A, { watching: true, code });
+  await A.waitForFunction(() => /^이 방에서 내보내진 기기예요\./.test(document.querySelector('#dialogError')?.textContent));
+  const ctxC = await device('C');
+  const C = await openPage(ctxC, '참가C');
+  await enter(C, { name: names[3], color: '레몬', code });
+  await C.waitForSelector('#room:not(.hidden)');
+  await host.waitForFunction(() => document.querySelectorAll('#roster li').length === 3);
+  console.log('(b) 같은 기기 재입장 거절, 다른 기기 입장 통과');
+  // (c) 경기 중 강퇴: 기존 이탈 처리(onDepart → race.out)를 그대로 타는지 B의 창 닫기와 비교
+  await click(host, '#start');
+  await host.waitForFunction(() => window.trial?.tick > 5, null, { polling: 100, timeout: 120000 });
+  await click(host, '#rank button[aria-label="' + names[3] + ' 내보내기"]');
+  assert.equal(await host.textContent('#kickAsk'), names[3] + ' 님을 내보낼까요?');
+  await click(host, '#kickYes');
+  await C.waitForFunction(() => /^방장이 방에서 내보냈어요\./.test(document.querySelector('#dialogError')?.textContent));
+  await host.waitForFunction((n) => window.trial.players.find((p) => p.name === n)?.alive === false, names[3]);
+  const before = await host.evaluate(() => window.trial.tick);
+  await host.waitForFunction((t) => window.trial.tick > t + 5 && window.trial.phase === 'racing', before);
+  if (shotDir) {
+    await host.setViewportSize({ width: 390, height: 844 });
+    await host.waitForTimeout(300);
+    await host.screenshot({ path: path.join(shotDir, 'race-390.png') });
+    await host.setViewportSize({ width: 450, height: 520 });
+  }
+  await B.close();
+  await host.waitForFunction((n) => window.trial.players.find((p) => p.name === n)?.alive === false, names[2]);
+  const shape = await host.evaluate((list) =>
+    list.map((n) => {
+      const p = window.trial.players.find((v) => v.name === n);
+      return { alive: p.alive, out: window.trial.events.some((e) => e.type === 'out' && e.to === p.id) };
+    }), [names[2], names[3]]);
+  assert.deepEqual(shape[0], shape[1], '강퇴와 창 닫기가 같은 이탈 상태가 된다');
+  console.log('(c) 경기 중 강퇴: 경기 계속, 기존 이탈 처리와 동일 상태', JSON.stringify(shape[1]));
+  // 종료 후·경기 중 재입장도 같은 문구로 거절된다(이미 시작된 방 문구보다 우선).
+  await click(C, '#dismiss');
+  await enter(C, { name: names[3], code });
+  await C.waitForFunction(() => /^이 방에서 내보내진 기기예요\./.test(document.querySelector('#dialogError')?.textContent));
+  for (const p of [host, A, C]) assert.ok(!(await p.evaluate(() => document.body.innerText)).includes(token), '토큰이 화면에 보이면 안 된다');
+  assert.equal(errors.filter((e) => e.includes(token)).length, 0);
+  console.log('경기 중 재입장 거절 통과, 토큰 비노출 확인');
+  for (const ctx of contexts) await ctx.close();
+  assert.equal(errors.length, 0, errors.join('\n'));
+  console.log('통과: 방장 내보내기');
+}
 async function run() {
   const basePath = '/jury-up/';
   const signal = await new Promise((resolve) =>
@@ -205,7 +342,8 @@ async function run() {
   const session = new Date().toISOString();
   const shieldCourse = process.argv.includes('--shield-course');
   const reusePush = process.argv.includes('--reuse-push'),
-    exitOnly = process.argv.includes('--exit-only');
+    exitOnly = process.argv.includes('--exit-only'),
+    kickOnly = process.argv.includes('--kick');
   const report =
     process.argv[2] && fs.existsSync(process.argv[2])
       ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
@@ -309,7 +447,7 @@ async function run() {
           }
         }, 75);
       };
-    }, !exitOnly);
+    }, !exitOnly && !kickOnly);
     await context.route('**/*', (route) =>
       new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
     );
@@ -329,6 +467,10 @@ async function run() {
     }
     async function click(p, selector) {
       await p.locator(selector).evaluate((b) => b.click());
+    }
+    if (kickOnly) {
+      await checkKick({ browser, context, page, click, errors, url });
+      return;
     }
     const host = await page('방장'),
       guest = await page('참가'),
