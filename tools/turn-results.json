@@ -1,0 +1,36 @@
+{
+  "checkedAt": "2026-12-10T01:59:06.804Z",
+  "browser": "158.0.8127.108",
+  "environment": "루프백 UDP TURN 및 PeerServer, 서로 다른 Chrome 컨텍스트",
+  "transportPolicy": "relay",
+  "separateContexts": true,
+  "lobbyNicknames": [
+    "릴레이 별",
+    "릴레이 달"
+  ],
+  "selectedCandidatePairs": {
+    "host": {
+      "state": "succeeded",
+      "nominated": true,
+      "local": "relay",
+      "remote": "relay",
+      "protocol": "udp",
+      "bytesSent": 6571,
+      "bytesReceived": 4348,
+      "peerConnected": true
+    },
+    "guest": {
+      "state": "succeeded",
+      "nominated": true,
+      "local": "relay",
+      "remote": "relay",
+      "protocol": "udp",
+      "bytesSent": 4348,
+      "bytesReceived": 6571,
+      "peerConnected": true
+    }
+  },
+  "matchingStart": true,
+  "receivedSeed": 99207587,
+  "consoleErrors": []
+}
