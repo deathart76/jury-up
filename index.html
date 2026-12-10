@@ -4,15 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#fffaf9" />
-    <title>Cotton Hop · 솜사탕 구름 레이스</title>
+    <title>Jury Up! | Cotton Hop · 솜사탕 구름 레이스</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="game/style.css" />
   </head>
   <body>
     <header class="top">
       <div class="wrap topbar">
-        <a href="#home" class="brand" aria-label="Cotton Hop 로비"
-          ><img src="assets/logo.svg" alt="" /><span>Cotton Hop<span class="brand-dot">.</span></span></a
+        <a href="#home" class="brand" aria-label="Jury Up! 로비"
+          ><img src="assets/logo.svg" alt="" /><span>Jury Up<span class="brand-dot">!</span></span></a
         >
         <div class="top-actions">
           <button class="text-button" id="help"><i data-icon="book"></i><span>게임 방법</span></button>
@@ -26,14 +26,15 @@
     <main class="wrap" id="home">
       <section class="hero" aria-labelledby="title">
         <div class="hero-copy">
-          <div class="world-tag"><i data-icon="flag"></i> 점프맵 레이스</div>
-          <h1 id="title">솜사탕<br /><span>구름 레이스</span></h1>
-          <p>폭신한 구름을 딛고, 가장 먼저 정상으로!</p>
+          <div class="world-tag"><i data-icon="flag"></i> 우주토끼 점프 레이스</div>
+          <h1 id="title" lang="en">Jury Up<span>!</span></h1>
+          <p class="subtitle"><span lang="en">Cotton Hop</span> · 솜사탕 구름 레이스</p>
+          <p>구름을 딛고 달 궤도의 GOAL까지 뛰어오르세요.</p>
           <div class="traits">
             <span><i data-icon="users"></i> 최대 8명</span><span><i data-icon="timer"></i> 대전 4~5분</span>
           </div>
         </div>
-        <img class="hero-bunny" src="assets/hero.svg" alt="스카프를 두르고 구름섬을 뛰어넘는 토끼" />
+        <img class="hero-bunny" src="assets/hero.svg" alt="구름섬에서 달을 향해 도약하는 분홍 스카프의 토끼" />
       </section>
       <div class="setup-grid">
         <section class="panel rider">
@@ -108,7 +109,7 @@
     <main class="wrap hidden race-wrap" id="game">
       <div class="race-head">
         <span class="mode-tag" id="modeName"></span>
-        <h1>구름 레이스</h1>
+        <h1 lang="en">Jury Up!</h1>
         <span class="race-clock"><i data-icon="timer"></i><b id="clock">–:––</b></span>
       </div>
       <div class="arena">
@@ -116,6 +117,7 @@
           <div id="scene"></div>
           <div class="camera-tag" id="cameraTag"></div>
           <div id="danger"></div>
+          <div id="springStatus"></div>
           <p id="netStatus" role="status"></p>
           <div class="minimap" id="minimap" aria-label="전체 진행도">
             <i data-icon="flag"></i>

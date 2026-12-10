@@ -3,6 +3,7 @@
 
   const mix = (a, b, t) => a + (b - a) * t;
   const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+  const spaceHeight = map => map.goalY*.65;
   const colors = {
     cloud: ['#e5b3bf', '#fbe7e0', '#fff7e9'],
     start: ['#d6a5ad', '#96c7a2', '#cef0bc'],
@@ -95,8 +96,13 @@
     const layer = document.createElement('div');
     layer.style.cssText = 'position:absolute;inset:0;overflow:hidden;isolation:isolate;pointer-events:none;background:#efd2df url("assets/world.svg") center 45%/cover no-repeat';
     container.appendChild(layer);
+    const upperSky=document.createElement('div');
+    upperSky.className='orbit-sky';
+    upperSky.style.cssText='position:absolute;inset:0;opacity:0;pointer-events:none;background:#333964 url("assets/orbit.svg") center 45%/cover no-repeat';
+    layer.appendChild(upperSky);
+    let skyBand=-1;
     const canvas = renderer.domElement;
-    canvas.setAttribute('aria-label', '구름 사이를 오르는 토끼 점프 레이스');
+    canvas.setAttribute('aria-label', '구름 위 별을 향해 오르는 우주 토끼 점프 레이스');
     canvas.style.cssText = 'display:block;width:100%;height:100%;position:absolute;inset:0';
     layer.appendChild(canvas);
     const glow = document.createElement('div');
@@ -280,9 +286,7 @@
     }
     function solidBarrier(barrier,t) {
       const x=global.HopCore.barrierX(barrier,t), y=barrier.y, w=barrier.w, h=barrier.h;
-      const shutter=barrier.kind==='shutter';
-      const edge=shutter?'#76639f':'#915776', face=shutter?'#9b88b9':'#b57183';
-      const stripe=shutter?'#ded5ed':'#ffe0b2';
+      const edge='#915776', face='#b57183', stripe='#ffe0b2';
       // 착지 발판의 크림 윗면 대신 무광 격자를 놓고 충돌하는 아랫면에 빗금을 모은다.
       piece('slab',edge,x,y,0,w,h,.28);
       piece('slab',face,x,y,.15,w*.99,h*.89,.02);
@@ -295,15 +299,39 @@
       for (const side of [-1,1]) {
         const tip=x+side*(w*.5-.09);
         piece('stick',edge,tip,y,.16,.048,h*.89,.048);
-        if (shutter) {
-          const arrowX=x+side*Math.min(.63,w*.21);
-          piece('ball',edge,arrowX,y,.19,.19,Math.min(.16,h*.35),.025);
-          for(const up of [-1,1])piece('slab','#e4ffef',arrowX,y+up*.045,.22,.14,.045,.013,-side*up*.64);
-        }
       }
       piece('slab',edge,x,y-h*.43,.18,w*.985,Math.min(.045,h*.12),.027);
     }
+    function movingBumper(b,t) {
+      const x=global.HopCore.barrierX(b,t), y=b.y, r=b.h/2, width=b.w;
+      // 배경의 점들은 움직임의 양 끝을 잇는다. 막히는 곳은 줄무늬 몸체의 실제 가로폭뿐이다.
+      for(let i=0;i<=8;i++) {
+        const tx=b.x+b.amplitude*(i/4-1);
+        if(Math.abs(tx-x)>width/2+.07)
+          piece('ink','#aa94ae',tx,y,-.36,i%8?.032:.054,.031,.022);
+      }
+      piece('stick','#795482',x,y,0,r,width-2*r,r,Math.PI/2);
+      for(const side of [-1,1])
+        piece('ball','#73517f',x+side*(width/2-r),y,0,r,r,r);
+      const stripes=Math.max(3,Math.round(width/.35));
+      for(let i=0;i<stripes;i++) {
+        const sx=x+((i+.5)/stripes-.5)*(width-r);
+        piece('slab','#f6bd86',sx,y,.92*r,.125,b.h*.81,.032,-.45);
+      }
+      if(!Number.isFinite(b.routeX))return;
+      const base=map.platforms[b.fromPad], cx=b.routeX;
+      const blocked=Math.abs(x-cx)<width/2+global.HopCore.RULES.halfWidth;
+      if(blocked) {
+        // 주 도약 열 바로 위에만 닫힘 표시를 둔다. 옆쪽 우회 발판은 그대로 비워 둔다.
+        for(const angle of [-.72,.72])piece('slab','#b96178',cx,base.y+.17,.32,.25,.055,.035,angle);
+      } else {
+        for(const step of [0,1])for(const side of [-1,1])
+          piece('slab',step?'#71b19a':'#417e78',cx+side*.079,base.y+.18+step*.27,.32,
+            .224,.058,.028,-side*.65);
+      }
+    }
     function openPassages(barriers,t) {
+      if(barriers.length<2)return;
       const ordered=barriers.map(barrier=>{
         const cx=global.HopCore.barrierX(barrier,t);
         return {left:cx-barrier.w/2,right:cx+barrier.w/2};
@@ -332,8 +360,15 @@
       const jump = Math.min(Math.abs(p.vy || 0) / 15, .57);
       const run = p.grounded ? Math.sin(t * 16) * Math.min(1, Math.abs(p.vx)/4) : 0;
       const px = (dx) => x + dx * direction;
+      const suited=p.peak>=spaceHeight(map);
+      if(suited) {
+        // 산소통·가슴 배지는 토끼마다 권한 스냅샷에 기록된 최고 높이를 사용한다.
+        piece('ball','#556b88',px(-.288),y-.085,-.08,.16,.248,.15);
+        piece('stick','#9bb6c1',px(-.35),y-.085,-.01,.083,.31,.08);
+        for(const edge of [-1,1])piece('ball','#e5d385',px(-.35),y-.085+edge*.154,.002,.081,.045,.084);
+      }
       piece('ball', face, x, y - .12, .005, .285, .298, .246);
-      piece('ball', '#fff7eb', x, y-.17, .165, .189,.191,.106);
+      piece('ball', suited?'#e1e7eb':'#fff7eb', x, y-.17, .165, suited?.218:.189,.191,.106);
       piece('ball', face, px(-.26), y-.12, -.045, .137, .13, .14);
       for (const side of [-1, 1]) {
         const tilt = (side*.115 - p.vx*.021 - jump*.11) * direction;
@@ -344,6 +379,12 @@
       piece('ball',face,px(.018),y+.162,.03,.332,.262,.235);
       piece('ball',main,px(.004),y-.017,.025,.268,.07,.228);
       piece('ball',main,px(-.215),y-.095,.114,.083,.13,.069,-.42*direction);
+      if(suited) {
+        piece('ball','#657890',x,y-.061,.135,.266,.049,.151);
+        piece('slab','#687e9b',px(.053),y-.156,.276,.163,.114,.033);
+        piece('gem','#ffda7f',px(.045),y-.15,.30,.049,.046,.021);
+        piece('ink','#97d8d9',px(.103),y-.169,.30,.014);
+      }
       for(const side of [-1,1]){
         const eyeX = px(.033+side*.135), eyeY = y+.18;
         piece('ink', '#53364b', eyeX, eyeY, .25, .035, stunned?.014:.05, .018, stunned?side*.25:0);
@@ -353,10 +394,25 @@
       piece('ink','#b87b8b',px(.035),y+.115,.271,.026,.019,.015);
       piece('ball',face,px(.21),y-.115,.143,.095,.139,.091,.25*direction);
       const charge = p.grounded && !out ? global.HopCore.chargeBonus(t, p.contactTime || 0, map.mode)/10 : 0;
-      if(charge > 0 || p.springUntil > t) {
-        const power = p.springUntil > t ? 1 : charge;
-        piece('ring','#ffd79b',x,y-.37,.01,.23+.12*power,.175,.19,0,1.13);
-        piece('gem','#ffeaab',x+.37,y-.16+.17*Math.sin(t*7),.08,.047,.09*power,.035);
+      if(charge > 0) {
+        piece('ring','#ffd79b',x,y-.37,.01,.23+.12*charge,.175,.19,0,1.13);
+        piece('gem','#ffeaab',x+.37,y-.16+.17*Math.sin(t*7),.08,.047,.09*charge,.035);
+      }
+      if(p.springUntil>t && !out) {
+        // 도약 사탕의 분홍 V자 날개를 두 발에 붙인다. 공중에서는 발밑에 포장지 빛이 남는다.
+        for(const side of [-1,1]) {
+          const heel=x+side*.18, foot=y-.36;
+          piece('ball','#e75291',heel+side*.055,foot+.04,.29,.066,.15,.045,-side*.59);
+          piece('ball','#ffd2e7',heel+side*.048,foot+.077,.323,.035,.099,.019,-side*.59);
+        }
+        if(!p.grounded) {
+          const drift=clamp(p.vx*.032,-.25,.25), wave=motion?Math.sin(t*9)*.04:0;
+          for(let i=0;i<3;i++) {
+            const trail=(i+1)/3;
+            piece('gem',i===1?'#e973a6':'#ffc0d7',x-drift*trail+(i%2?.13:-.11),y-.43-trail*.59+wave,
+              .15,.088-.045*trail,.14-.06*trail,.04);
+          }
+        }
       }
       if(p.shieldCharges>0 && p.shieldUntil>t && !out) {
         const charges=Math.min(2,p.shieldCharges);
@@ -393,9 +449,12 @@
         piece('ring','#9cdbca',x,y,.1,.26,.29,.24,0,0,t*.75);
         piece('gem','#d6fdea',x,y,.1,.133,.192,.12,0,0,t);
       } else {
-        piece('ball','#ff9cbd',x,y,.12,.185,.18,.16,.24);
-        piece('ball','#fff3dc',x-.055,y+.064,.24,.046);
-        for (const s of [-1,1])piece('gem','#db87ae',x+s*.222,y+s*.044,.12,.12,.101,.094,s*1.2);
+        piece('ball','#d9558c',x,y,.12,.218,.198,.161,.12);
+        for (const side of [-1,1]) {
+          piece('gem','#e779a4',x+side*.28,y+side*.018,.12,.135,.128,.094,side*1.14);
+          piece('slab','#fff0d9',x+side*.045,y+.027,.276,.127,.05,.022,-side*.69);
+        }
+        piece('slab','#fff0d9',x,y-.032,.276,.047,.112,.022);
       }
     }
     function hazard(h,t) {
@@ -447,6 +506,11 @@
       if(camY===null || (changed && Math.abs(camY-aimY)>halfY*1.8)) {
         camX=aimX; camY=aimY;
       } else {camX=mix(camX,aimX,smoothing);camY=mix(camY,aimY,smoothing);}
+      // 배경은 현재 카메라 높이로 되돌아간다. 장비 판정에 쓰는 개인 최고 기록과 독립적이다.
+      const horizon=spaceHeight(map), cameraHeight=camY-halfY*.30-global.HopCore.RULES.halfHeight;
+      const skyProgress=clamp((cameraHeight-horizon+4)/8,0,1);
+      const band=Math.round(skyProgress*skyProgress*(3-2*skyProgress)*40);
+      if(band!==skyBand){upperSky.style.opacity=String(band/40);skyBand=band;}
       camera.position.set(camX,camY+4.5,32);
       camera.lookAt(camX,camY,0);camera.updateMatrixWorld();
       if (landingHint && landingHint.row.every(p=>
@@ -476,7 +540,11 @@
         openPassages(barriers,t);
         for(const barrier of barriers) {
           if(t>=barrier.collapseAt || barrier.y+barrier.h/2<bottom || barrier.y-barrier.h/2>top)continue;
-          if(Math.abs(global.HopCore.barrierX(barrier,t)-camX)<halfX+barrier.w/2+1)solidBarrier(barrier,t);
+          if(Math.abs(global.HopCore.barrierX(barrier,t)-camX)<halfX+barrier.w/2+1 ||
+             (barrier.kind==='shutter' && Math.abs(barrier.routeX-camX)<halfX+1)) {
+            if(barrier.kind==='shutter')movingBumper(barrier,t);
+            else solidBarrier(barrier,t);
+          }
         }
       }
       depthOffset=0;
@@ -507,7 +575,14 @@
         }
       }
       depthOffset = .65;
-      for(const it of s.items) if(visible(it.x,it.y)) item(it,t);
+      let nearestSweet=null, sweetDistance=4.2*4.2;
+      for(const it of s.items) if(visible(it.x,it.y)) {
+        item(it,t);
+        const distance=(player.x-it.x)**2+(player.y-it.y)**2;
+        if(it.kind==='spring' && distance<sweetDistance) {
+          nearestSweet=it; sweetDistance=distance;
+        }
+      }
       for(const h of s.hazards) if(visible(h.x,h.y)) hazard(h,t);
       for(const shot of s.shots) if(visible(shot.x,shot.y)) {
         const x=shot.x,y=shot.y;
@@ -519,6 +594,7 @@
       const first = s.players.find(p=>p.id===focusId);
       if(first && visible(first.x,first.y)) bunny(first,t,first.id===opts.localId,first.id===s.ranks[0] && s.players.length>1);
       for(const p of s.players) if(p!==first && visible(p.x,p.y)) bunny(p,t,p.id===opts.localId,p.id===s.ranks[0] && s.players.length>1);
+      if(nearestSweet)tag('spring-item','도약 사탕 ↑',nearestSweet.x,nearestSweet.y+.35,'#d96e99');
       for(const [key,label] of labels) if(!usedLabels.has(key)) label.style.display='none';
       for(const b of batches.values()){
         b.mesh.count=b.used;
@@ -540,5 +616,5 @@
     }
     return {setMap,render,dispose,get detailLevel(){return detailNames[detail];},get focusId(){return focusId;},get cameraReason(){return camReason;}};
   }
-  global.HopView=Object.freeze({create,isAtRisk});
+  global.HopView=Object.freeze({create,isAtRisk,spaceHeight});
 })(globalThis);

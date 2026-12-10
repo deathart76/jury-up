@@ -67,7 +67,7 @@
       const cd = Math.max(0, p.throwAt - s.time),
         stunned = !finished && p.stunUntil > s.time;
       let status;
-      if (finished) status = '최고 ' + Math.floor(p.peak) + 'm';
+      if (finished) status = '최고 ' + p.peak.toFixed(2) + 'm';
       else if (!p.alive) status = cd > 0 ? '탈락 · ' + cd.toFixed(1) + '초' : '탈락';
       else if (stunned) status = '기절';
       else status = (risk ? '위험 · ' : '') + Math.max(0, Math.floor(p.y)) + 'm';
@@ -271,6 +271,13 @@
     const sec = Math.max(0, Math.ceil((map.limit ?? HopCore.RULES.limit) - s.time));
     el('clock').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     drawStandings(s, players);
+    const subject = mine?.alive ? mine : players.get(view?.focusId);
+    const boosted = s.phase === 'racing' && subject?.alive && subject.springUntil > s.time;
+    const boostLabel = boosted
+      ? (subject === mine ? '' : subject.name + ' · ') + '도약 사탕 · 점프 강화 ' +
+        (Math.ceil((subject.springUntil - s.time) * 10 - 1e-8) / 10).toFixed(1) + '초'
+      : '';
+    textAt(el('springStatus'), boostLabel);
     el('danger').textContent =
       mine && !mine.alive
         ? '탈락 · 솜사탕으로 응원해요'
@@ -299,9 +306,17 @@
       el('finishReason').textContent = record
         ? (s.reason === 'timeout' ? '연습 시간 종료' : '구름 아래로 떨어졌어요')
         : {goal: 'GOAL 첫 도착', timeout: '시간 종료 · 최고 높이', eliminated: '전원 탈락 · 최고 높이'}[s.reason];
+      const champion = players.get(s.winner), second = players.get(s.ranks[1]);
+      let caption = '우승!';
+      if (!record && s.reason !== 'goal' && second && champion.peak === second.peak) {
+        const lead = second.peakAt - champion.peakAt;
+        caption = lead > 0
+          ? champion.peak.toFixed(2) + 'm에 ' + lead.toFixed(2) + '초 먼저 도달!'
+          : '같은 높이·같은 시각 도달 · 참가 순서로 결정';
+      }
       el('finishCaption').textContent = record
         ? '정상까지 ' + Math.ceil(Math.max(0, map.goalY - mine.peak)) + 'm'
-        : role === 'practice' ? '완주! ' + s.time.toFixed(1) + '초' : '우승!';
+        : role === 'practice' ? '완주! ' + s.time.toFixed(1) + '초' : caption;
       el('again').textContent = record ? '다시 도전' : '다시 하기';
       show(el('result'), true);
       show(el('again'), false);
@@ -377,14 +392,11 @@
     if (hudAt < 0 || now - hudAt >= 65 || (state.phase === 'finished' && !finalTime)) {
       updateHUD(state);
       hudAt = now;
-      if (
-        role === 'spectator' ||
-        role === 'demo' ||
-        (self && !state.players.find((p) => p.id === self)?.alive)
-      ) {
-        const focus = state.players.find((p) => p.id === view.focusId);
-        el('cameraTag').textContent = focus ? view.cameraReason + ' · ' + focus.name : '자동 관전';
-      }
+      const focus = state.players.find(p => p.id === view.focusId);
+      const watching = role === 'spectator' || role === 'demo' || (self && focus?.id !== self);
+      const camera = watching ? (focus ? view.cameraReason + ' · ' + focus.name : '자동 관전') : '내 토끼';
+      const space = focus && focus.y - HopCore.RULES.halfHeight >= HopView.spaceHeight(map);
+      textAt(el('cameraTag'), camera + (space ? ' · 우주' : ''));
     }
     if (finalTime && now - finalTime >= 2400) show(el('again'), !net || self === 'host');
     frame = finalTime && now - finalTime > 6500 ? 0 : requestAnimationFrame(animate);
@@ -434,6 +446,8 @@
       }
       if (!view) view = HopView.create(el('scene'));
       view.setMap(map);
+      el('mapDots').style.setProperty('--space-line', (94 * HopView.spaceHeight(map) / map.goalY) + '%');
+      el('minimap').title = '달 표시부터 우주 구역 · 처음 도달하면 우주 장비를 입어요';
       music(true);
       if (race)
         backgroundClock = setInterval(() => {

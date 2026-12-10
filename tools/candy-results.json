@@ -1,0 +1,139 @@
+{
+  "physics": {
+    "seed": 27,
+    "mode": "practice",
+    "basic": {
+      "startY": 0.44,
+      "apexY": 2.8089,
+      "riseM": 2.3689,
+      "firstTickVy": 10,
+      "inputAt": 0.0333,
+      "pickedAt": null,
+      "activeUntil": 0
+    },
+    "candy": {
+      "startY": 0.44,
+      "apexY": 4.4444,
+      "riseM": 4.0044,
+      "firstTickVy": 13.2,
+      "inputAt": 0.0333,
+      "pickedAt": 0.0333,
+      "activeUntil": 2.1333
+    },
+    "expired": {
+      "startY": 0.44,
+      "apexY": 2.8089,
+      "riseM": 2.3689,
+      "firstTickVy": 10,
+      "inputAt": 2.1333,
+      "pickedAt": 0.0333,
+      "activeUntil": 2.1333
+    },
+    "addedHeightM": 1.6355,
+    "race": {
+      "heightGapM": 12.548,
+      "leader": {
+        "launchMps": 14,
+        "durationS": 2.1
+      },
+      "trailer": {
+        "launchMps": 18.6428,
+        "durationS": 4.986,
+        "shieldCharges": 2,
+        "shieldDurationS": 5
+      }
+    },
+    "ceiling": {
+      "level": 6,
+      "centerYUnderBeam": 10.091,
+      "observedApexY": 10.091,
+      "remainingShield": 2
+    }
+  },
+  "browser": {
+    "version": "158.0.8127.108",
+    "spectatorMode": "8봇 자동 관전",
+    "width": 390,
+    "practice": {
+      "target": "연습 토끼",
+      "before": {
+        "at": 0.6666666666666666,
+        "label": "",
+        "visible": false,
+        "shield": "",
+        "camera": "내 토끼",
+        "charges": 0,
+        "boostUntil": 0
+      },
+      "during": {
+        "at": 3.7666666666666666,
+        "label": "도약 사탕 · 점프 강화 2.1초",
+        "visible": true,
+        "shield": "보호 방울 2/2 · 5초",
+        "camera": "내 토끼",
+        "charges": 2,
+        "boostUntil": 5.866666666666667
+      },
+      "expired": {
+        "at": 6.666666666666667,
+        "label": "",
+        "visible": false,
+        "shield": "보호 방울 2/2 · 3초",
+        "camera": "내 토끼",
+        "charges": 2,
+        "boostUntil": 5.866666666666667
+      },
+      "labels": [
+        "도약 사탕 · 점프 강화 2.1초",
+        "도약 사탕 · 점프 강화 2.0초"
+      ],
+      "worldLabel": "도약 사탕 ↑",
+      "pickedAt": 3.7666666666666666,
+      "photo": "촬영 완료"
+    },
+    "spectator": {
+      "target": "연습 토끼 1",
+      "before": {
+        "at": 0.16666666666666666,
+        "label": "",
+        "visible": false,
+        "shield": "",
+        "camera": "선두 · 연습 토끼 1",
+        "charges": 0,
+        "boostUntil": 0
+      },
+      "during": {
+        "at": 0.23333333333333334,
+        "label": "연습 토끼 1 · 도약 사탕 · 점프 강화 2.1초",
+        "visible": true,
+        "shield": "",
+        "camera": "선두 · 연습 토끼 1",
+        "charges": 2,
+        "boostUntil": 2.3000000000000003
+      },
+      "expired": {
+        "at": 2.4,
+        "label": "",
+        "visible": false,
+        "shield": "",
+        "camera": "선두 · 연습 토끼 1",
+        "charges": 2,
+        "boostUntil": 2.3000000000000003
+      },
+      "labels": [
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 2.1초",
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 2.0초",
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 1.9초",
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 1.8초",
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 1.7초",
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 1.6초",
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 1.5초",
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 1.3초",
+        "연습 토끼 1 · 도약 사탕 · 점프 강화 0.2초"
+      ],
+      "pickedAt": 0.2,
+      "photo": "촬영 완료"
+    },
+    "consoleErrors": []
+  }
+}
