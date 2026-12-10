@@ -4,9 +4,11 @@
   const RULES = Object.freeze({
     dt: 1 / 30, gravity: 24, jump: 10.8, speed: 7.5, acceleration: 46,
     halfWidth: 0.385, halfHeight: 0.44, stun: 0.25, immunity: 3,
-    cooldown: 7, warning: 2, limit: 300, floors: 344, spacing: 1.57
+    cooldown: 7, warning: 2, limit: 300, floors: 344, spacing: 1.57,
+    springStackLimit: 4, springStackBonus: 0.5
   });
   const { dt, halfHeight, halfWidth } = RULES;
+  const physicsSubsteps=3;
   const empty = Object.freeze({});
   const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
@@ -231,7 +233,8 @@
         if(j<=i)continue;
         const nextRow=map.levels[j],rise=map.levelYs[j]-low;
         if(rise+.12>=peak)continue;
-        const flight=(effective+Math.sqrt(effective**2-2*gravity*(rise+.018)))/gravity;
+        const catchHeight=rise+(nextRow[0].kind==='goal'?0:.018);
+        const flight=(effective+Math.sqrt(effective**2-2*gravity*catchHeight))/gravity;
         const flightTicks=Math.ceil(flight/dt);
         const staging=nextRow.length===1 && nextRow[0].w>=18;
         const clearance=staging ? map.levelYs[j]+2*halfHeight+.06 : low+peak+2*halfHeight+.015;
@@ -410,24 +413,23 @@
     return ordinary+extra;
   }
 
-  // 한 틱 안에 여러 마리가 도착하면 결승 영역에 먼저 접촉한 비율을 비교한다.
-  function gateEntry(x0,y0,x1,y1,arch) {
-    let enter = 0, leave = 1;
-    const extent = arch.w/2 + halfWidth;
-    for (const [start, end, low, high] of [
-      [x0,x1,arch.x-extent,arch.x+extent],
-      [y0,y1,arch.y-halfHeight,arch.y+2.3+halfHeight]
-    ]) {
-      const delta = end-start;
-      if (delta === 0) {
-        if (start < low || start > high) return Infinity;
-        continue;
+  // 토끼의 발이 갑판 윗면을 하강 통과한 시점에 수평으로도 디뎌야 한다.
+  function goalLandingFraction(pad,x0,y0,x1,y1) {
+    const top=pad.y+halfHeight;
+    if(y1>=y0 || y0<top || y1>top)return Infinity;
+    let before=y0;
+    for(let i=1;i<=physicsSubsteps;i++){
+      const t=i/physicsSubsteps;
+      // 틱 양 끝점 사이에서 중력을 적용한 Rapier 하위 단계의 위치를 복원한다.
+      const after=y0+(y1-y0)*t+RULES.gravity*dt*dt*t*(1-t)/2;
+      if(after<=top && before>=top && before>after){
+        const fraction=(i-1+(before-top)/(before-after))/physicsSubsteps;
+        const x=x0+(x1-x0)*fraction;
+        return Math.abs(x-pad.x)<=pad.w/2+halfWidth*.56 ? fraction : Infinity;
       }
-      const a = (low-start)/delta, b = (high-start)/delta;
-      enter = Math.max(enter,Math.min(a,b));
-      leave = Math.min(leave,Math.max(a,b));
+      before=after;
     }
-    return enter <= leave ? enter : Infinity;
+    return Infinity;
   }
 
   function sideLimit(map,time) {
@@ -451,13 +453,19 @@
       this.rng = random(seed ^ 0x9275463b);
       this.world = new root.RAPIER.World({x: 0, y: -RULES.gravity});
       this.world.timestep = dt;
-      this.world.numSolverIterations = 3;
+      this.world.numSolverIterations = physicsSubsteps;
       this.time = this.tick = this.serial = this.lowest = 0;
       this.collapseY = 0;
       this.climax = false;
       this.winner = this.reason = null;
       this.phase = 'racing';
       this.items = []; this.hazards = []; this.shots = []; this.events = [];
+      this.encounterRng = random(seed ^ 0xa76391bf);
+      this.meteorY = this.map.levelYs[Math.floor(this.lastLevel * .52)];
+      this.bossY = this.map.levelYs[Math.floor(this.lastLevel * .88)];
+      this.nextMeteor = this.nextBolt = 0;
+      this.boss = null;
+      this.patrolDirection = this.encounterRng() < .5 ? -1 : 1;
       this.bodies = new Map();
       this.nextItem = 0.65; this.nextHazard = 22;
       const starts = Array.from({length: roster.length}, (_, i) => (i - (roster.length - 1) / 2) * 1.7);
@@ -472,7 +480,7 @@
           .setFriction(0).setRestitution(0).setMass(1), body);
         this.bodies.set(id, body);
         return {id,name,color,x,y,vx:0,vy:0,alive:true,grounded:true,platformId:0,peak:0,peakAt:0,
-          stunUntil:0,immuneUntil:0,throwAt:0,contactTime:0,springUntil:0,springJump:14,shieldUntil:0,shieldCharges:0,outAt:null};
+          stunUntil:0,immuneUntil:0,throwAt:0,contactTime:0,springUntil:0,springPickedAt:0,springJump:14,springStacks:0,shieldUntil:0,shieldCharges:0,outAt:null};
       });
       this.ranks = this.players.map(p => p.id);
     }
@@ -539,6 +547,78 @@
       }
     }
 
+    aimProjectile(kind, sourceX, sourceY, targetX, targetY) {
+      const meteor = kind === 'meteor';
+      const dx = targetX-sourceX, dy = targetY-sourceY;
+      const distance = Math.max(.01, Math.hypot(dx,dy)), speed = meteor ? 6.8 : 7.2;
+      const activeAt = this.time + (meteor ? 1 : .95);
+      this.hazards.push({id:++this.serial,kind,x:sourceX,y:sourceY,startX:sourceX,startY:sourceY,
+        targetX,targetY,vx:dx/distance*speed,vy:dy/distance*speed,radius:meteor ? .48 : .31,
+        born:this.time,activeAt,until:activeAt+distance/speed+1,phase:'warning'});
+      return activeAt;
+    }
+
+    encounters(live) {
+      if (!live.length || (!this.boss && this.tick % 6)) return;
+      const front = live.reduce((best,p) => p.y>best.y ? p : best);
+      if (front.y < this.meteorY && !this.boss) return;
+      if (front.y >= this.meteorY && this.time >= this.nextMeteor) {
+        const eligible = live.filter(p => p.y >= this.meteorY);
+        const target = this.encounterRng() < .65 ? front : eligible[Math.floor(this.encounterRng()*eligible.length)];
+        const x = target.x, y = target.y;
+        this.aimProjectile('meteor',x+(this.encounterRng()-.5)*1.8,y+4.8,x,y);
+        this.nextMeteor = this.time + 6.5 + this.encounterRng()*3;
+      }
+      if (front.y < this.bossY && !this.boss) return;
+      if (!this.boss) {
+        this.boss = {id:'red-rabbit',kind:'ufo',x:this.patrolDirection*-5,y:front.y+3.2,
+          facing:this.patrolDirection,action:'patrol',targetId:null,fireAt:null};
+        this.nextBolt = this.time + 1.5;
+      }
+      const b = this.boss;
+      if (b.action === 'aim' && this.time < b.fireAt) return;
+      b.action='patrol'; b.targetId=null; b.fireAt=null;
+      const edge = this.map.width*.34;
+      b.x = clamp(b.x+this.patrolDirection*2.5*dt,-edge,edge);
+      if (Math.abs(b.x)>=edge) this.patrolDirection *= -1;
+      b.facing=this.patrolDirection;
+      const altitude = clamp(front.y+3.2,this.bossY+2,this.map.goalY+2);
+      b.y += clamp(altitude-b.y,-6*dt,6*dt);
+      if (front.y < this.bossY || this.time < this.nextBolt) return;
+      b.facing=Math.sign(front.x-b.x) || this.patrolDirection;
+      b.action='aim'; b.targetId=front.id;
+      b.fireAt=this.aimProjectile('ufoBolt',b.x,b.y-.3,front.x,front.y);
+      this.nextBolt=this.time+4.8+this.encounterRng()*1.8;
+    }
+
+    pushHazard(p,o,side,airborne=false) {
+      const from = o.kind==='ufoBolt' ? 'red-rabbit' : null;
+      if (this.blockWithShield(p,o.kind,o.id,from)) return;
+      // 조작은 유지한다. 하늘에서 온 단발 위협은 돌풍보다 짧고 약하다.
+      p.windUntil=this.time+(airborne ? .28 : .98);
+      p.windSpeed=side*(airborne?5.5:12.5);
+      p.vx=side*(airborne?4.8:o.kind==='hammer'?11:9);
+      this.bodies.get(p.id).setLinvel({x:p.vx,y:p.vy},true);
+      this.emit('hazard',from,p.id,{kind:o.kind});
+    }
+
+    flyHazard(o) {
+      if (this.time >= o.until) return false;
+      if (this.time < o.activeAt) return true;
+      const t=this.time-o.activeAt;
+      o.phase='flying'; o.x=o.startX+o.vx*t; o.y=o.startY+o.vy*t;
+      for (const p of this.players) {
+        if (!p.alive) continue;
+        const dx=Math.max(0,Math.abs(p.x-o.x)-halfWidth);
+        const dy=Math.max(0,Math.abs(p.y-o.y)-halfHeight);
+        if (dx*dx+dy*dy>o.radius*o.radius) continue;
+        const side=Math.sign(o.vx) || Math.sign(p.x-o.x) || 1;
+        this.pushHazard(p,o,side,true);
+        return false;
+      }
+      return true;
+    }
+
     scenery() {
       const long=this.map.mode==='race';
       const finale=long && (this.time>=this.map.limit-30 || this.climax);
@@ -560,8 +640,15 @@
         if (o.kind === 'spring') {
           const top = Math.max(...this.players.filter(p => p.alive).map(p => p.y));
           const gap = clamp(top - taker.y, 0, 24);
-          taker.springJump = 14 + gap * 0.37;
-          taker.springUntil = this.time + 2.1 + gap * 0.23;
+          const previous = this.time < taker.springUntil ? taker.springStacks : 0;
+          const stacks = Math.min(previous + 1, RULES.springStackLimit);
+          const base = 14 + gap * 0.37;
+          // 선두와 가까워진 순간에 다시 주워도 기존 도약이나 남은 시간이 줄지 않는다.
+          const kept = previous ? taker.springJump + (stacks - previous) * RULES.springStackBonus : 0;
+          taker.springJump = Math.max(kept, base + (stacks - 1) * RULES.springStackBonus);
+          taker.springStacks = stacks;
+          taker.springPickedAt = this.time;
+          taker.springUntil = Math.max(taker.springUntil, this.time + 2.1 + gap * 0.23);
         }
         else {
           taker.shieldCharges = 2;
@@ -571,6 +658,7 @@
         return false;
       });
       this.hazards = this.hazards.filter(o => {
+        if (o.kind === 'meteor' || o.kind === 'ufoBolt') return this.flyHazard(o);
         const pad = this.map.platforms[o.pad];
         if (o.until <= this.time || this.time >= pad.collapseAt) return false;
         const age = this.time-o.born;
@@ -580,14 +668,8 @@
           if (!p.alive || o.hit.has(p.id) || Math.abs(o.y-p.y)>0.85 ||
               Math.abs(o.x-p.x)>(o.kind==='hammer'?0.88:1.7)) continue;
           o.hit.add(p.id);
-          if (this.blockWithShield(p,o.kind,o.id)) continue;
           const side = o.kind==='gust' ? o.dir : Math.sign(p.x-o.x) || o.dir;
-          // 돌풍 안에서도 직접 반대로 달려 횡속도를 줄일 수 있다.
-          p.windUntil = this.time + 0.98;
-          p.windSpeed = side * 12.5;
-          p.vx = side * (o.kind==='hammer'?11:9);
-          this.bodies.get(p.id).setLinvel({x:p.vx,y:p.vy},true);
-          this.emit('hazard',null,p.id,{kind:o.kind});
+          this.pushHazard(p,o,side);
         }
         return true;
       });
@@ -615,6 +697,7 @@
       this.collapseY = this.map.levels[this.lowest][0].y;
       for (const p of this.players) {
         if (p.shieldCharges && this.time >= p.shieldUntil) p.shieldCharges = p.shieldUntil = 0;
+        if (p.springStacks && this.time >= p.springUntil) p.springStacks = 0;
         const input = inputs[p.id] || empty;
         if (!p.alive) { if (input.throw) this.launch(p,input.target); continue; }
         p.contactTime = p.grounded ? p.contactTime + dt : 0;
@@ -651,7 +734,14 @@
           const lo = Math.max(this.lowest, levelAtY(this.map,bottom-0.018-1e-8)+1);
           for (let level = hi; level >= lo && !p.grounded; level--) {
             for (const pad of this.map.levels[level]) {
-              if (this.time >= pad.collapseAt || Math.abs(p.x-platformX(pad,this.time,this.climax)) > pad.w/2+halfWidth*0.56) continue;
+              if(this.time>=pad.collapseAt)continue;
+              if(pad.kind==='goal'){
+                const fraction=goalLandingFraction(pad,oldX,oldY,p.x,p.y);
+                if(!Number.isFinite(fraction))continue;
+                p.x=oldX+(p.x-oldX)*fraction;
+                // 분율까지 같으면 앞서 입장한 참가자의 기록을 유지한다.
+                if(fraction<first){first=fraction;goal=p;}
+              }else if(Math.abs(p.x-platformX(pad,this.time,this.climax))>pad.w/2+halfWidth*.56)continue;
               p.y = pad.y+halfHeight; p.vy = 0; p.grounded = true; p.platformId = pad.id;
               break;
             }
@@ -661,11 +751,6 @@
         if (p.vy !== vel.y || p.vx !== vel.x) body.setLinvel({x:p.vx,y:p.vy},true);
         const height = Math.round(Math.max(0,p.y-halfHeight)*100)/100;
         if (height > p.peak) {p.peak = height; p.peakAt = this.time;}
-        const arch = this.map.levels[this.lastLevel][0];
-        if (Math.max(p.y,oldY) >= arch.y-halfHeight) {
-          const fraction = gateEntry(oldX,oldY,p.x,p.y,arch);
-          if (fraction < first) {first = fraction; goal = p;}
-        }
         if (p.y+halfHeight < this.collapseY-0.20) this.out(p);
       }
       // 편도 발판과 강체 접촉을 같은 높이에 고정해 가만히 서 있는 토끼가 아래 토끼로 파고들지 않게 한다.
@@ -684,10 +769,10 @@
           body.setLinvel({x:p.vx,y:p.vy},true);
         }
       }
-      this.projectiles();
-      this.scenery();
+      if(!goal){this.projectiles();this.scenery();}
       const live = this.players.filter(p=>p.alive);
-      if (!this.climax && ((this.players.length > 1 && live.length <= 2) ||
+      if(!goal)this.encounters(live);
+      if (!goal && !this.climax && ((this.players.length > 1 && live.length <= 2) ||
           live.some(p=>p.peak >= this.map.levelYs[Math.max(0,this.lastLevel-12)]))) {
         this.climax = true; this.emit('climax');
       }
@@ -705,7 +790,7 @@
 
     snapshot() {
       return {tick:this.tick,time:this.time,phase:this.phase,winner:this.winner,reason:this.reason,
-        climax:this.climax,collapseY:this.collapseY,ranks:[...this.ranks],
+        climax:this.climax,collapseY:this.collapseY,ranks:[...this.ranks],boss:this.boss?{...this.boss}:null,
         players:this.players.map(p=>({...p})),items:this.items.map(o=>({...o})),
         hazards:this.hazards.map(({hit,...o})=>o),shots:this.shots.map(s=>({...s})),events:[...this.events]};
     }
@@ -713,7 +798,7 @@
     dispose() { if (this.world) this.world.free(); this.world = null; }
   }
 
-  const api = {DT: dt, RULES,random,generateMap,validateMap,levelAtY,platformX,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
+  const api = {DT: dt, RULES,random,generateMap,validateMap,levelAtY,goalLandingFraction,platformX,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
   root.HopCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

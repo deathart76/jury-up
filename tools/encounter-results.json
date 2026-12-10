@@ -1,0 +1,319 @@
+{
+  "seed": 27,
+  "lowerZoneSafe": true,
+  "deterministic": true,
+  "cases": [
+    {
+      "mode": "race",
+      "kind": "meteor",
+      "response": "stand",
+      "seed": 27,
+      "level": 181,
+      "surfaceY": 288.833,
+      "warningAt": 0.2,
+      "activeAt": 1.2,
+      "origin": [
+        -0.513,
+        294.073
+      ],
+      "lockedTarget": [
+        0,
+        289.273
+      ],
+      "firstFlight": [
+        -0.489,
+        293.848
+      ],
+      "patrolTravelM": null,
+      "event": "hazard",
+      "hitAt": 1.8,
+      "displacementM": 1.933
+    },
+    {
+      "mode": "race",
+      "kind": "meteor",
+      "response": "dodge",
+      "seed": 27,
+      "level": 181,
+      "surfaceY": 288.833,
+      "warningAt": 0.2,
+      "activeAt": 1.2,
+      "origin": [
+        -0.513,
+        294.073
+      ],
+      "lockedTarget": [
+        0,
+        289.273
+      ],
+      "firstFlight": [
+        -0.489,
+        293.848
+      ],
+      "patrolTravelM": null,
+      "event": null,
+      "hitAt": null,
+      "displacementM": 4.061
+    },
+    {
+      "mode": "race",
+      "kind": "meteor",
+      "response": "shield",
+      "seed": 27,
+      "level": 181,
+      "surfaceY": 288.833,
+      "warningAt": 0.2,
+      "activeAt": 1.2,
+      "origin": [
+        -0.513,
+        294.073
+      ],
+      "lockedTarget": [
+        0,
+        289.273
+      ],
+      "firstFlight": [
+        -0.489,
+        293.848
+      ],
+      "patrolTravelM": null,
+      "event": "shieldBlock",
+      "hitAt": 1.8,
+      "displacementM": 0
+    },
+    {
+      "mode": "race",
+      "kind": "ufoBolt",
+      "response": "stand",
+      "seed": 27,
+      "level": 302,
+      "surfaceY": 481.911,
+      "warningAt": 1.7,
+      "activeAt": 2.65,
+      "origin": [
+        1.167,
+        485.251
+      ],
+      "lockedTarget": [
+        0,
+        482.351
+      ],
+      "firstFlight": [
+        1.122,
+        485.14
+      ],
+      "patrolTravelM": 3.667,
+      "event": "hazard",
+      "hitAt": 3,
+      "displacementM": -1.933
+    },
+    {
+      "mode": "race",
+      "kind": "ufoBolt",
+      "response": "dodge",
+      "seed": 27,
+      "level": 302,
+      "surfaceY": 481.911,
+      "warningAt": 1.7,
+      "activeAt": 2.65,
+      "origin": [
+        1.167,
+        485.251
+      ],
+      "lockedTarget": [
+        0,
+        482.351
+      ],
+      "firstFlight": [
+        1.122,
+        485.14
+      ],
+      "patrolTravelM": 3.667,
+      "event": null,
+      "hitAt": null,
+      "displacementM": -4.061
+    },
+    {
+      "mode": "race",
+      "kind": "ufoBolt",
+      "response": "shield",
+      "seed": 27,
+      "level": 302,
+      "surfaceY": 481.911,
+      "warningAt": 1.7,
+      "activeAt": 2.65,
+      "origin": [
+        1.167,
+        485.251
+      ],
+      "lockedTarget": [
+        0,
+        482.351
+      ],
+      "firstFlight": [
+        1.122,
+        485.14
+      ],
+      "patrolTravelM": 3.667,
+      "event": "shieldBlock",
+      "hitAt": 3,
+      "displacementM": 0
+    },
+    {
+      "mode": "practice",
+      "kind": "meteor",
+      "response": "stand",
+      "seed": 27,
+      "level": 59,
+      "surfaceY": 94.349,
+      "warningAt": 0.2,
+      "activeAt": 1.2,
+      "origin": [
+        -0.513,
+        99.589
+      ],
+      "lockedTarget": [
+        0,
+        94.789
+      ],
+      "firstFlight": [
+        -0.489,
+        99.364
+      ],
+      "patrolTravelM": null,
+      "event": "hazard",
+      "hitAt": 1.8,
+      "displacementM": 1.933
+    },
+    {
+      "mode": "practice",
+      "kind": "meteor",
+      "response": "dodge",
+      "seed": 27,
+      "level": 59,
+      "surfaceY": 94.349,
+      "warningAt": 0.2,
+      "activeAt": 1.2,
+      "origin": [
+        -0.513,
+        99.589
+      ],
+      "lockedTarget": [
+        0,
+        94.789
+      ],
+      "firstFlight": [
+        -0.489,
+        99.364
+      ],
+      "patrolTravelM": null,
+      "event": null,
+      "hitAt": null,
+      "displacementM": 4.061
+    },
+    {
+      "mode": "practice",
+      "kind": "meteor",
+      "response": "shield",
+      "seed": 27,
+      "level": 59,
+      "surfaceY": 94.349,
+      "warningAt": 0.2,
+      "activeAt": 1.2,
+      "origin": [
+        -0.513,
+        99.589
+      ],
+      "lockedTarget": [
+        0,
+        94.789
+      ],
+      "firstFlight": [
+        -0.489,
+        99.364
+      ],
+      "patrolTravelM": null,
+      "event": "shieldBlock",
+      "hitAt": 1.8,
+      "displacementM": 0
+    },
+    {
+      "mode": "practice",
+      "kind": "ufoBolt",
+      "response": "stand",
+      "seed": 27,
+      "level": 96,
+      "surfaceY": 153.864,
+      "warningAt": 1.7,
+      "activeAt": 2.65,
+      "origin": [
+        1.167,
+        157.204
+      ],
+      "lockedTarget": [
+        0,
+        154.304
+      ],
+      "firstFlight": [
+        1.122,
+        157.093
+      ],
+      "patrolTravelM": 3.667,
+      "event": "hazard",
+      "hitAt": 3,
+      "displacementM": -1.933
+    },
+    {
+      "mode": "practice",
+      "kind": "ufoBolt",
+      "response": "dodge",
+      "seed": 27,
+      "level": 96,
+      "surfaceY": 153.864,
+      "warningAt": 1.7,
+      "activeAt": 2.65,
+      "origin": [
+        1.167,
+        157.204
+      ],
+      "lockedTarget": [
+        0,
+        154.304
+      ],
+      "firstFlight": [
+        1.122,
+        157.093
+      ],
+      "patrolTravelM": 3.667,
+      "event": null,
+      "hitAt": null,
+      "displacementM": -4.061
+    },
+    {
+      "mode": "practice",
+      "kind": "ufoBolt",
+      "response": "shield",
+      "seed": 27,
+      "level": 96,
+      "surfaceY": 153.864,
+      "warningAt": 1.7,
+      "activeAt": 2.65,
+      "origin": [
+        1.167,
+        157.204
+      ],
+      "lockedTarget": [
+        0,
+        154.304
+      ],
+      "firstFlight": [
+        1.122,
+        157.093
+      ],
+      "patrolTravelM": 3.667,
+      "event": "shieldBlock",
+      "hitAt": 3,
+      "displacementM": 0
+    }
+  ]
+}

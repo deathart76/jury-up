@@ -5,11 +5,11 @@ const game = require('../core/race.js');
 globalThis.RAPIER = require('../vendor/rapier.js');
 
 const roster = ['a','b','c'].map(id => ({id,name:id,color:'#eeaac0'}));
-function place(race, player, x, y, pad) {
-  Object.assign(player, {x,y,vx:0,vy:0,grounded:pad !== null,platformId:pad});
+function place(race, player, x, y, pad, vx=0, vy=0) {
+  Object.assign(player, {x,y,vx,vy,grounded:pad !== null,platformId:pad});
   const body = race.bodies.get(player.id);
   body.setTranslation({x,y},true);
-  body.setLinvel({x:0,y:0},true);
+  body.setLinvel({x:vx,y:vy},true);
 }
 
 async function check() {
@@ -52,13 +52,22 @@ async function check() {
     assert.equal(race.events.filter(e=>e.type==='stun').length,1,'보호 중 재기절 차단');
 
     const goal = race.map.levels.at(-1)[0];
-    place(race,b,goal.x,goal.y+0.04,null);
-    race.step({});
+    place(race,b,goal.x,goal.y-game.RULES.halfHeight-.1,null,0,13);
+    let aboveOnAscent=false;
+    for(let i=0;i<75 && race.phase==='racing';i++){
+      race.step({});
+      if(b.vy>0 && b.y-game.RULES.halfHeight>goal.y){
+        assert.equal(race.winner,null,'갑판을 아래에서 위로 통과할 때는 승리하지 않는다');
+        aboveOnAscent=true;
+      }
+    }
+    assert.ok(aboveOnAscent);
+    assert.ok(b.grounded && b.platformId===goal.id && b.y===goal.y+game.RULES.halfHeight);
     assert.equal(race.reason,'goal');
     assert.equal(race.winner,'b');
     const final = race.snapshot();
     race.step({b:{move:1}});
-    assert.deepEqual(race.snapshot(),final,'결승 접촉 즉시 최종 결과 고정');
+    assert.deepEqual(race.snapshot(),final,'결승 착지 즉시 최종 결과 고정');
   } finally {race.dispose();}
 
   const photo = game.createRace(12,roster);
@@ -68,14 +77,31 @@ async function check() {
     place(photo,high,0,goal.y+7,null);
     photo.step({});
     assert.equal(photo.winner,null,'깃발보다 높은 곳을 지나갈 때 결승 영역 접촉 검사');
-    for(const [runner,x,below] of [[firstInRoster,-2,0.30],[nearest,2,0.11]]) {
-      place(photo,runner,x,goal.y-game.RULES.halfHeight-below,null);
-      runner.vy = 13;
-      photo.bodies.get(runner.id).setLinvel({x:0,y:13},true);
-    }
+    const top=goal.y+game.RULES.halfHeight,edge=goal.x+goal.w/2+game.RULES.halfWidth*.56;
+    place(photo,nearest,goal.x,top-.025,null,0,-3);
     photo.step({});
-    assert.equal(photo.winner,nearest.id,'같은 물리 틱 안에서 먼저 결승 영역에 닿은 토끼가 우승');
+    assert.equal(photo.winner,null,'윗면 밑에서 하강을 시작하면 갑판에 붙지 않는다');
+    place(photo,nearest,edge+.14,top+.015,null,-7.5,-8);
+    photo.step({[nearest.id]:{move:-1}});
+    assert.ok(nearest.x<edge && !nearest.grounded && !photo.winner,'윗면을 지난 뒤 옆에서 들어오면 착지가 아니다');
+    place(photo,firstInRoster,-2,top+.21,null,0,-9);
+    place(photo,nearest,2,top+.03,null,0,-9);
+    photo.step({});
+    assert.equal(photo.winner,nearest.id,'같은 틱에 갑판을 먼저 밟은 토끼가 우승');
+    assert.equal(nearest.platformId,goal.id);
   } finally {photo.dispose();}
+
+  const tie=game.createRace(72,roster);
+  try{
+    const goal=tie.map.levels.at(-1)[0],top=goal.y+game.RULES.halfHeight;
+    place(tie,tie.players[0],-2,top+.12,null,0,-8);
+    place(tie,tie.players[1],2,top+.12,null,0,-8);
+    tie.tick=5;
+    tie.step({});
+    assert.equal(tie.boss,null,'결승 착지 틱에는 보스·예고를 새로 만들지 않는다');
+    assert.ok(!tie.climax && !tie.hazards.length);
+    assert.equal(tie.winner,tie.players[0].id,'착지 순간까지 같으면 기존 참가 순서로 우승자 한 명 결정');
+  }finally{tie.dispose();}
 
   for (const reason of ['timeout','eliminated']) {
     const trial = game.createRace(3,roster);
@@ -92,6 +118,6 @@ async function check() {
       assert.equal(trial.winner,'b','같은 높이를 먼저 기록한 참가자가 우승');
     } finally {trial.dispose();}
   }
-  console.log('통과: 시드 1,000개, 경로 단절 검출, 출발 간격, 밀쳐 낙하, 머리 점프, 쿨타임·보호, 결승 동시 접촉 순서, 즉시 승리, 시간 종료·전멸 동률');
+  console.log('통과: 시드 1,000개, 경로 단절 검출, 출발 간격, 밀쳐 낙하, 머리 점프, 쿨타임·보호, 결승 상승·측면 통과 무효, 같은 틱 착지 순서와 완전 동률, 즉시 승리, 시간 종료·전멸 동률');
 }
 check().catch(error => {console.error(error);process.exitCode=1;});

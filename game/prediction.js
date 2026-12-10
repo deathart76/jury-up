@@ -59,11 +59,17 @@
       const high = HopCore.levelAtY(map, oldY - RULES.halfHeight + 0.055);
       const low = Math.max(0, HopCore.levelAtY(map, y - RULES.halfHeight - 0.018 - 1e-8) + 1);
       for (let l = high; l >= low; l--) {
-        const pad = map.levels[l].find(
-          (o) =>
-            o.collapseAt > t && Math.abs(p.x - platformX(o, t, s.climax)) <= o.w / 2 + RULES.halfWidth * 0.56,
-        );
+        let fraction=1;
+        const pad=map.levels[l].find(o=>{
+          if(o.collapseAt<=t)return false;
+          if(o.kind==='goal'){
+            fraction=HopCore.goalLandingFraction(o,oldX,oldY,p.x,y);
+            return Number.isFinite(fraction);
+          }
+          return Math.abs(p.x-platformX(o,t,s.climax))<=o.w/2+RULES.halfWidth*.56;
+        });
         if (pad) {
+          if(pad.kind==='goal')p.x=oldX+(p.x-oldX)*fraction;
           p.platformId = pad.id;
           y = pad.y + RULES.halfHeight;
           p.grounded = true;

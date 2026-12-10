@@ -243,10 +243,14 @@ function checkWorld(mode) {
     const winner=core.createRace(88,roster,mode);
     try {
       const q=winner.players[0],goal=winner.map.levels.at(-1)[0];
-      Object.assign(q,{x:0,y:goal.y,vx:0,vy:0,grounded:false,platformId:null});
-      winner.bodies.get(q.id).setTranslation({x:0,y:q.y},true);
+      Object.assign(q,{x:goal.x,y:goal.y+halfHeight+.05,vx:0,vy:-3,grounded:false,platformId:null});
+      winner.bodies.get(q.id).setTranslation({x:q.x,y:q.y},true);
+      winner.bodies.get(q.id).setLinvel({x:0,y:-3},true);
       winner.step({});
       assert.equal(winner.reason,'goal');
+      assert.ok(q.grounded && q.platformId===goal.id);
+      const route=[];
+      assert.ok(core.validateMap(winner.map,route) && route.at(-1).to===goal.id,'경로의 마지막 도착점이 실제 GOAL 발판이다');
     }finally{winner.dispose();}
     assert.equal(last.level,map.levels.length-1);
     r.tick=Math.round(map.limit/core.DT)-1;
