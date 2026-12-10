@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const prefix = 'cotton-hop-v1-',
-    version = 3;
+    version = 4;
   const errors = {
     'peer-unavailable': '그 코드로 열린 방을 찾지 못했어요. 방장에게 4자리 코드를 다시 확인해 주세요.',
     'browser-incompatible':

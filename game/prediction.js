@@ -56,11 +56,8 @@
     if (map.barriers?.length) HopCore.clipBarriers(map, t, oldX, oldY, p);
     y = p.y;
     if (p.vy <= 0 && y <= oldY + 0.045 && !p.grounded) {
-      const high = Math.min(
-        map.levels.length - 1,
-        Math.floor((oldY - RULES.halfHeight + 0.06) / RULES.spacing),
-      );
-      const low = Math.max(0, Math.ceil((y - RULES.halfHeight - 0.025) / RULES.spacing));
+      const high = HopCore.levelAtY(map, oldY - RULES.halfHeight + 0.055);
+      const low = Math.max(0, HopCore.levelAtY(map, y - RULES.halfHeight - 0.018 - 1e-8) + 1);
       for (let l = high; l >= low; l--) {
         const pad = map.levels[l].find(
           (o) =>

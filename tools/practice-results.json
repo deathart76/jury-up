@@ -6,16 +6,16 @@
     90,
     150
   ],
-  "goals": 162,
-  "goalPct": 63.28,
-  "goalsInRange": 160,
-  "amongGoalsInRangePct": 98.77,
+  "goals": 143,
+  "goalPct": 55.86,
+  "goalsInRange": 140,
+  "amongGoalsInRangePct": 97.9,
   "goalTime": {
-    "min": 79.867,
-    "p05": 97.3,
-    "median": 128.233,
-    "p95": 147.467,
-    "max": 149.167
+    "min": 79.967,
+    "p05": 96.9,
+    "median": 123.6,
+    "p95": 146.833,
+    "max": 149.633
   },
   "firstHazardSpawnSeconds": {
     "min": 22,
@@ -24,13 +24,13 @@
     "p95": 22,
     "max": 22
   },
-  "gamesWithCeilingContact": 256,
+  "gamesWithCeilingContact": 252,
   "firstCeilingContactSeconds": {
-    "min": 2.967,
-    "p05": 3.133,
-    "median": 12.833,
-    "p95": 32.933,
-    "max": 62.767
+    "min": 4,
+    "p05": 4.133,
+    "median": 4.967,
+    "p95": 50,
+    "max": 98.033
   },
   "skills": [
     {
@@ -38,25 +38,25 @@
       "reactionMs": 80,
       "timingErrorMs": 14,
       "games": 32,
-      "goals": 28,
-      "timeouts": 4,
+      "goals": 26,
+      "timeouts": 6,
       "falls": 0,
       "goalTime": {
-        "min": 118.167,
-        "p05": 119.133,
-        "median": 133.333,
-        "p95": 146.433,
-        "max": 146.9
+        "min": 82,
+        "p05": 99.433,
+        "median": 121.233,
+        "p95": 149.6,
+        "max": 149.633
       },
       "peakProgressPct": {
-        "min": 96.652,
-        "p05": 98.505,
-        "median": 99.67,
+        "min": 92.141,
+        "p05": 93.052,
+        "median": 99.574,
         "p95": 100,
         "max": 100
       },
-      "hazardHitsPerGame": 17.531,
-      "ceilingContactsPerGame": 12.313
+      "hazardHitsPerGame": 17.656,
+      "ceilingContactsPerGame": 7.406
     },
     {
       "skill": 1,
@@ -64,174 +64,174 @@
       "timingErrorMs": 26,
       "games": 32,
       "goals": 20,
-      "timeouts": 11,
-      "falls": 1,
+      "timeouts": 10,
+      "falls": 2,
       "goalTime": {
-        "min": 114.467,
-        "p05": 124.033,
-        "median": 136.4,
-        "p95": 148.667,
-        "max": 149.067
+        "min": 111.667,
+        "p05": 112.467,
+        "median": 124.467,
+        "p95": 146.4,
+        "max": 146.567
       },
       "peakProgressPct": {
-        "min": 59.457,
-        "p05": 85.09,
-        "median": 99.67,
-        "p95": 99.697,
-        "max": 99.728
+        "min": 70.016,
+        "p05": 73.226,
+        "median": 99.513,
+        "p95": 99.685,
+        "max": 99.849
       },
-      "hazardHitsPerGame": 18.75,
-      "ceilingContactsPerGame": 11.531
+      "hazardHitsPerGame": 20.813,
+      "ceilingContactsPerGame": 7.25
     },
     {
       "skill": 2,
       "reactionMs": 171,
       "timingErrorMs": 38,
       "games": 32,
-      "goals": 15,
-      "timeouts": 16,
-      "falls": 1,
+      "goals": 12,
+      "timeouts": 17,
+      "falls": 3,
       "goalTime": {
-        "min": 119.333,
-        "p05": 124.267,
-        "median": 134.833,
-        "p95": 147.1,
-        "max": 148.267
+        "min": 109.867,
+        "p05": 115.5,
+        "median": 129.767,
+        "p95": 143.4,
+        "max": 147
       },
       "peakProgressPct": {
-        "min": 82.651,
-        "p05": 83.871,
-        "median": 98.757,
-        "p95": 99.724,
-        "max": 99.728
+        "min": 45.943,
+        "p05": 71.854,
+        "median": 97.238,
+        "p95": 99.677,
+        "max": 100
       },
-      "hazardHitsPerGame": 19.75,
-      "ceilingContactsPerGame": 11.063
+      "hazardHitsPerGame": 21.406,
+      "ceilingContactsPerGame": 6.875
     },
     {
       "skill": 3,
       "reactionMs": 217,
       "timingErrorMs": 50,
       "games": 32,
-      "goals": 6,
-      "timeouts": 25,
-      "falls": 1,
+      "goals": 13,
+      "timeouts": 16,
+      "falls": 3,
       "goalTime": {
-        "min": 138.033,
-        "p05": 138.033,
-        "median": 145,
-        "p95": 146,
-        "max": 146
+        "min": 100.067,
+        "p05": 116.1,
+        "median": 130.233,
+        "p95": 142.533,
+        "max": 145.233
       },
       "peakProgressPct": {
-        "min": 72.895,
-        "p05": 82.193,
-        "median": 94.213,
-        "p95": 99.728,
+        "min": 51.31,
+        "p05": 73.494,
+        "median": 92.533,
+        "p95": 99.629,
         "max": 100
       },
-      "hazardHitsPerGame": 20.875,
-      "ceilingContactsPerGame": 10.719
+      "hazardHitsPerGame": 21.813,
+      "ceilingContactsPerGame": 7.188
     },
     {
       "skill": 4,
       "reactionMs": 263,
       "timingErrorMs": 62,
       "games": 32,
-      "goals": 9,
-      "timeouts": 19,
-      "falls": 4,
+      "goals": 19,
+      "timeouts": 11,
+      "falls": 2,
       "goalTime": {
-        "min": 136.567,
-        "p05": 136.567,
-        "median": 143.133,
-        "p95": 149.167,
-        "max": 149.167
+        "min": 107.533,
+        "p05": 112.7,
+        "median": 141.733,
+        "p95": 149.567,
+        "max": 149.633
       },
       "peakProgressPct": {
-        "min": 38.29,
-        "p05": 70.475,
-        "median": 95.607,
-        "p95": 99.748,
+        "min": 33.124,
+        "p05": 69.24,
+        "median": 99.562,
+        "p95": 100,
         "max": 100
       },
-      "hazardHitsPerGame": 18.281,
-      "ceilingContactsPerGame": 9.906
+      "hazardHitsPerGame": 20.063,
+      "ceilingContactsPerGame": 7.75
     },
     {
       "skill": 5,
       "reactionMs": 309,
       "timingErrorMs": 74,
       "games": 32,
-      "goals": 24,
-      "timeouts": 6,
-      "falls": 2,
+      "goals": 17,
+      "timeouts": 10,
+      "falls": 5,
       "goalTime": {
-        "min": 98.733,
-        "p05": 100.733,
-        "median": 128.233,
-        "p95": 147.467,
-        "max": 148.3
+        "min": 84.5,
+        "p05": 90.433,
+        "median": 115.633,
+        "p95": 139.933,
+        "max": 146.833
       },
       "peakProgressPct": {
-        "min": 55.958,
-        "p05": 82.041,
-        "median": 99.713,
-        "p95": 100,
+        "min": 37.289,
+        "p05": 56.942,
+        "median": 99.53,
+        "p95": 99.628,
         "max": 100
       },
-      "hazardHitsPerGame": 14.156,
-      "ceilingContactsPerGame": 11.375
+      "hazardHitsPerGame": 15.781,
+      "ceilingContactsPerGame": 7.156
     },
     {
       "skill": 6,
       "reactionMs": 354,
       "timingErrorMs": 86,
       "games": 32,
-      "goals": 30,
-      "timeouts": 1,
-      "falls": 1,
+      "goals": 19,
+      "timeouts": 5,
+      "falls": 8,
       "goalTime": {
-        "min": 91.367,
-        "p05": 93.133,
-        "median": 117.767,
-        "p95": 147.8,
-        "max": 148.833
+        "min": 97.8,
+        "p05": 98.5,
+        "median": 114.733,
+        "p95": 138.3,
+        "max": 143.533
       },
       "peakProgressPct": {
-        "min": 83.878,
-        "p05": 99.662,
-        "median": 99.685,
+        "min": 24.044,
+        "p05": 34.951,
+        "median": 99.554,
         "p95": 100,
         "max": 100
       },
-      "hazardHitsPerGame": 11.063,
-      "ceilingContactsPerGame": 11.844
+      "hazardHitsPerGame": 13.281,
+      "ceilingContactsPerGame": 6.656
     },
     {
       "skill": 7,
       "reactionMs": 400,
       "timingErrorMs": 98,
       "games": 32,
-      "goals": 30,
-      "timeouts": 0,
-      "falls": 2,
+      "goals": 17,
+      "timeouts": 7,
+      "falls": 8,
       "goalTime": {
-        "min": 79.867,
-        "p05": 84.833,
-        "median": 105.167,
-        "p95": 134.733,
-        "max": 135.2
+        "min": 79.967,
+        "p05": 96.567,
+        "median": 104.4,
+        "p95": 136.5,
+        "max": 148.7
       },
       "peakProgressPct": {
-        "min": 31.505,
-        "p05": 99.678,
-        "median": 99.732,
-        "p95": 100,
+        "min": 21.447,
+        "p05": 24.979,
+        "median": 99.531,
+        "p95": 99.767,
         "max": 100
       },
-      "hazardHitsPerGame": 8.531,
-      "ceilingContactsPerGame": 12.094
+      "hazardHitsPerGame": 9.938,
+      "ceilingContactsPerGame": 7.063
     }
   ]
 }

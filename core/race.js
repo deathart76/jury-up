@@ -4,7 +4,7 @@
   const RULES = Object.freeze({
     dt: 1 / 30, gravity: 24, jump: 10.8, speed: 7.5, acceleration: 46,
     halfWidth: 0.385, halfHeight: 0.44, stun: 0.25, immunity: 3,
-    cooldown: 7, warning: 2, limit: 300, floors: 470, spacing: 1.57
+    cooldown: 7, warning: 2, limit: 300, floors: 344, spacing: 1.57
   });
   const { dt, halfHeight, halfWidth } = RULES;
   const empty = Object.freeze({});
@@ -28,20 +28,39 @@
   }
 
   const COURSES = {
-    race: {floors: 470, limit: 300},
-    practice: {floors: 164, limit: 150}
+    race: {floors: 344, limit: 300},
+    practice: {floors: 110, limit: 150}
   };
 
   function barrierX(b, time) {
     return b.x + b.amplitude * Math.sin(b.phase + time * 1.85);
   }
 
+  function levelAtY(map,y) {
+    if(y<0)return -1;
+    const heights=map.levelYs,last=heights.length-1;
+    if(y>=heights[last])return last;
+    let level=map.meterRows[Math.floor(y)];
+    while(level<last && heights[level+1]<=y)level++;
+    return level;
+  }
+
+  function indexHeights(heights) {
+    const meters=[], top=Math.ceil(heights[heights.length-1]);
+    let level=0;
+    for(let meter=0;meter<=top;meter++){
+      while(level+1<heights.length && heights[level+1]<=meter)level++;
+      meters.push(level);
+    }
+    return meters;
+  }
+
   function groupBarriers(map) {
     const rows = map.levels.map(() => []);
     for (const b of map.barriers) {
       // 장벽의 전체 높이를 색인한다. 두꺼운 기둥도 위·아래층에서 검사한다.
-      const low = Math.max(0, Math.floor((b.y-b.h/2)/RULES.spacing));
-      const high = Math.min(rows.length-1, Math.floor((b.y+b.h/2)/RULES.spacing));
+      const low = Math.max(0, levelAtY(map,b.y-b.h/2));
+      const high = Math.min(rows.length-1, levelAtY(map,b.y+b.h/2));
       for(let l=low;l<=high;l++) rows[l].push(b);
     }
     return rows;
@@ -118,14 +137,17 @@
   }
 
   function validateMap(map) {
-    if(!map?.levels?.length || !Array.isArray(map.barriers))return false;
-    const rows=groupBarriers(map), normal=RULES.jump, charged=normal+10;
+    if(!map?.levels?.length || !Array.isArray(map.barriers) || !Array.isArray(map.levelYs) ||
+       map.levels.some((row,i)=>!row?.length || row[0].y!==map.levelYs[i]))return false;
+    const rows=groupBarriers(map), normal=RULES.jump;
+    // 14틱 착지 후 이륙이라는 실제 입력을 증명에 사용한다. 충전량은 모드·접지 틱과 일치한다.
+    const hold=14*dt,charged=normal+chargeBonus(36,hold,map.mode);
     const times=new Float64Array(map.platforms.length).fill(Infinity);
     const landingX=new Float64Array(map.platforms.length);
     for(const p of map.levels[0])if(p.kind==='start')times[p.id]=0;
     const columns=(from,to)=>{
       const occupied=[];
-      for(let l=Math.max(0,Math.floor(from/RULES.spacing));l<=Math.min(rows.length-1,Math.floor(to/RULES.spacing));l++) {
+      for(let l=Math.max(0,levelAtY(map,from));l<=Math.min(rows.length-1,levelAtY(map,to));l++) {
         for(const b of rows[l]) {
           if(b.y+b.h/2<from || b.y-b.h/2>to)continue;
           const radius=b.w/2+b.amplitude+halfWidth+0.07;
@@ -137,11 +159,12 @@
     for(let i=1;i<map.levels.length;i++) {
       const nextRow=map.levels[i];
       if(!nextRow.length)return false;
-      for(const stride of [1,5]) {
+      for(const stride of [1,2,4,5,6]) {
         if(i<stride)continue;
         const prevRow=map.levels[i-stride],low=prevRow[0].y,dy=nextRow[0].y-low;
-        const velocity=stride===1?normal:charged;
+        const velocity=stride<=2?normal:charged;
         if(dy<=0 || dy+0.15>=velocity**2/(2*RULES.gravity))continue;
+        if(map.levelYs[i+1]!==undefined && map.levelYs[i+1] < low+velocity**2/(2*RULES.gravity)+.02)continue;
         const flight=(velocity+Math.sqrt(velocity**2-2*RULES.gravity*dy))/RULES.gravity;
         // 준비 발판은 전폭이다. 두 발이 넘어간 뒤 머리가 천장에 닿아도 착지한다.
         const staging=nextRow.length===1 && nextRow[0].w>=18;
@@ -166,8 +189,8 @@
               if(travelSeconds(Math.abs(land-takeoff))+2*dt>flight)continue;
             }
             const walking=travelSeconds(Math.abs(x0-takeoff))+dt;
-            // 5층 충전 홉은 정점이 6층보다 낮아서 내려오는 길에 상위 발판에 먼저 닿지 않는다.
-            const launch=stride===1?times[prev.id]+walking:Math.max(35.1,times[prev.id])+0.49+walking;
+            // 충전 홉은 정점 위에 다음 층이 있는 경우만 허용한다.
+            const launch=stride<=2?times[prev.id]+walking:Math.max(35.1,times[prev.id])+hold+dt+walking;
             const arrival=launch+flight+dt;
             if(launch<prev.collapseAt && arrival<Math.min(next.collapseAt,map.limit,times[next.id])){
               times[next.id]=arrival;landingX[next.id]=land;
@@ -179,36 +202,86 @@
     return map.levels.at(-1).some(p=>p.kind==='goal' && Number.isFinite(times[p.id]));
   }
 
-  function generateMap(seed, mode='race') {
-    mode=mode==='practice' ? 'practice' : 'race';
+  // 한 구간의 주행선·단차·폭·곁길을 함께 정한다. 좌우 반사와 폭 변주는 시드에 따른다.
+  // 각 숫자는 구간 입구에서의 가로 이동, 아래층과의 단차, 발판 폭, 곁길의 수평 오프셋이다.
+  const rooms = [
+    [[1.8,1.08,4.9,0],[4.7,1.75,3.2,-5.5],[7.7,2.03,2.8,-5.8],[4.5,1.30,5.0,0],[1.0,1.49,3.8,5.8]],
+    [[2.8,1.85,3.5,-5.7],[5.7,1.25,2.9,-5.3],[2.8,2.02,3.4,5.4],[-0.9,1.08,5.4,0],[-3.3,1.69,3.4,6.1],[0.1,1.75,3.6,5.4]],
+    [[1.2,1.18,6.7,0],[4.2,1.93,3.1,-6.1],[7.2,1.38,2.6,-5.3],[4.5,2.05,3.0,-5.7],[1.0,1.15,5.5,0]],
+    [[1.4,1.96,4.4,-6.4],[4.8,1.10,3.3,-5.7],[7.5,1.66,3.0,-6.3],[5.0,1.31,3.8,-6.0],[2.4,2.02,3.1,5.6],[-0.5,1.43,4.5,5.8]],
+    [[2.6,1.02,5.0,0],[5.2,1.23,3.3,0],[7.5,1.88,2.6,-5.3],[4.5,2.06,3.0,0],[1.1,1.53,4.4,5.9]]
+  ];
+
+  function makeTerrain(seed,mode,rng,attempt) {
     const {floors,limit}=COURSES[mode];
-    let rng=random(seed);
-    for(let attempt=0;attempt<=16;attempt++) {
-      // 정해진 횟수 안에 증명되지 않으면, 두 모드에서 검증된 시드 1의 코스를 마지막 후보로 쓴다.
-      if(attempt===16)rng=random(1);
-      const platforms=[], levels=[], barriers=[], gates=gatePlan(floors,mode,rng);
-      for(let level=0;level<=floors;level++) {
-        const row=[];levels.push(row);
-        const end=level===floors,progress=level/floors;
-        const fork=progress>0.14 && level%(progress<0.50?7:progress<0.78?5:3)===0;
-        const n=level===0 || end || gates.has(level)?1:gates.has(level-1)||fork?2:3;
-        for(let lane=0;lane<n;lane++){
-          const early=progress<0.14;
-          const moving=!early && rng()<(progress<0.6?0.23:0.48);
-          const base=(lane-(n-1)/2)*5.6;
-          const p={
-            id:platforms.length, level, x:n===1?0:base+(rng()-.5)*(early?.9:2),
-            y:level*RULES.spacing, w:n===1?(end?9.6:18):(early?4.3:3.1-.72*progress)+rng()*(early?.55:1.05),
-            kind:level===0?'start':end?'goal':moving?'moving':(!early&&rng()<.4?'wafer':'cloud'),
-            amplitude:n>1&&moving?.35+.44*rng():0,phase:rng()*2*Math.PI,
-            collapseAt:end?limit+20:mode==='practice'?36+level*.89:24+Math.min(level,68)*.41+Math.max(0,level-68)*.69
-          };
-          platforms.push(p);row.push(p);
+    const platforms=[], levels=[], levelYs=[], barriers=[], gates=gatePlan(floors,mode,rng);
+    const mirror=rng()<0.5?-1:1;
+    const opening=[
+      [0,0,18,'start'],[4.35,1.37,3.35,'perch'],[0.55,1.81,6.2,'catch'],
+      [-4.05,1.16,3.05,'perch'],[-0.15,1.99,3.1,'perch'],[3.7,1.4,3.7,'terrace']
+    ];
+    let room=[],cursor=0,entrance=0,direction=1,lastX=0,y=0,previousRise=0;
+    for(let level=0;level<=floors;level++){
+      const row=[];levels.push(row);
+      const progress=level/floors, end=level===floors;
+      const collapseAt=end?limit+20:mode==='practice'?55+level*1.36:36+Math.min(level,56)*.76+Math.max(0,level-56)*1.05;
+      let rise, pads=[];
+      if(level<opening.length){
+        const [offset,step,w,role]=opening[level];
+        rise=level ? step+(rng()-.5)*.16 : 0;
+        pads=[{x:mirror*(offset+(level?(rng()-.5)*.44:0)),w,role}];
+      }else if(end || gates.has(level)){
+        rise=1.72+rng()*.36;
+        pads=[{x:0,w:end?9.6:18,role:'terrace'}];
+        cursor=room.length;
+      }else if(gates.has(level-1)){
+        rise=1.59+rng()*.33;
+        pads=[{x:-5,w:4.6,role:'perch'},{x:2,w:4.9,role:'perch'}];
+        lastX=-4.9*gates.get(level-1).dir;
+        cursor=room.length;
+      }else{
+        if(cursor>=room.length){
+          room=rooms[Math.floor(rng()*rooms.length)];cursor=0;
+          entrance=clamp(lastX,-5.8,5.8);
+          direction=entrance>1?-1:entrance< -1?1:rng()<.5?-1:1;
+        }
+        const [offset,step,width,branch]=room[cursor++];
+        const w=width+(rng()-.5)*.45, edge=8.8-w/2;
+        rise=step+(rng()-.5)*.19;
+        const x=clamp(entrance+direction*offset+(rng()-.5)*.48,-edge,edge);
+        pads=[{x,w,role:w>=5?'catch':w>=4?'terrace':'perch'}];
+        if(branch){
+          const bw=2.65+rng()*1.25,limitX=8.85-bw/2;
+          let side=direction*Math.sign(branch);
+          if(Math.abs(x+side*Math.abs(branch))>limitX+.7)side=-side;
+          const bx=clamp(x+side*Math.abs(branch),-limitX,limitX);
+          if(Math.abs(bx-x)>(w+bw)/2+.9)pads.push({x:bx,w:bw,role:'fork'});
         }
       }
-      const map={mode,limit,retries:attempt,seed:seed>>>0,width:18,goalY:floors*RULES.spacing,platforms,levels,barriers};
-      for(const [level,gate] of gates)buildGate(map,gate,level,rng);
-      map.barrierRows=groupBarriers(map);
+      // 보통 홉 한 번에 위쪽 두 선반을 동시에 가로지르지 않도록, 낮은 단차 뒤에는 긴 단차를 놓는다.
+      if(level>1)rise=Math.max(rise,2.52-previousRise);
+      previousRise=rise;
+      y=Math.round((y+rise)*1000)/1000;levelYs.push(y);
+      if(!gates.has(level-1))lastX=pads[0].x;
+      for(const pad of pads){
+        const moving=level>9 && pad.role!=='catch' && !end && !gates.has(level) && !gates.has(level-1) && rng()<(progress<.6?.16:.30);
+        const kind=level===0?'start':end?'goal':moving?'moving':level>8 && rng()<.4?'wafer':'cloud';
+        const p={id:platforms.length,level,...pad,y,kind,amplitude:moving?.22+.35*rng():0,phase:rng()*2*Math.PI,collapseAt};
+        platforms.push(p);row.push(p);
+      }
+    }
+    const map={mode,limit,retries:attempt,seed:seed>>>0,width:18,goalY:y,levelYs,meterRows:indexHeights(levelYs),platforms,levels,barriers};
+    for(const [level,gate] of gates)buildGate(map,gate,level,rng);
+    map.barrierRows=groupBarriers(map);
+    return map;
+  }
+
+  function generateMap(seed, mode='race') {
+    mode=mode==='practice'?'practice':'race';
+    let rng=random(seed);
+    for(let attempt=0;attempt<=16;attempt++){
+      if(attempt===16)rng=random(1);
+      const map=makeTerrain(seed,mode,rng,attempt);
       if(validateMap(map))return map;
     }
     throw Error('기본 코스의 통과 경로를 검사하지 못했습니다.');
@@ -217,8 +290,8 @@
   // 철골은 위로 뛰는 토끼의 머리만 막는다. 착지·옆면·하강 중 접촉은 발판이 아니다.
   function clipBarriers(map,t,oldX,oldY,p) {
     if(!map.barrierRows || p.y<=oldY)return false;
-    const from=Math.max(0,Math.floor((oldY+halfHeight)/RULES.spacing));
-    const to=Math.min(map.barrierRows.length-1,Math.floor((p.y+halfHeight)/RULES.spacing));
+    const from=Math.max(0,levelAtY(map,oldY+halfHeight));
+    const to=Math.min(map.barrierRows.length-1,levelAtY(map,p.y+halfHeight));
     let first=Infinity, underside;
     for(let level=from;level<=to;level++)for(const b of map.barrierRows[level]){
       if(t>=b.collapseAt)continue;
@@ -235,8 +308,11 @@
   }
 
   function chargeBonus(time, contactTime, mode='race') {
-    const delay=mode==='practice'?0.29:0.33;
-    return time > 35 ? Math.min(10, Math.max(0,contactTime-delay)*65) : 0;
+    const delay=mode==='practice'?0.28:0.323;
+    if(time<=35)return 0;
+    const ordinary=Math.min(10,Math.max(0,contactTime-delay)*65);
+    const extra=mode==='race'?Math.min(2.8,Math.max(0,contactTime-.472)*48):0;
+    return ordinary+extra;
   }
 
   // 한 틱 안에 여러 마리가 도착하면 결승 영역에 먼저 접촉한 비율을 비교한다.
@@ -354,7 +430,7 @@
       const item = kind === 'item', r = this.rng();
       const quantile = item ? r ** 1.8 : 1 - r ** 1.8;
       const p = live[Math.min(live.length - 1, Math.floor(quantile * live.length))];
-      const level = clamp(Math.floor((p.y - halfHeight) / RULES.spacing) + 1 + Math.floor(this.rng()*2), this.lowest, this.lastLevel - 1);
+      const level = clamp(levelAtY(this.map,p.y-halfHeight) + 1 + Math.floor(this.rng()*2), this.lowest, this.lastLevel - 1);
       const row = this.map.levels[level];
       let pad = row.reduce((a,b) => Math.abs(a.x-p.x) < Math.abs(b.x-p.x) ? a : b);
       if (this.rng() < 0.22) pad = row[Math.floor(this.rng()*row.length)];
@@ -384,7 +460,7 @@
         const pad = this.map.platforms[o.pad];
         if (o.until <= this.time || this.time >= pad.collapseAt) return false;
         o.x = platformX(pad,this.time,this.climax);
-        const taker = this.players.find(p => p.alive && Math.abs(p.x-o.x)<0.96 && Math.abs(p.y-o.y)<1.0);
+        const taker = this.players.find(p => p.alive && Math.abs(p.x-o.x)<0.96 && Math.abs(p.y-o.y)<0.70);
         if (!taker) return true;
         if (o.kind === 'spring') {
           const top = Math.max(...this.players.filter(p => p.alive).map(p => p.y));
@@ -476,8 +552,8 @@
         clipBarriers(this.map,this.time,oldX,oldY,p);
         const bottom=p.y-halfHeight;
         if (!p.grounded && p.vy <= 0.22 && bottom <= oldY-halfHeight+0.045) {
-          const hi = Math.min(this.lastLevel, Math.floor((oldY-halfHeight+0.055) / RULES.spacing));
-          const lo = Math.max(this.lowest, Math.ceil((bottom-0.018) / RULES.spacing));
+          const hi = Math.min(this.lastLevel, levelAtY(this.map,oldY-halfHeight+0.055));
+          const lo = Math.max(this.lowest, levelAtY(this.map,bottom-0.018-1e-8)+1);
           for (let level = hi; level >= lo && !p.grounded; level--) {
             for (const pad of this.map.levels[level]) {
               if (this.time >= pad.collapseAt || Math.abs(p.x-platformX(pad,this.time,this.climax)) > pad.w/2+halfWidth*0.56) continue;
@@ -517,7 +593,7 @@
       this.scenery();
       const live = this.players.filter(p=>p.alive);
       if (!this.climax && ((this.players.length > 1 && live.length <= 2) ||
-          live.some(p=>p.peak >= this.map.goalY - RULES.spacing*12))) {
+          live.some(p=>p.peak >= this.map.levelYs[Math.max(0,this.lastLevel-12)]))) {
         this.climax = true; this.emit('climax');
       }
       const peakOrder = (a,b) => b.peak-a.peak || a.peakAt-b.peakAt ||
@@ -542,7 +618,7 @@
     dispose() { if (this.world) this.world.free(); this.world = null; }
   }
 
-  const api = {DT: dt, RULES,random,generateMap,validateMap,platformX,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
+  const api = {DT: dt, RULES,random,generateMap,validateMap,levelAtY,platformX,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
   root.HopCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

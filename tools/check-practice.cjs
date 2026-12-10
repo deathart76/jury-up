@@ -30,7 +30,7 @@ function play(seed, runner) {
       race.step(bot.inputs(race));
       if (jumpingUp && player.vy === 0 && !player.grounded && player.alive) {
         const head = player.y + game.RULES.halfHeight;
-        const row = race.map.barrierRows[Math.floor(head / game.RULES.spacing)] || [];
+        const row = race.map.barrierRows[game.levelAtY(race.map, head)] || [];
         if (
           row.some(
             (b) =>

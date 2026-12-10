@@ -88,6 +88,41 @@ function checkFallingThroughCeiling(mode, removeDeck) {
   }finally{race.dispose();}
 }
 
+function checkFirstSteps(mode) {
+  const race=core.createRace(17,roster,mode);
+  try {
+    const rows=race.map.levels;
+    const [first,catcher,turn,repeat]=[1,2,3,4].map(i=>rows[i][0]);
+    assert.ok(Math.abs(first.x)>first.w/2+halfWidth,'출발 중심에서 첫 착지대로 옆점프해야 한다');
+    assert.ok(rows[2][0].y>core.RULES.jump**2/(2*core.RULES.gravity)+.3,'제자리 점프 한 번으로 복귀받침까지 올라갈 수 없다');
+    assert.equal(catcher.role,'catch');
+    assert.ok(catcher.w>repeat.w*1.8,'되풀이되는 옆점프의 다음 착지대는 눈에 띄게 좁다');
+    const p=race.players[0],body=race.bodies.get(p.id);
+    const x=(catcher.x+turn.x)/2, y=turn.y+halfHeight+.25;
+    Object.assign(p,{x,y,vx:0,vy:-2,grounded:false,platformId:null});
+    body.setTranslation({x,y},true);body.setLinvel({x:0,y:-2},true);
+    for(let i=0;i<40&&!p.grounded;i++)race.step({});
+    assert.equal(p.platformId,catcher.id,'세 번째 착지대에 모자라게 떨어져도 아래 넓은 선반에서 다시 시도한다');
+  }finally{race.dispose();}
+}
+
+function checkElevation(map) {
+  const heights=map.levelYs, gaps=heights.slice(1).map((y,i)=>y-heights[i]);
+  assert.equal(core.levelAtY(map,-.001),-1);
+  assert.equal(core.levelAtY(map,map.goalY+10),heights.length-1);
+  for(let i=0;i<heights.length;i++){
+    assert.ok(map.levels[i].every(p=>p.y===heights[i]));
+    assert.equal(core.levelAtY(map,heights[i]),i);
+    assert.equal(core.levelAtY(map,heights[i]-.0001),i-1);
+  }
+  for(let segment=0;segment<4;segment++){
+    const from=Math.floor(segment*gaps.length/4),to=Math.floor((segment+1)*gaps.length/4);
+    const part=gaps.slice(from,to), rows=map.levels.slice(from,to);
+    assert.ok(Math.max(...part)-Math.min(...part)>.7,'모든 구간에 높고 낮은 단차가 공존한다');
+    assert.ok(rows.some(row=>row.length===1 && row[0].w<5) && rows.some(row=>row.length>1),'후반에도 단독 횡단과 갈림길이 교대한다');
+  }
+}
+
 function checkWorld(mode) {
   const r=core.createRace(19,roster,mode);
   try {
@@ -123,6 +158,9 @@ function checkWorld(mode) {
   const results=[];
   for(const mode of ['race','practice']){
     checkGeometry(core.generateMap(17,mode));
+    checkElevation(core.generateMap(17,mode));
+    checkFirstSteps(mode);
+    assert.notDeepEqual(core.generateMap(18,mode).levelYs,core.generateMap(17,mode).levelYs);
     checkFallingThroughCeiling(mode,false);
     checkFallingThroughCeiling(mode,true);
     const sample=checkWorld(mode);

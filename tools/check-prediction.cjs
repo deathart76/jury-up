@@ -68,8 +68,27 @@ async function check() {
       assert.ok(guest.y < top - 0.08 && staged.y < top - 0.08, '철골 위에서 점프를 누르고 있어도 양쪽 모두 아래로 통과');
       assert.ok(!staged.grounded && guest.vy < 0 && Math.abs(guest.y-staged.y)<.01);
     }
+    const ledges = race.map.platforms.filter(pad =>
+      pad.level > 8 && !pad.amplitude && Math.floor(pad.y / 1.57) !== pad.level);
+    const samples = [0.1, 0.5, 0.9].map(f => ledges[Math.floor(ledges.length * f)]);
+    assert.equal(new Set(samples.map(pad => pad.level)).size, 3);
+    for (const pad of samples) {
+      controller.clear();
+      const x = core.platformX(pad, race.time, race.climax), y = pad.y + core.RULES.halfHeight + 0.06;
+      Object.assign(staged, { x, y, vx: 0, vy: -3, grounded: false, platformId: null });
+      race.bodies.get('self').setTranslation({x, y}, true);
+      race.bodies.get('self').setLinvel({x: 0, y: -3}, true);
+      const before = race.snapshot();
+      controller.receive(before, 0, race.map, 'self');
+      controller.tick({move: 0}, before, race.map, 'self', 1);
+      const landing = controller.frame(before, race.map, 'self', performance.now()).players[0];
+      race.step({});
+      assert.equal(staged.platformId, pad.id);
+      assert.ok(Math.abs(landing.y - staged.y) < 0.001 && landing.vy === 0,
+        '높이 간격이 다른 발판에서도 같은 틱에 방장과 참가자가 착지');
+    }
     controller.clear();
-    console.log('통과: 즉시 입력·위치 보정, 방울 착용 상승 차단, 고정 철골과 왕복문의 낙하 통과 예측');
+    console.log('통과: 즉시 입력·위치 보정, 철골 상승 차단·낙하 통과, 서로 다른 높이에서 참가자 착지 예측');
   } finally {
     race.dispose();
   }
