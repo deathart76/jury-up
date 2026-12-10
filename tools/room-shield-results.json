@@ -57,12 +57,12 @@
           "y": 123.29
         },
         "landing": {
-          "tick": 42,
-          "at": 1.4,
+          "tick": 18,
+          "at": 0.6,
           "grounded": true,
           "platformId": 130,
-          "x": -6.014529012737611,
-          "y": 121.86000010608633
+          "x": -5.911910927646124,
+          "y": 121.86195178176287
         }
       },
       {
@@ -76,24 +76,24 @@
           "y": 123.29
         },
         "landing": {
-          "tick": 11,
-          "at": 0.36666666666666664,
+          "tick": 18,
+          "at": 0.6,
           "grounded": true,
           "platformId": 130,
-          "x": -5.916999816894531,
+          "x": -5.826303597323784,
           "y": 121.86
         }
       }
     ]
   },
   "goalSetup": {
-    "pushDistance": 5.795128823070837,
-    "atTick": 171
+    "pushDistance": 5.498345907687887,
+    "atTick": 676
   },
   "goalFixture": {
-    "winner": "p-57afab5c-89ab-411f-b9cc-50428f0ddd57",
+    "winner": "p-75efb7f9-f17f-4e9d-9697-f52b0a297308",
     "ranks": [
-      "p-57afab5c-89ab-411f-b9cc-50428f0ddd57",
+      "p-75efb7f9-f17f-4e9d-9697-f52b0a297308",
       "host"
     ],
     "names": [
@@ -101,7 +101,7 @@
       "구름별"
     ],
     "reason": "goal",
-    "time": 5.733333333333333
+    "time": 22.566666666666666
   },
   "matchingViews": 3,
   "consoleErrors": []
