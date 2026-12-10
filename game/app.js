@@ -250,6 +250,8 @@
             ? names[e.to] + (e.remaining ? ' 방울이 막았어요 · 1회 남음' : ' 마지막 방울이 터졌어요')
           : e.type === 'stun'
             ? names[e.to] + ' 기절!'
+          : e.type === 'bossStun'
+            ? names[e.from] + ' 불량 토끼 박치기!'
             : e.type === 'out'
               ? names[e.to] + ' 탈락'
               : e.type === 'climax'
@@ -261,7 +263,7 @@
         el('feed').prepend(entry);
         while (el('feed').children.length > 4) el('feed').lastChild.remove();
       }
-      const cue = { throw: 'throw', stun: 'stun', out: 'out', climax: 'climax', win: 'win', pickup: 'item', shieldBlock: 'item' }[
+      const cue = { throw: 'throw', stun: 'stun', bossStun: 'stun', out: 'out', climax: 'climax', win: 'win', pickup: 'item', shieldBlock: 'item' }[
         e.type
       ];
       if (cue && !(e.type === 'win' && role === 'practice' && s.reason !== 'goal')) sound(cue);

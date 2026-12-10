@@ -511,7 +511,8 @@
       }
     }
     function saucer(b,t) {
-      const x=b.x,y=b.y, facing=b.facing||1, aiming=b.action==='aim';
+      const windup=b.action==='windup'&&b.windupUntil>0, charge=b.action==='charge';
+      const x=b.x+(windup&&motion?.05*Math.sin(t*55):0),y=b.y, facing=b.facing||1, aiming=b.action==='aim', stunned=b.action==='stunned';
       const red='#cf4d61',pink='#f79b9d';
       // 좌표가 가리키는 것은 공격의 출발점이다. 조종석은 그 뒤에서 토끼 몸통만 감싼다.
       piece('ball','#b44963',x,y+.14,-.05,.285,.29,.20);
@@ -538,6 +539,17 @@
       if(aiming) {
         const flash=motion?.018*Math.sin(t*18):0;
         piece('ink','#ffdda0',x,muzzleY,.161,.072+flash,.067+flash,.028);
+      }
+      if(charge)for(let i=1;i<=4;i++)piece('ink','#ffc59d',x-b.ramDir*(.7+.42*i),y-.08,-.06,.2-.035*i,.05,.016); // 돌진 잔상
+      if(stunned)for(let i=0;i<3;i++)piece('gem','#ffd367',x+.36*Math.cos(t*8+i*2.1),y+1.0+.07*Math.sin(t*8+i*2.1),.1,.055,.085,.04); // 스턴 별
+    }
+
+    // 돌진 예고: 접시 높이를 가로지르는 점선(조준 예고와 같은 색·점 표현)
+    function ramWarning(b,t,visible) {
+      const length=Math.abs(b.ramEnd-b.x),count=Math.min(40,Math.max(2,Math.ceil(length/.48)));
+      for(let i=1;i<count;i++){
+        const x=b.x+(b.ramEnd-b.x)*i/count;
+        if(visible(x,b.y-.1))piece('ink',i%3===0?'#ffc59d':'#d76778',x,b.y-.1,-.48,.039,.039,.016);
       }
     }
 
@@ -717,6 +729,7 @@
       }
       // 발판 전면에서 진행하는 공중 공격은 비행접시와 탄체의 실루엣 전체가 보인다.
       depthOffset=.98;
+      if(s.boss && s.boss.action==='windup' && s.boss.windupUntil>0)ramWarning(s.boss,t,visible);
       if(s.boss && visible(s.boss.x,s.boss.y,1.1))saucer(s.boss,t);
       for(const h of s.hazards) {
         if(h.kind==='meteor' || h.kind==='ufoBolt'){
