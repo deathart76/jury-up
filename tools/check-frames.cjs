@@ -27,6 +27,8 @@ async function main() {
       let frame = null, frameNumber = 0, initialMs = 0, course = null, simulationSeconds = 0, sampleStartedAt;
       let mislabeledLeaderFrames=0;
       let orbitLayer=null, fullOrbitFrames=0, firstFullOrbitSeconds=null, mostSuitedRunners=0;
+      const meteorIds=new Set(), boltIds=new Set();
+      let pilotFrames=0;
       // 실제 규칙과 그리기는 그대로 실행하고 각 호출 전후 벽시계 시간만 관찰한다.
       function observeFactory(globalName, method, methods) {
         Object.defineProperty(window,globalName,{configurable:true,set(api) {
@@ -55,6 +57,11 @@ async function main() {
                   if(name==='render'){
                     const state=parameters[0];
                     frame.sim=simulationSeconds=state.time;
+                    if(state.boss)pilotFrames++;
+                    for(const hazard of state.hazards) {
+                      if(hazard.kind==='meteor')meteorIds.add(hazard.id);
+                      if(hazard.kind==='ufoBolt')boltIds.add(hazard.id);
+                    }
                     orbitLayer ??= document.querySelector('.orbit-sky');
                     const suited=state.players.reduce((total,p)=>total+Number(p.peak>=course.spaceHeight),0);
                     mostSuitedRunners=Math.max(mostSuitedRunners,suited);
@@ -121,6 +128,7 @@ async function main() {
               gameCallbackP95Ms:rounded(cpuTimes[Math.ceil(cpuTimes.length*.95)-1]),
               gameCallbackMaxMs:rounded(cpuTimes[cpuTimes.length-1]),
               detailFrames, mislabeledLeaderFrames,fullOrbitFrames,firstFullOrbitSeconds,mostSuitedRunners,
+              snapshotEncounters:{meteors:meteorIds.size,bolts:boltIds.size,pilotFrames},
               firstGameCallbackMs:rounded(initialMs), worstCallbacks:slow.slice(0,5),
               winner:document.querySelector('#champion').textContent,
               reason:document.querySelector('#finishReason').textContent};

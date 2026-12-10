@@ -8,8 +8,8 @@
   ],
   "deviceScaleFactor": 1,
   "loadAverage1Min": [
-    9.16796875,
-    10.2333984375
+    7.142578125,
+    6.2333984375
   ],
   "participants": 8,
   "course": {
@@ -23,73 +23,78 @@
     "barriers": 84,
     "spaceHeight": 357.27185000000003
   },
-  "simulationSeconds": 250.1,
+  "simulationSeconds": 261.17,
   "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
-  "frameCount": 13116,
-  "sampleStartedAt": "2026-12-10T01:22:15.481Z",
-  "sampleEndedAt": "2026-12-10T01:26:25.907Z",
-  "sampleSeconds": 250.31,
-  "meanMs": 19.08,
+  "frameCount": 13843,
+  "sampleStartedAt": "2026-12-10T02:00:23.316Z",
+  "sampleEndedAt": "2026-12-10T02:04:44.829Z",
+  "sampleSeconds": 261.41,
+  "meanMs": 18.88,
   "p95Ms": 16.8,
-  "p99Ms": 50,
-  "maxMs": 2033.3,
-  "over50Ms": 123,
-  "gameCallbackMeanMs": 2.81,
-  "gameCallbackP95Ms": 3.8,
-  "gameCallbackMaxMs": 1918.9,
+  "p99Ms": 50.1,
+  "maxMs": 1949.9,
+  "over50Ms": 146,
+  "gameCallbackMeanMs": 3.23,
+  "gameCallbackP95Ms": 6.3,
+  "gameCallbackMaxMs": 1840.5,
   "detailFrames": {
-    "기본": 646,
-    "중간": 1803,
-    "전체": 10668
+    "기본": 891,
+    "중간": 3176,
+    "전체": 9777
   },
   "mislabeledLeaderFrames": 0,
-  "fullOrbitFrames": 5403,
-  "firstFullOrbitSeconds": 156,
-  "mostSuitedRunners": 8,
-  "firstGameCallbackMs": 3274.9,
+  "fullOrbitFrames": 5135,
+  "firstFullOrbitSeconds": 171.3,
+  "mostSuitedRunners": 7,
+  "snapshotEncounters": {
+    "meteors": 16,
+    "bolts": 7,
+    "pilotFrames": 1943
+  },
+  "firstGameCallbackMs": 3128.4,
   "worstCallbacks": [
     {
       "frame": 1,
       "simulationSeconds": 0,
-      "callbackMs": 3274.9,
-      "drawMs": 3208.2,
+      "callbackMs": 3128.4,
+      "drawMs": 3070.6,
       "rulesAndSnapshotMs": 0,
-      "otherMs": 66.7
+      "otherMs": 57.8
     },
     {
       "frame": 2,
       "simulationSeconds": 0,
-      "callbackMs": 1918.9,
-      "drawMs": 1711.9,
-      "rulesAndSnapshotMs": 136.1,
-      "otherMs": 70.9
-    },
-    {
-      "frame": 3,
-      "simulationSeconds": 0.1,
-      "callbackMs": 1144.3,
-      "drawMs": 691.9,
-      "rulesAndSnapshotMs": 374.9,
-      "otherMs": 77.5
+      "callbackMs": 1840.5,
+      "drawMs": 1631.8,
+      "rulesAndSnapshotMs": 135.6,
+      "otherMs": 73.1
     },
     {
       "frame": 4,
       "simulationSeconds": 0.1,
-      "callbackMs": 1106,
-      "drawMs": 521.6,
-      "rulesAndSnapshotMs": 391.2,
-      "otherMs": 193.2
+      "callbackMs": 888.9,
+      "drawMs": 411,
+      "rulesAndSnapshotMs": 319.2,
+      "otherMs": 158.7
     },
     {
-      "frame": 967,
-      "simulationSeconds": 40.3,
-      "callbackMs": 1075.7,
-      "drawMs": 1067.2,
-      "rulesAndSnapshotMs": 0.2,
-      "otherMs": 8.3
+      "frame": 3,
+      "simulationSeconds": 0.1,
+      "callbackMs": 836.6,
+      "drawMs": 416.1,
+      "rulesAndSnapshotMs": 324.4,
+      "otherMs": 96.1
+    },
+    {
+      "frame": 10,
+      "simulationSeconds": 0.5,
+      "callbackMs": 758.7,
+      "drawMs": 588.8,
+      "rulesAndSnapshotMs": 3.9,
+      "otherMs": 166
     }
   ],
-  "winner": "연습 토끼 8",
-  "reason": "GOAL 첫 도착",
+  "winner": "연습 토끼 6",
+  "reason": "GOAL 우주선 첫 착지",
   "consoleErrors": []
 }
