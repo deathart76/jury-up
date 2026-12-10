@@ -415,6 +415,8 @@
     el('clock').textContent = '–:––';
     el('netStatus').textContent = net ? '참가자 화면이 준비되면 함께 출발해요.' : '';
     clearBoard();
+    textAt(el('springStatus'), '');
+    textAt(el('danger'), '');
     show(el('result'), false);
     el('feed').replaceChildren();
     show(el('touch'), !!id);
