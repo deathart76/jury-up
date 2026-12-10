@@ -566,6 +566,15 @@ dialog::backdrop {
 .dialog-body .notice {
   margin-bottom: 0;
 }
+.dialog-body .guide-link {
+  display: block;
+  margin-top: 12px;
+  padding: 10px;
+  color: #9d3d61;
+  font-size: 14px;
+  font-weight: 750;
+  text-align: center;
+}
 #code {
   font-size: 24px;
   letter-spacing: 0.2em;

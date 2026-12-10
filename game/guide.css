@@ -1,0 +1,336 @@
+/* 그림 안내 페이지(guide.html) 전용 규칙. 색·글꼴 변수는 style.css를 그대로 쓴다. */
+.guide {
+  --card: #fffefe;
+  --soft: #fff1f5;
+  --mint: #e3f6ee;
+  --mint-ink: #1f6a54;
+  line-height: 1.6;
+}
+.guide .wrap {
+  width: min(980px, calc(100% - 32px));
+}
+.guide .top {
+  height: 64px;
+}
+.guide-home {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: #fff;
+  color: #615568;
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.guide-main {
+  padding: 24px 0 56px;
+}
+.guide-intro {
+  padding: 26px 22px;
+  border: 1px solid #e8cddc;
+  border-radius: 27px;
+  background: linear-gradient(135deg, #ffeff2, #f6ecfb);
+  box-shadow: 0 4px 0 #e8d9e3;
+}
+.guide-intro h1 {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 7vw, 40px);
+  line-height: 1.2;
+  letter-spacing: -0.05em;
+  color: #493249;
+}
+.guide-intro p {
+  margin: 0 0 16px;
+  color: #5d4f62;
+  font-weight: 650;
+}
+.guide-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid #e4a6bc;
+  border-radius: 99px;
+  background: #fff6f8;
+  color: #8a2a4c;
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.guide-back {
+  display: inline-flex;
+  text-decoration: none;
+}
+.guide-actions {
+  margin-top: 28px;
+  text-align: center;
+}
+.guide-section {
+  margin-top: 40px;
+  scroll-margin-top: 12px;
+}
+.guide-section > h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: clamp(22px, 5.5vw, 28px);
+  letter-spacing: -0.05em;
+}
+.guide-section > h2 .num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--pink);
+  color: #fff;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+.guide-lead {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #f1e8ec;
+}
+.card h3 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.04em;
+}
+.card p {
+  margin: 0;
+  font-size: 15px;
+}
+.card .do {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.card .do strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--berry);
+  font-size: 13px;
+}
+.card .text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.guide .brand {
+  min-height: 44px;
+}
+.card figure {
+  margin: 0;
+}
+.figs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.figs.two {
+  grid-template-columns: 1fr 1fr;
+}
+.card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #f4ecf3;
+}
+/* 원본보다 작게 저장한 그림은 늘리지 않아 흐려지지 않게 한다. */
+.timeline .card img,
+.card.wide > img {
+  width: auto;
+  max-width: 100%;
+  align-self: flex-start;
+}
+.card figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.glyph-box {
+  display: grid;
+  place-items: center;
+  min-height: 110px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--berry);
+}
+.glyph-box .icon {
+  width: 56px;
+  height: 56px;
+  stroke-width: 1.5;
+}
+.keys {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.keys p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.keys .label {
+  min-width: 3.4em;
+  color: var(--muted);
+  font-weight: 750;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid #d9c5cf;
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+}
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--mint);
+  color: var(--mint-ink);
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+.timeline {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline:before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 4px;
+  background: linear-gradient(#f2a7c0, #b9a8e8);
+}
+.timeline > li {
+  position: relative;
+  padding: 0 0 16px 46px;
+}
+.timeline > li:before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 14px;
+  width: 22px;
+  height: 22px;
+  border: 4px solid var(--pink);
+  border-radius: 50%;
+  background: #fff;
+}
+.timeline .card {
+  gap: 8px;
+}
+.when {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--pink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.tip-list {
+  counter-reset: tip;
+}
+.tip-list .card {
+  position: relative;
+  padding-left: 62px;
+}
+.tip-list .card:before {
+  counter-increment: tip;
+  content: counter(tip);
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--pink);
+  color: #fff;
+  font-weight: 900;
+}
+.guide a:focus-visible {
+  outline: 3px solid #825abd;
+  outline-offset: 3px;
+}
+@media (min-width: 760px) {
+  .guide-intro {
+    padding: 34px 36px;
+  }
+  .card-grid.cols-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .card-grid.cols-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .card.wide {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 18px;
+  }
+}
+@media (max-width: 380px) {
+  .figs.two {
+    grid-template-columns: 1fr;
+  }
+}
