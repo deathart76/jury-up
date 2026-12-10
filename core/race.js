@@ -5,7 +5,11 @@
     dt: 1 / 30, gravity: 24, jump: 10.8, speed: 7.5, acceleration: 46,
     halfWidth: 0.385, halfHeight: 0.44, stun: 0.25, immunity: 3,
     cooldown: 7, warning: 2, limit: 300, floors: 344, spacing: 1.57,
-    springStackLimit: 4, springStackBonus: 0.5
+    springStackLimit: 4, springStackBonus: 0.5,
+    bossStun: 1, bossStunImmunity: 1.5, bossBoltDelay: 0.6,
+    bossHeadX: 0.32, bossHeadBottom: 0.13, bossHeadTop: 0.75,
+    bossDescendDrop: 2.0, bossDescendSpeed: 5, bossRamChance: 0.3, bossRamSpeed: 6, bossRamWindup: 0.8, bossChargeSpeed: 9,
+    bossRamBodyDrop: 0.1, bossHullX: 0.58, bossHullBottom: 0.26, bossHullTop: 0.10
   });
   const { dt, halfHeight, halfWidth } = RULES;
   const physicsSubsteps=3;
@@ -464,6 +468,7 @@
       this.meteorY = this.map.levelYs[Math.floor(this.lastLevel * .52)];
       this.bossY = this.map.levelYs[Math.floor(this.lastLevel * .88)];
       this.nextMeteor = this.nextBolt = 0;
+      this.lastRam = false; this.gap = 4.8; // 직전 공격이 돌진이었는지, 이번 공격 차례의 다음 간격
       this.boss = null;
       this.patrolDirection = this.encounterRng() < .5 ? -1 : 1;
       this.bodies = new Map();
@@ -558,6 +563,21 @@
       return activeAt;
     }
 
+    // 플레이어 몸통이 불량 토끼 머리(머리+귀)와 겹치면 스턴. 방향 무관, 참가 순서상 첫 한 명만 기록한다.
+    stompBoss(b, live) {
+      if (this.time < b.immuneUntil) return;
+      const top = b.y + RULES.bossHeadTop, bottom = b.y + RULES.bossHeadBottom;
+      const p = live.find(q => Math.abs(q.x-b.x) < (b.action === 'charge' ? RULES.bossHullX : RULES.bossHeadX) + halfWidth && q.y-halfHeight < top && q.y+halfHeight > bottom &&
+        (b.action !== 'charge' || !q.grounded)); // 돌진 중에는 공중에 떠 있을 때만 머리 판정(지상은 선체 충돌)
+      if (!p) return;
+      b.stunUntil = this.time + RULES.bossStun;
+      b.immuneUntil = b.stunUntil + RULES.bossStunImmunity;
+      b.action = 'stunned'; b.targetId = null; b.fireAt = null;
+      this.nextBolt = Math.max(this.nextBolt, b.stunUntil + RULES.bossBoltDelay);
+      this.hazards = this.hazards.filter(h => !(h.kind === 'ufoBolt' && h.phase === 'warning')); // 발사 전 예고만 취소
+      this.emit('bossStun',p.id,'red-rabbit');
+    }
+
     encounters(live) {
       if (!live.length || (!this.boss && this.tick % 6)) return;
       const front = live.reduce((best,p) => p.y>best.y ? p : best);
@@ -572,27 +592,70 @@
       if (front.y < this.bossY && !this.boss) return;
       if (!this.boss) {
         this.boss = {id:'red-rabbit',kind:'ufo',x:this.patrolDirection*-5,y:front.y+3.2,
-          facing:this.patrolDirection,action:'patrol',targetId:null,fireAt:null};
+          facing:this.patrolDirection,action:'patrol',targetId:null,fireAt:null,stunUntil:0,immuneUntil:0};
         this.nextBolt = this.time + 1.5;
       }
       const b = this.boss;
+      this.stompBoss(b,live);
+      if (this.time < b.stunUntil) return; // 스턴 중에는 이동·조준·발사를 모두 멈춘다.
       if (b.action === 'aim' && this.time < b.fireAt) return;
-      b.action='patrol'; b.targetId=null; b.fireAt=null;
       const edge = this.map.width*.34;
+      const approach = (v,goal,step) => Math.abs(goal-v) <= step ? goal : v+Math.sign(goal-v)*step;
+      if (b.action === 'descend') { // 조준 전 선두 쪽으로 내려온 뒤, 그 자리에서 조준한다.
+        b.y = approach(b.y,b.descendY,RULES.bossDescendSpeed*dt);
+        if (b.y !== b.descendY) return;
+        b.facing=Math.sign(front.x-b.x) || this.patrolDirection;
+        b.action='aim'; b.targetId=front.id;
+        b.fireAt=this.aimProjectile('ufoBolt',b.x,b.y-.3,front.x,front.y);
+        this.nextBolt=this.time+this.gap;
+        return;
+      }
+      if (b.action === 'windup') { // 반대편 가장자리·선두 몸통 높이로 이동한 뒤 0.8초 예고
+        b.x = approach(b.x,b.ramFrom,RULES.bossRamSpeed*dt);
+        b.y = approach(b.y,b.ramY,RULES.bossRamSpeed*dt);
+        if (b.x !== b.ramFrom || b.y !== b.ramY) return;
+        if (!b.windupUntil) b.windupUntil = this.time + RULES.bossRamWindup;
+        if (this.time < b.windupUntil) return;
+        b.action='charge'; b.ramHit=[];
+      }
+      if (b.action === 'charge') { // 고정 고도로 수평 돌진, 선체에 닿은 플레이어를 돌진 방향으로 민다
+        b.x = approach(b.x,b.ramEnd,RULES.bossChargeSpeed*dt);
+        this.stompBoss(b,live); // 이동 뒤 위치 기준으로도 머리 판정을 먼저 한다(스턴 우선)
+        if (b.action === 'stunned') return;
+        for (const p of live) {
+          if (b.ramHit.includes(p.id)) continue;
+          if (Math.abs(p.x-b.x) >= RULES.bossHullX+halfWidth || p.y-halfHeight >= b.y+RULES.bossHullTop ||
+              p.y+halfHeight <= b.y-RULES.bossHullBottom) continue;
+          b.ramHit.push(p.id);
+          this.pushHazard(p,{kind:'ram',id:++this.serial},b.ramDir);
+        }
+        if (b.x !== b.ramEnd) return;
+        this.nextBolt=this.time+this.gap;
+      }
+      b.action='patrol'; b.targetId=null; b.fireAt=null;
       b.x = clamp(b.x+this.patrolDirection*2.5*dt,-edge,edge);
       if (Math.abs(b.x)>=edge) this.patrolDirection *= -1;
       b.facing=this.patrolDirection;
       const altitude = clamp(front.y+3.2,this.bossY+2,this.map.goalY+2);
       b.y += clamp(altitude-b.y,-6*dt,6*dt);
       if (front.y < this.bossY || this.time < this.nextBolt) return;
+      // 공격 차례마다 encounterRng를 정확히 1회만 쓴다(스턴·분기와 무관). 하나의 값으로 돌진 여부와 다음 간격을 함께 정한다.
+      const r=this.encounterRng(), ram=r < RULES.bossRamChance && !this.lastRam;
+      this.lastRam=ram; this.gap=4.8+((r*10)%1)*1.8;
+      this.nextBolt=this.time+this.gap; // 하강·돌진 도중 스턴돼도 다음 차례가 밀리도록 먼저 예약한다
+      b.targetId=front.id;
+      if (ram) {
+        const from = front.x >= 0 ? -edge : edge;
+        Object.assign(b,{action:'windup',ramFrom:from,ramEnd:-from,ramDir:-Math.sign(from),ramY:front.y-RULES.bossRamBodyDrop,windupUntil:0,ramHit:[]});
+        b.facing=b.ramDir;
+        return;
+      }
       b.facing=Math.sign(front.x-b.x) || this.patrolDirection;
-      b.action='aim'; b.targetId=front.id;
-      b.fireAt=this.aimProjectile('ufoBolt',b.x,b.y-.3,front.x,front.y);
-      this.nextBolt=this.time+4.8+this.encounterRng()*1.8;
+      b.action='descend'; b.descendY=front.y+RULES.bossDescendDrop;
     }
 
     pushHazard(p,o,side,airborne=false) {
-      const from = o.kind==='ufoBolt' ? 'red-rabbit' : null;
+      const from = o.kind==='ufoBolt' || o.kind==='ram' ? 'red-rabbit' : null;
       if (this.blockWithShield(p,o.kind,o.id,from)) return;
       // 조작은 유지한다. 하늘에서 온 단발 위협은 돌풍보다 짧고 약하다.
       p.windUntil=this.time+(airborne ? .28 : .98);
