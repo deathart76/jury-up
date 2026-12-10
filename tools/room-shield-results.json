@@ -4,7 +4,20 @@
     "codeLength": 4,
     "players": 2,
     "spectators": 1,
-    "duplicateColorRejected": true
+    "duplicateColorRejected": true,
+    "connectionStages": [
+      "broker",
+      "transport",
+      "admission",
+      "room"
+    ],
+    "idAllocationRequests": 0,
+    "configuredIceUrls": [
+      "stun:stun.l.google.com:19302",
+      "turn:eu-0.turn.peerjs.com:3478",
+      "turn:us-0.turn.peerjs.com:3478",
+      "stun:stun.cloudflare.com:3478"
+    ]
   },
   "basePath": "/cotton-hop/",
   "rttAddedMs": 150,
@@ -57,12 +70,12 @@
           "y": 123.29
         },
         "landing": {
-          "tick": 18,
-          "at": 0.6,
+          "tick": 12,
+          "at": 0.4,
           "grounded": true,
           "platformId": 130,
-          "x": -5.911910927646124,
-          "y": 121.86195178176287
+          "x": -5.906971723990035,
+          "y": 121.8806635417938
         }
       },
       {
@@ -76,24 +89,41 @@
           "y": 123.29
         },
         "landing": {
-          "tick": 18,
-          "at": 0.6,
+          "tick": 14,
+          "at": 0.4666666666666667,
           "grounded": true,
           "platformId": 130,
-          "x": -5.826303597323784,
+          "x": -5.858249552200214,
           "y": 121.86
         }
       }
     ]
   },
+  "encounter": {
+    "pushDistance": 5.859055661690388,
+    "level": 306,
+    "ticks": {
+      "stackedCandy": 222,
+      "ufoAim": 267,
+      "meteor_warning": 222,
+      "meteor_flying": 252,
+      "ufoBolt_warning": 267,
+      "ufoBolt_flying": 306
+    },
+    "matchingViews": 3
+  },
   "goalSetup": {
-    "pushDistance": 5.498345907687887,
-    "atTick": 676
+    "pushDistance": 5.859055661690388,
+    "atTick": 444,
+    "goalPad": 566,
+    "roseAboveDeck": true,
+    "landingTick": 474,
+    "matchingLandings": 3
   },
   "goalFixture": {
-    "winner": "p-75efb7f9-f17f-4e9d-9697-f52b0a297308",
+    "winner": "p-e0d37474-20ce-4870-bdd8-d4b1f7dcedc7",
     "ranks": [
-      "p-75efb7f9-f17f-4e9d-9697-f52b0a297308",
+      "p-e0d37474-20ce-4870-bdd8-d4b1f7dcedc7",
       "host"
     ],
     "names": [
@@ -101,7 +131,7 @@
       "구름별"
     ],
     "reason": "goal",
-    "time": 22.566666666666666
+    "time": 15.799999999999999
   },
   "matchingViews": 3,
   "consoleErrors": []

@@ -21,6 +21,7 @@ function localBroker(port) {
   window.Peer = class extends Original {
     constructor(id, opts) {
       super(id, { ...opts, host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } });
+      window.joinOptions={id,urls:opts.config.iceServers.flatMap(v=>v.urls)};
     }
   };
 }
@@ -108,11 +109,20 @@ function observeAuthority(mode) {
 }
 function observeWire() {
   const open = HopNet.open;
+  const encounterTrack=new URLSearchParams(location.search).has('shieldCourse');
+  const remember=s=>{
+    if(!encounterTrack || !s.boss || s.phase!=='racing')return;
+    const hazards=s.hazards.filter(o=>o.kind==='meteor'||o.kind==='ufoBolt');
+    window.encounterFrames??={};
+    window.encounterFrames[s.tick]={tick:s.tick,boss:s.boss,hazards,
+      candy:s.players.map(p=>({id:p.id,stacks:p.springStacks,jump:p.springJump,until:p.springUntil}))};
+  };
   HopNet.open = (hooks) => {
     const state = hooks.onState,
       start = hooks.onStart;
     hooks.onState = (s, ack) => {
       window.receivedTick = s.tick;
+      remember(s);
       return state(s, ack);
     };
     hooks.onStart = (info) => {
@@ -121,6 +131,8 @@ function observeWire() {
     };
     const wire = open(hooks);
     if (new URLSearchParams(location.search).has('shieldCourse') && hooks.isHost) {
+      const state=wire.state;
+      wire.state=s=>{remember(s);return state(s);};
       const start = wire.start;
       wire.start = () => start(27);
     }
@@ -146,7 +158,7 @@ function observeView() {
 }
 
 async function run() {
-  const basePath = '/cotton-hop/';
+  const basePath = '/jury-up/';
   const signal = await new Promise((resolve) =>
     PeerServer({ host: '127.0.0.1', port: 0, path: '/' }, resolve),
   );
@@ -212,12 +224,21 @@ async function run() {
       viewport: { width: 450, height: 520 },
       deviceScaleFactor: 0.75,
     });
+    let idRequests=0;
+    context.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/id'))idRequests++;});
     await context.addInitScript((addDelay) => {
       // 입력·상태 메시지의 도착을 편도 75ms씩 늦춘다. 가입과 종료도 같은 채널을 사용한다.
       window.rtcDiagnostics = [];
       window.trace = [];
       window.io = { sent: 0, received: 0 };
       window.addEventListener('DOMContentLoaded', () => {
+        window.joinStages=[];
+        new MutationObserver(changes=>{
+          for(const change of changes)if(change.target.id==='connectProgress'){
+            if(change.oldValue)window.joinStages.push(change.oldValue);
+            window.joinStages.push(change.target.dataset.stage);
+          }
+        }).observe(document.body,{attributes:true,subtree:true,attributeFilter:['data-stage'],attributeOldValue:true});
         const button = document.querySelector('#throw');
         const scan = () => {
           if (!button.classList.contains('hidden') && button.disabled && /초/.test(button.textContent)) {
@@ -359,7 +380,18 @@ async function run() {
     await join(watch, true, code);
     await watch.waitForSelector('#room:not(.hidden)');
     assert.equal(await host.locator('#roster li').count(), 2);
-    report.room = { codeLength: code.length, players: 2, spectators: 1, duplicateColorRejected: true };
+    const configurations=await Promise.all(tabs.map(p=>p.evaluate(()=>({options:window.joinOptions,stages:[...new Set(window.joinStages)]}))));
+    for(const {options} of configurations){
+      assert.ok(options.urls.includes('stun:stun.cloudflare.com:3478') && options.urls.includes('stun:stun.l.google.com:19302'));
+      assert.ok(options.urls.some(url=>url.startsWith('turn:')));
+    }
+    for(const participant of configurations.slice(1)){
+      assert.match(participant.options.id,/^cotton-hop-guest-/);
+      for(const stage of ['broker','transport','admission','room'])assert.ok(participant.stages.includes(stage),'진행 안내 '+stage);
+    }
+    assert.equal(idRequests,0,'게스트 ID를 발급하는 별도 HTTP 요청이 없다');
+    report.room = { codeLength: code.length, players: 2, spectators: 1, duplicateColorRejected: true,
+      connectionStages:configurations[2].stages,idAllocationRequests:idRequests,configuredIceUrls:configurations[0].options.urls };
     persist();
     console.log('3탭 입장과 색상 중복 거부 통과');
     if (shieldCourse) {
@@ -415,16 +447,31 @@ async function run() {
         const startTick = r.tick, startX = victim.x;
         const step = r.step;
         r.step = function(...args) {
-          if (r.tick - startTick >= 15 && victim.x > startX + .5 &&
-              r.events.some(e => e.t > startTick*HopCore.DT && e.type==='hazard' && e.kind==='gust' && e.to===victim.id)) {
-            r.step = step;
-            const goal = r.map.levels.at(-1)[0], x = goal.x, y = goal.y-HopCore.RULES.halfHeight-.1;
-            window.goalSetup = {pushDistance:victim.x-startX,atTick:r.tick};
+          if(!window.encounterSetup && r.tick-startTick>=15 && victim.x>startX+.5 &&
+              r.events.some(e=>e.t>startTick*HopCore.DT && e.type==='hazard' && e.kind==='gust' && e.to===victim.id)){
+            const ledge=r.map.platforms.find(p=>p.y>r.bossY && p.w>=17 && p.kind!=='goal');
+            window.encounterSetup={pushDistance:victim.x-startX,level:ledge.level};
+            for(const p of r.players){
+              const x=ledge.x+(p===victim?0:-3),y=ledge.y+HopCore.RULES.halfHeight;
+              Object.assign(p,{x,y,vx:0,vy:0,grounded:true,platformId:ledge.id,windUntil:0,windSpeed:0});
+              r.bodies.get(p.id).setTranslation({x,y},true);
+              r.bodies.get(p.id).setLinvel({x:0,y:0},true);
+            }
+            for(let i=0;i<2;i++)r.items.push({id:++r.serial,kind:'spring',pad:ledge.id,x:ledge.x,y:victim.y,until:r.time+5});
+          }
+          if(window.readyForGoal && !window.goalSetup){
+            const goal=r.map.levels.at(-1)[0], x=goal.x, y=goal.y-HopCore.RULES.halfHeight-.1;
+            window.goalSetup={pushDistance:window.encounterSetup.pushDistance,atTick:r.tick,goalPad:goal.id,roseAboveDeck:false};
             Object.assign(victim,{x,y,vx:0,vy:13,grounded:false,platformId:null,windUntil:0,windSpeed:0});
             r.bodies.get(victim.id).setTranslation({x,y},true);
             r.bodies.get(victim.id).setLinvel({x:0,y:13},true);
           }
-          return step.apply(r,args);
+          const result=step.apply(r,args),setup=window.goalSetup;
+          if(setup){
+            if(victim.vy>0 && victim.y-HopCore.RULES.halfHeight>r.map.goalY && r.phase==='racing')setup.roseAboveDeck=true;
+            if(r.phase==='finished'){setup.landingTick=r.tick;r.step=step;}
+          }
+          return result;
         };
         return victim.id;
       });
@@ -443,15 +490,42 @@ async function run() {
       assert.ok(copies[0].barriers>0 && copies[0].pushed);
       assert.equal(copies[0].shieldCharges,0);
       assert.deepEqual(copies[0].blocks,[1,0]);
+      await Promise.all(tabs.map(page=>page.waitForFunction(id=>{
+        const frames=Object.values(window.encounterFrames||{});
+        return frames.some(s=>s.candy.some(p=>p.id===id && p.stacks>=2)) &&
+          frames.some(s=>s.boss.action==='aim') && ['meteor','ufoBolt'].every(kind=>
+            ['warning','flying'].every(phase=>frames.some(s=>s.hazards.some(o=>o.kind===kind && o.phase===phase))));
+      },target,{timeout:120000,polling:120})));
+      const history=await Promise.all(tabs.map(page=>page.evaluate(()=>window.encounterFrames)));
+      const common=Object.values(history[0]).filter(s=>history.every(frames=>frames[s.tick]));
+      const encounterSnapshots={};
+      function checkSnapshot(key,predicate){
+        const s=common.find(predicate);
+        assert.ok(s,'세 탭이 모두 수신한 '+key+' 스냅샷');
+        for(const frames of history.slice(1))assert.deepEqual(frames[s.tick],s,'같은 틱의 보스·궤적·사탕 상태 일치');
+        encounterSnapshots[key]=s.tick;
+      }
+      checkSnapshot('stackedCandy',s=>s.candy.some(p=>p.id===target && p.stacks>=2));
+      checkSnapshot('ufoAim',s=>s.boss.action==='aim');
+      for(const kind of ['meteor','ufoBolt'])for(const phase of ['warning','flying'])
+        checkSnapshot(kind+'_'+phase,s=>s.hazards.some(o=>o.kind===kind && o.phase===phase));
+      const encounter=await host.evaluate(()=>{window.readyForGoal=true;return window.encounterSetup;});
+      console.log('같은 틱의 사탕 중첩·UFO 조준·유성과 광선 예고 및 발사 스냅샷 일치');
       const goalFixture=await finish();
       const goalSetup = await host.evaluate(() => window.goalSetup);
-      assert.ok(goalSetup.pushDistance > .5);
+      assert.ok(goalSetup.pushDistance > .5 && goalSetup.roseAboveDeck && goalSetup.landingTick>goalSetup.atTick+1);
+      const decks=await Promise.all(tabs.map(page=>page.evaluate(id=>{
+        const winner=drawn.players.find(p=>p.id===id);
+        return {grounded:winner.grounded,pad:winner.platformId};
+      },target)));
+      for(const deck of decks)assert.deepEqual(deck,{grounded:true,pad:goalSetup.goalPad});
+      goalSetup.matchingLandings=decks.length;
       assert.equal(goalFixture.winner,target);
       assert.equal(goalFixture.reason,'goal');
       assert.deepEqual(errors,[]);
       Object.assign(report,{complete:true,basePath,rttAddedMs:150,courseAndShield:copies[0],
         beamDescent:{startY:descent.startY,landingY:descent.landingY,platformId:descent.floor,level:descent.level,
-          matchingViews:landed.length,landed},goalSetup,goalFixture,matchingViews:3,consoleErrors:errors});
+          matchingViews:landed.length,landed},encounter:{...encounter,ticks:encounterSnapshots,matchingViews:3},goalSetup,goalFixture,matchingViews:3,consoleErrors:errors});
       persist();
       console.log('새 코스, 방울 두 번 차단 뒤 세 번째 밀침, GOAL 우승자와 순위가 세 화면에서 일치했습니다.');
       return;
