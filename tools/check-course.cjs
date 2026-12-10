@@ -10,7 +10,7 @@ function sphere(x,y,vy) {
   return {x,y,vx:0,vy,grounded:false,platformId:null,shieldUntil:999};
 }
 function checkGeometry(map) {
-  const gates = [...new Set(map.barriers.map(b => b.level))];
+  const gates = [...new Set(map.barriers.filter(b=>b.kind==='wafer').map(b => b.level))];
   assert.equal(gates[0],6);
   const first = map.barrierRows[gates[0]];
   assert.ok(first.every(b=>b.kind==='wafer'),'시범 구간에는 움직이는 문짝이 없다');
@@ -23,8 +23,8 @@ function checkGeometry(map) {
   }
   const tile=map.levels[gates[0]+1][0],open=sphere(tile.x,underside+.7,26);
   assert.equal(core.clipBarriers(map,1,tile.x,underside-.16,open), false,'뚫린 틈으로 상승');
-  const moving=map.barriers.find(b=>b.kind==='shutter'),row=map.levels[moving.level+1];
-  const alternate=row[1].x, y=moving.y-moving.h/2-halfHeight;
+  const moving=map.barriers.find(b=>b.kind==='shutter');
+  const alternate=moving.routeX,y=moving.y-moving.h/2-halfHeight;
   let blocked=false,clear=false;
   for(let n=1;n<=140;n++) {
     const t=n*core.DT,p=sphere(alternate,y+.2,14);
@@ -65,6 +65,44 @@ function checkGeometry(map) {
   assert.ok(0.32<halfWidth*2);
   assert.equal(core.validateMap(tiny),false,'점만 통과하는 가는 틈도 거절한다');
 }
+function checkShutterRace(seed,mode) {
+  const map=core.generateMap(seed,mode), fixed=map.barriers.filter(b=>b.kind==='wafer');
+  const doors=map.barriers.filter(b=>b.role==='shutter-crossing');
+  assert.ok(doors.length>=2,'왕복문을 도입한 뒤 뒤쪽에서 다시 만난다');
+  for(const door of doors){
+    assert.ok(fixed.every(b=>Math.abs(b.level-door.level)>=6),'움직이는 문은 고정 철골에서 여섯 층 이상 떨어진다');
+    const from=map.platforms[door.fromPad],to=map.platforms[door.toPad];
+    assert.equal(from.role,'shutter-launch');assert.equal(to.role,'shutter-landing');
+    assert.equal(to.level,from.level+1);
+    const alternate=map.levels[to.level].find(p=>p.id!==to.id);
+    assert.ok(Math.abs(alternate.x-door.x)>door.amplitude+door.w/2+halfWidth+.25,'옆 착지대의 중앙은 항상 열려 있다');
+    for(const isClosed of [false,true]){
+      const race=core.createRace(seed,roster,mode);
+      try{
+        let tick=0;
+        for(;tick<120;tick++){
+          // 보통 점프가 두 번째 틱에 이 높이를 지난다. 열린 위상·닫힌 위상은 닉네임이나 입력과 무관하다.
+          const dx=Math.abs(core.barrierX(door,(tick+2)*core.DT)-door.routeX);
+          if(isClosed?dx<door.w/2-.2:dx>door.w/2+halfWidth+.5)break;
+        }
+        assert.ok(tick<120);
+        race.tick=tick;race.time=tick*core.DT;race.nextItem=Infinity;race.nextHazard=Infinity;
+        const p=race.players[0],body=race.bodies.get(p.id);
+        Object.assign(p,{x:door.routeX,y:from.y+halfHeight,vx:0,vy:0,grounded:true,platformId:from.id,contactTime:0});
+        body.setTranslation({x:p.x,y:p.y},true);body.setLinvel({x:0,y:0},true);
+        let hit=false;
+        for(let n=0;n<45;n++){
+          race.step({trial:{move:0,jump:n===0}});
+          if(!p.grounded && Math.abs(p.y-(door.y-door.h/2-halfHeight))<.005 && p.vy===0)hit=true;
+          if(p.grounded)break;
+        }
+        assert.equal(hit,isClosed,'문이 닫힌 위상에서만 상승이 막힌다');
+        assert.equal(p.platformId,isClosed?from.id:to.id,'같은 이륙점과 점프로 열린 때는 목표, 닫힌 때는 아래에 착지한다');
+      }finally{race.dispose();}
+    }
+  }
+}
+
 function checkFallingThroughCeiling(mode, removeDeck) {
   const race=core.createRace(19,roster,mode);
   try {
@@ -211,6 +249,7 @@ function checkWorld(mode) {
   for(const mode of ['race','practice']){
     checkGeometry(core.generateMap(17,mode));
     checkElevation(core.generateMap(17,mode));
+    for(const seed of [1,17,27])checkShutterRace(seed,mode);
     checkFirstSteps(mode);
     checkChargedWalk(mode);
     assert.notDeepEqual(core.generateMap(18,mode).levelYs,core.generateMap(17,mode).levelYs);

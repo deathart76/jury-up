@@ -86,7 +86,8 @@
     const base=map.levels[level][0], row=map.levels[level+1];
     const late=gate.stage>0.75;
     const width=gate.stage<0.16?4.0:late?2.45:3.15;
-    const lanes=[{x:-5.35*gate.dir,w:width},{x:1.9*gate.dir,w:width+0.5}];
+    const secondWidth=gate.stage<.16?width+.5:width*.72;
+    const lanes=[{x:-5.35*gate.dir,w:width},{x:1.9*gate.dir,w:secondWidth}];
     const phase=rng()*2*Math.PI, y=base.y+1.29, h=0.28;
     function add(kind,x,w,amplitude=0) {
       map.barriers.push({id:map.barriers.length,level,kind,x,y,w,h,amplitude,phase,collapseAt:base.collapseAt});
@@ -104,10 +105,33 @@
       left=lane.x+lane.w/2;
     }
     add('wafer',(left+12.5)/2,12.5-left);
-    if(gate.stage>=0.16) {
-      const lane=lanes[1];
-      add('shutter',lane.x+gate.dir*0.68,lane.w*0.63,lane.w*0.68);
+  }
+
+  // 왕복문은 고정 철골 군 사이의 빈 층에 놓는다. 한쪽 착지대까지의 점프만 가로지른다.
+  function addShutterCrossings(map,gates) {
+    const fixed=[...gates.keys()],crossings=[];
+    let previous=-Infinity;
+    for(let i=1;i<fixed.length;i++){
+      const left=fixed[i-1],right=fixed[i],level=Math.floor((left+right)/2);
+      if(right-left<13 || level-previous<(map.mode==='practice'?26:49))continue;
+      previous=level;
+      const direction=gates.get(left).dir,base=map.levels[level][0],row=map.levels[level+1];
+      const target=row[0],side=row[1] || {...target};
+      const routeX=direction*2.85;
+      Object.assign(base,{x:0,w:12.4,kind:'cloud',role:'shutter-launch',amplitude:0});
+      Object.assign(target,{x:routeX,w:3.35,kind:'cloud',role:'shutter-landing',amplitude:0});
+      Object.assign(side,{x:-direction*4.15,w:3.10,kind:'cloud',role:'fork',amplitude:0});
+      map.levels[level]=[base];
+      map.levels[level+1]=[target,side];
+      const b={id:map.barriers.length,level,kind:'shutter',role:'shutter-crossing',routeX,
+        x:routeX+direction*.40,y:base.y+1.58,w:crossings.length?2.12:1.8,h:.30,
+        amplitude:2.45,phase:target.phase,collapseAt:base.collapseAt};
+      map.barriers.push(b);
+      crossings.push({b,base,target});
     }
+    map.platforms=map.levels.flat();
+    map.platforms.forEach((p,id)=>p.id=id);
+    for(const {b,base,target} of crossings){b.fromPad=base.id;b.toPad=target.id;}
   }
 
   // 정지 궤도 증명에서는 발판·문짝이 움직이는 양 극단과 토끼의 몸통 여유를 모두 차감한다.
@@ -342,6 +366,7 @@
     }
     const map={mode,limit,retries:attempt,seed:seed>>>0,width:18,goalY:y,levelYs,meterRows:indexHeights(levelYs),platforms,levels,barriers};
     for(const [level,gate] of gates)buildGate(map,gate,level,rng);
+    addShutterCrossings(map,gates);
     map.barrierRows=groupBarriers(map);
     return map;
   }
