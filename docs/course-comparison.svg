@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="553" viewBox="0 0 1100 553" role="img" aria-labelledby="title desc">
+<title id="title">시드 27 연습 코스 출발부터 12층까지 비교</title>
+<desc id="desc">두 도면의 가로와 세로는 동일 축척이다. 가로선은 발판의 실제 폭과 높이, 빗금 사각형은 부딪히는 고체 지형이며 원점은 출발 중앙이다.</desc>
+<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#f3c4af"/><path d="M-1 1L1 -1M0 5L5 0M4 6L6 4" stroke="#9c422c" stroke-width="1.2"/></pattern></defs>
+<style>text{font-family:system-ui,sans-serif;fill:#2a3547}.head{font-size:23px;font-weight:700}.sub{font-size:14px}.cap{font-size:17px;font-weight:700}.tick{font-size:11px}.grid{stroke:#d3dce3;stroke-width:.65}.axis{stroke:#526271;stroke-width:1;fill:none}</style>
+<rect width="1100" height="553" fill="#fbfcfd"/><text x="45" y="34" class="head">출발부터 12층까지</text>
+<text x="45" y="59" class="sub">연습 · 시드 27 · 경기 시각 0초 · 가로와 세로 1m = 16.15 도면 단위 (1:1)</text>
+<text x="65" y="92" class="cap">이전 · 644ebbd</text>
+<path class="grid" d="M65 446.0769230769231H485"/><text class="tick" x="56" y="450.0769230769231" text-anchor="end">0m</text>
+<path class="grid" d="M65 365.30769230769226H485"/><text class="tick" x="56" y="369.30769230769226" text-anchor="end">5m</text>
+<path class="grid" d="M65 284.53846153846155H485"/><text class="tick" x="56" y="288.53846153846155" text-anchor="end">10m</text>
+<path class="grid" d="M65 203.76923076923077H485"/><text class="tick" x="56" y="207.76923076923077" text-anchor="end">15m</text>
+<path class="grid" d="M65 123H485"/><text class="tick" x="56" y="127" text-anchor="end">20m</text>
+<path class="grid" d="M113.46153846153845 123V446.0769230769231"/><text class="tick" x="113.46153846153845" y="467.0769230769231" text-anchor="middle">-10m</text>
+<path class="grid" d="M194.23076923076923 123V446.0769230769231"/><text class="tick" x="194.23076923076923" y="467.0769230769231" text-anchor="middle">-5m</text>
+<path class="grid" d="M275 123V446.0769230769231"/><text class="tick" x="275" y="467.0769230769231" text-anchor="middle">0m</text>
+<path class="grid" d="M355.7692307692308 123V446.0769230769231"/><text class="tick" x="355.7692307692308" y="467.0769230769231" text-anchor="middle">5m</text>
+<path class="grid" d="M436.53846153846155 123V446.0769230769231"/><text class="tick" x="436.53846153846155" y="467.0769230769231" text-anchor="middle">10m</text>
+<path class="axis" d="M65 123V446.0769230769231H485"/>
+<path d="M275 123V446.0769230769231" stroke="#527b91" fill="none" stroke-dasharray="3 4"/>
+<path d="M129.6153846153846 446.0769230769231h290.7692307692308" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M152.69382380478785 420.7153846153846h74.92030765020395" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M243.53270900103067 420.7153846153846h71.71919661974354" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M324.6047685497996 420.7153846153846h72.41765349052058" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M144.71454833766285 395.3538461538461h70.68759691637331" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M241.1567170072723 395.3538461538461h72.31605501553545" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M321.98594715734583 395.3538461538461h76.87106469495652" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M145.1091413674652 369.9923076923077h73.59919922824841" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M237.52700549125439 369.9923076923077h71.37726804783317" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M330.5674612370651 369.9923076923077h76.01909530015052" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M146.5514500404556 344.6307692307692h75.46238051910991" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M240.44970636704687 344.6307692307692h70.6544504642594" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M333.54597648472276 344.6307692307692h69.67256723374773" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M145.39735838797284 319.2692307692307h72.71315737187754" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M235.27870300113528 319.2692307692307h70.75559495159317" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M321.1954459702023 319.2692307692307h76.50393953016743" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M129.6153846153846 293.9076923076923h290.7692307692308" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M326.28846153846155 268.54615384615386h70.26923076923076" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M205.13461538461542 268.54615384615386h78.34615384615384" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M148.61341847704114 243.18461538461537h73.46396556290654" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M240.6665868366343 243.18461538461537h71.77134586982608" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M325.42061264350417 243.18461538461537h73.97513190034526" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M153.98743980703875 217.8230769230769h70.09530882222147" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M232.74431545525127 217.8230769230769h73.3948965975746" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M327.0210926521865 217.8230769230769h71.0422581182345" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M149.71160050161416 192.46153846153845h77.63523115069927" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M238.993691614829 192.46153846153845h69.59967723205828" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M331.85793776872407 192.46153846153845h71.18305173133894" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M144.4376511431541 167.10000000000002h73.05854598895753" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M240.87742727415528 167.10000000000002h69.81316357999681" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M324.6138249071216 167.10000000000002h72.17613499535499" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M152.87610356748786 141.73846153846154h75.87958781473124" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M241.92015571720773 141.73846153846154h77.98227135485146" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M331.45227132037803 141.73846153846154h69.51482120065842" stroke="#1d6d80" stroke-width="2.8"/>
+<rect x="73.0769230769231" y="270.80769230769226" width="134.8846153846154" height="4.523076923076923" fill="url(#hatch)" stroke="#953a2c" stroke-width=".8"/>
+<rect x="280.65384615384613" y="270.80769230769226" width="48.46153846153845" height="4.523076923076923" fill="url(#hatch)" stroke="#953a2c" stroke-width=".8"/>
+<rect x="393.7307692307692" y="270.80769230769226" width="83.1923076923077" height="4.523076923076923" fill="url(#hatch)" stroke="#953a2c" stroke-width=".8"/>
+<text class="tick" x="492" y="424.7153846153846">1층</text>
+<text class="tick" x="492" y="297.9076923076923">6층</text>
+<text class="tick" x="492" y="145.73846153846154">12층</text>
+<circle cx="275" cy="446.0769230769231" r="3.6" fill="#472d60"/>
+<text x="615" y="92" class="cap">변경 코스</text>
+<path class="grid" d="M615 446.0769230769231H1035"/><text class="tick" x="606" y="450.0769230769231" text-anchor="end">0m</text>
+<path class="grid" d="M615 365.30769230769226H1035"/><text class="tick" x="606" y="369.30769230769226" text-anchor="end">5m</text>
+<path class="grid" d="M615 284.53846153846155H1035"/><text class="tick" x="606" y="288.53846153846155" text-anchor="end">10m</text>
+<path class="grid" d="M615 203.76923076923077H1035"/><text class="tick" x="606" y="207.76923076923077" text-anchor="end">15m</text>
+<path class="grid" d="M615 123H1035"/><text class="tick" x="606" y="127" text-anchor="end">20m</text>
+<path class="grid" d="M663.4615384615385 123V446.0769230769231"/><text class="tick" x="663.4615384615385" y="467.0769230769231" text-anchor="middle">-10m</text>
+<path class="grid" d="M744.2307692307693 123V446.0769230769231"/><text class="tick" x="744.2307692307693" y="467.0769230769231" text-anchor="middle">-5m</text>
+<path class="grid" d="M825 123V446.0769230769231"/><text class="tick" x="825" y="467.0769230769231" text-anchor="middle">0m</text>
+<path class="grid" d="M905.7692307692307 123V446.0769230769231"/><text class="tick" x="905.7692307692307" y="467.0769230769231" text-anchor="middle">5m</text>
+<path class="grid" d="M986.5384615384615 123V446.0769230769231"/><text class="tick" x="986.5384615384615" y="467.0769230769231" text-anchor="middle">10m</text>
+<path class="axis" d="M615 123V446.0769230769231H1035"/>
+<path d="M825 123V446.0769230769231" stroke="#527b91" fill="none" stroke-dasharray="3 4"/>
+<path d="M679.6153846153846 446.0769230769231h290.7692307692308" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M731.190552263492 424.7053846153846h54.11538461538461" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M764.4206360681914 395.85461538461533h100.15384615384616" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M866.4084348713407 376.8253846153846h49.26923076923077" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M799.8622700007633 345.3092307692308h50.07692307692308" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M737.6532448330393 323.13h59.769230769230774" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M679.6153846153846 294.5376923076923h290.7692307692308" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M876.2884615384615 265.33153846153846h70.26923076923076" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M755.1346153846154 265.33153846153846h78.34615384615384" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M832.883620239214 247.40076923076924h81.58157041475464" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M799.6402316385925 219.50307692307692h52.77104794476719" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M892.5781904764285 219.50307692307692h44.58743796140278" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M756.9306274330718 187.58307692307693h46.50593371143958" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M851.1164740059794 187.58307692307693h45.5188559502399" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M787.8267353340634 167.50384615384613h81.7744768837449" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M859.6865147248028 142.43307692307692h63.51196451069643" stroke="#1d6d80" stroke-width="2.8"/>
+<path d="M765.1505991220338 142.43307692307692h50.82266733223178" stroke="#1d6d80" stroke-width="2.8"/>
+<rect x="623.0769230769231" y="271.4376923076923" width="134.8846153846154" height="4.523076923076923" fill="url(#hatch)" stroke="#953a2c" stroke-width=".8"/>
+<rect x="830.6538461538462" y="271.4376923076923" width="48.46153846153845" height="4.523076923076923" fill="url(#hatch)" stroke="#953a2c" stroke-width=".8"/>
+<rect x="943.7307692307693" y="271.4376923076923" width="83.1923076923077" height="4.523076923076923" fill="url(#hatch)" stroke="#953a2c" stroke-width=".8"/>
+<text class="tick" x="1042" y="428.7053846153846">1층</text>
+<text class="tick" x="1042" y="298.5376923076923">6층</text>
+<text class="tick" x="1042" y="146.43307692307692">12층</text>
+<circle cx="825" cy="446.0769230769231" r="3.6" fill="#472d60"/>
+<path d="M48 508h23" stroke="#1d6d80" stroke-width="3"/><text x="80" y="512" class="sub">발판 윗면</text>
+<rect x="203" y="503" width="22" height="8" fill="url(#hatch)" stroke="#953a2c"/><text x="236" y="512" class="sub">고체 천장·문</text>
+<circle cx="397" cy="508" r="3.6" fill="#472d60"/><text x="410" y="512" class="sub">출발 원점 (0m, 0m)</text>
+<text x="45" y="539" class="tick">가로는 좌우 위치, 세로는 출발 발판으로부터의 높이입니다. 이동하는 발판과 문도 같은 시각의 위치를 표시했습니다.</text></svg>

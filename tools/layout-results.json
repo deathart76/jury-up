@@ -1,0 +1,486 @@
+{
+  "seeds": {
+    "first": 1,
+    "last": 32
+  },
+  "modes": [
+    "practice",
+    "race"
+  ],
+  "rowsInOpening": 12,
+  "definitions": {
+    "previousAndCandidate": "같은 시드를 썼으며 맵 생성기의 난수 소비 순서가 달라지면 서로 다른 지형이 만들어집니다.",
+    "course": "시작면과 GOAL을 제외한 발판입니다. 폭과 층간 높이는 물리 단위 m입니다.",
+    "verticalOverlap": "시간 0 발판 윗면들에서 연속 4층을 관통하는 토끼 몸 폭의 공통 x구간이 있는 창의 비율. 천장과 점프 시간은 제외합니다.",
+    "jumpOnly": "중앙 1인 출발, 20초간 매 물리 틱 좌우 0·점프 누름. 아이템·천장·바람을 포함한 실제 경기. highestLanded는 발판에 착지한 최고층이며 peakMeters는 공중 최고점입니다.",
+    "minimumTravel": "시간 0 발판을 고정하고 중앙에서 출발해 해당 층 발판에 착지할 때까지 필요한 누적 수평 이동의 기하 하한. 실제 착지 허용 폭과 기본 점프의 이론상 높이 이내 층 건너뛰기를 허용합니다. 충전·아이템·천장·동적 이동·수평 가속·점프 도달 시간은 계산하지 않습니다."
+  },
+  "previous": {
+    "source": "644ebbd5d54df7f4f2bcbcc20ea5f1ecad2f2af6",
+    "coreSha256": "277c7cd4b5d278ff69d01209d1f181d34a53cfa574e67fd6767dc4424d7bf699",
+    "practice": {
+      "first12": {
+        "rows": 384,
+        "platforms": 1056,
+        "widthM": {
+          "min": 4.3,
+          "p10": 4.35,
+          "median": 4.585,
+          "p90": 4.824,
+          "max": 18,
+          "mean": 4.982
+        },
+        "riseM": {
+          "min": 1.57,
+          "p10": 1.57,
+          "median": 1.57,
+          "p90": 1.57,
+          "max": 1.57,
+          "mean": 1.57
+        },
+        "narrowAtMost3mPct": 0,
+        "wideAtLeast6mPct": 3.03,
+        "platformsPerRow": {
+          "one": 32,
+          "two": 32,
+          "threeOrMore": 320
+        },
+        "meanPlatformCoverPct": 76.12,
+        "fourRowsWithBodyWideVerticalOverlapPct": 100,
+        "rowsWithSolidBarrierPct": 8.333
+      },
+      "course": {
+        "rows": 5216,
+        "platforms": 13485,
+        "widthM": {
+          "min": 2.389,
+          "p10": 2.8,
+          "median": 3.375,
+          "p90": 4.614,
+          "max": 18,
+          "mean": 3.978
+        },
+        "riseM": {
+          "min": 1.57,
+          "p10": 1.57,
+          "median": 1.57,
+          "p90": 1.57,
+          "max": 1.57,
+          "mean": 1.57
+        },
+        "narrowAtMost3mPct": 21.528,
+        "wideAtLeast6mPct": 3.56,
+        "platformsPerRow": {
+          "one": 480,
+          "two": 1203,
+          "threeOrMore": 3533
+        },
+        "meanPlatformCoverPct": 57.13,
+        "fourRowsWithBodyWideVerticalOverlapPct": 71.973,
+        "rowsWithSolidBarrierPct": 9.202
+      },
+      "liveJumpOnly20s": {
+        "highestLanded": {
+          "min": 6,
+          "p10": 6,
+          "median": 6,
+          "p90": 6,
+          "max": 6,
+          "mean": 6
+        },
+        "peakMeters": {
+          "min": 9.69,
+          "p10": 9.69,
+          "median": 9.69,
+          "p90": 9.69,
+          "max": 9.69,
+          "mean": 9.69
+        },
+        "reachedFloor12": 0
+      },
+      "relaxedMinimumHorizontalTravelM": {
+        "firstFloor": {
+          "min": 0,
+          "p10": 0,
+          "median": 0,
+          "p90": 0,
+          "max": 0,
+          "mean": 0
+        },
+        "secondFloor": {
+          "min": 0,
+          "p10": 0,
+          "median": 0,
+          "p90": 0,
+          "max": 0,
+          "mean": 0
+        },
+        "twelfthFloor": {
+          "min": 0,
+          "p10": 0,
+          "median": 0,
+          "p90": 0,
+          "max": 0,
+          "mean": 0
+        }
+      },
+      "example": {
+        "seed": 27,
+        "highestLanded": 6,
+        "peakM": 9.69,
+        "firstFloorM": 0,
+        "secondFloorM": 0,
+        "twelfthFloorM": 0
+      }
+    },
+    "race": {
+      "first12": {
+        "rows": 384,
+        "platforms": 1056,
+        "widthM": {
+          "min": 4.3,
+          "p10": 4.35,
+          "median": 4.577,
+          "p90": 4.814,
+          "max": 18,
+          "mean": 4.979
+        },
+        "riseM": {
+          "min": 1.57,
+          "p10": 1.57,
+          "median": 1.57,
+          "p90": 1.57,
+          "max": 1.57,
+          "mean": 1.57
+        },
+        "narrowAtMost3mPct": 0,
+        "wideAtLeast6mPct": 3.03,
+        "platformsPerRow": {
+          "one": 32,
+          "two": 32,
+          "threeOrMore": 320
+        },
+        "meanPlatformCoverPct": 76.067,
+        "fourRowsWithBodyWideVerticalOverlapPct": 100,
+        "rowsWithSolidBarrierPct": 8.333
+      },
+      "course": {
+        "rows": 15008,
+        "platforms": 39447,
+        "widthM": {
+          "min": 2.387,
+          "p10": 2.8,
+          "median": 3.355,
+          "p90": 4.584,
+          "max": 18,
+          "mean": 3.856
+        },
+        "riseM": {
+          "min": 1.57,
+          "p10": 1.57,
+          "median": 1.57,
+          "p90": 1.57,
+          "max": 1.57,
+          "mean": 1.57
+        },
+        "narrowAtMost3mPct": 22.831,
+        "wideAtLeast6mPct": 2.809,
+        "platformsPerRow": {
+          "one": 1108,
+          "two": 3361,
+          "threeOrMore": 10539
+        },
+        "meanPlatformCoverPct": 56.307,
+        "fourRowsWithBodyWideVerticalOverlapPct": 70.239,
+        "rowsWithSolidBarrierPct": 7.383
+      },
+      "liveJumpOnly20s": {
+        "highestLanded": {
+          "min": 6,
+          "p10": 6,
+          "median": 6,
+          "p90": 6,
+          "max": 6,
+          "mean": 6
+        },
+        "peakMeters": {
+          "min": 9.69,
+          "p10": 9.69,
+          "median": 9.69,
+          "p90": 9.69,
+          "max": 9.69,
+          "mean": 9.69
+        },
+        "reachedFloor12": 0
+      },
+      "relaxedMinimumHorizontalTravelM": {
+        "firstFloor": {
+          "min": 0,
+          "p10": 0,
+          "median": 0,
+          "p90": 0,
+          "max": 0,
+          "mean": 0
+        },
+        "secondFloor": {
+          "min": 0,
+          "p10": 0,
+          "median": 0,
+          "p90": 0,
+          "max": 0,
+          "mean": 0
+        },
+        "twelfthFloor": {
+          "min": 0,
+          "p10": 0,
+          "median": 0,
+          "p90": 0,
+          "max": 0,
+          "mean": 0
+        }
+      },
+      "example": {
+        "seed": 27,
+        "highestLanded": 6,
+        "peakM": 9.69,
+        "firstFloorM": 0,
+        "secondFloorM": 0,
+        "twelfthFloorM": 0
+      }
+    }
+  },
+  "candidate": {
+    "source": "working-tree",
+    "coreSha256": "de2eb7e0488d88a50a14accb506e0b852429d4f5f97b0136b67bcbbdb22b6801",
+    "practice": {
+      "first12": {
+        "rows": 384,
+        "platforms": 526,
+        "widthM": {
+          "min": 2.506,
+          "p10": 2.948,
+          "median": 3.46,
+          "p90": 6.2,
+          "max": 18,
+          "mean": 4.653
+        },
+        "riseM": {
+          "min": 0.925,
+          "p10": 1.143,
+          "median": 1.669,
+          "p90": 2.002,
+          "max": 2.137,
+          "mean": 1.601
+        },
+        "narrowAtMost3mPct": 12.167,
+        "wideAtLeast6mPct": 12.548,
+        "platformsPerRow": {
+          "one": 242,
+          "two": 142,
+          "threeOrMore": 0
+        },
+        "meanPlatformCoverPct": 35.41,
+        "fourRowsWithBodyWideVerticalOverlapPct": 17.361,
+        "rowsWithSolidBarrierPct": 8.333
+      },
+      "course": {
+        "rows": 3488,
+        "platforms": 5601,
+        "widthM": {
+          "min": 2.375,
+          "p10": 2.8,
+          "median": 3.45,
+          "p90": 5.514,
+          "max": 18,
+          "mean": 4.459
+        },
+        "riseM": {
+          "min": 0.925,
+          "p10": 1.106,
+          "median": 1.693,
+          "p90": 2.018,
+          "max": 2.155,
+          "mean": 1.608
+        },
+        "narrowAtMost3mPct": 20.461,
+        "wideAtLeast6mPct": 8.891,
+        "platformsPerRow": {
+          "one": 1375,
+          "two": 2113,
+          "threeOrMore": 0
+        },
+        "meanPlatformCoverPct": 39.772,
+        "fourRowsWithBodyWideVerticalOverlapPct": 32.311,
+        "rowsWithSolidBarrierPct": 9.203
+      },
+      "liveJumpOnly20s": {
+        "highestLanded": {
+          "min": 0,
+          "p10": 0,
+          "median": 0,
+          "p90": 0,
+          "max": 0,
+          "mean": 0
+        },
+        "peakMeters": {
+          "min": 2.37,
+          "p10": 2.37,
+          "median": 2.37,
+          "p90": 2.37,
+          "max": 2.37,
+          "mean": 2.37
+        },
+        "reachedFloor12": 0
+      },
+      "relaxedMinimumHorizontalTravelM": {
+        "firstFloor": {
+          "min": 2.242,
+          "p10": 2.301,
+          "median": 2.425,
+          "p90": 2.627,
+          "max": 2.659,
+          "mean": 2.457
+        },
+        "secondFloor": {
+          "min": 2.242,
+          "p10": 2.301,
+          "median": 2.425,
+          "p90": 2.627,
+          "max": 2.659,
+          "mean": 2.457
+        },
+        "twelfthFloor": {
+          "min": 11.196,
+          "p10": 12.364,
+          "median": 13.103,
+          "p90": 15.395,
+          "max": 16.356,
+          "mean": 13.337
+        }
+      },
+      "example": {
+        "seed": 27,
+        "highestLanded": 0,
+        "peakM": 2.37,
+        "firstFloorM": 2.242,
+        "secondFloorM": 2.242,
+        "twelfthFloorM": 13.826
+      }
+    },
+    "race": {
+      "first12": {
+        "rows": 384,
+        "platforms": 528,
+        "widthM": {
+          "min": 2.385,
+          "p10": 2.934,
+          "median": 3.536,
+          "p90": 6.2,
+          "max": 18,
+          "mean": 4.678
+        },
+        "riseM": {
+          "min": 0.992,
+          "p10": 1.141,
+          "median": 1.692,
+          "p90": 2.026,
+          "max": 2.137,
+          "mean": 1.603
+        },
+        "narrowAtMost3mPct": 12.5,
+        "wideAtLeast6mPct": 13.258,
+        "platformsPerRow": {
+          "one": 240,
+          "two": 144,
+          "threeOrMore": 0
+        },
+        "meanPlatformCoverPct": 35.735,
+        "fourRowsWithBodyWideVerticalOverlapPct": 22.569,
+        "rowsWithSolidBarrierPct": 8.333
+      },
+      "course": {
+        "rows": 10976,
+        "platforms": 18140,
+        "widthM": {
+          "min": 2.377,
+          "p10": 2.8,
+          "median": 3.418,
+          "p90": 5.198,
+          "max": 18,
+          "mean": 4.252
+        },
+        "riseM": {
+          "min": 0.926,
+          "p10": 1.105,
+          "median": 1.673,
+          "p90": 2.021,
+          "max": 2.155,
+          "mean": 1.6
+        },
+        "narrowAtMost3mPct": 22.111,
+        "wideAtLeast6mPct": 6.847,
+        "platformsPerRow": {
+          "one": 3812,
+          "two": 7164,
+          "threeOrMore": 0
+        },
+        "meanPlatformCoverPct": 39.036,
+        "fourRowsWithBodyWideVerticalOverlapPct": 29.991,
+        "rowsWithSolidBarrierPct": 7.416
+      },
+      "liveJumpOnly20s": {
+        "highestLanded": {
+          "min": 0,
+          "p10": 0,
+          "median": 0,
+          "p90": 0,
+          "max": 0,
+          "mean": 0
+        },
+        "peakMeters": {
+          "min": 2.37,
+          "p10": 2.37,
+          "median": 2.37,
+          "p90": 2.37,
+          "max": 2.37,
+          "mean": 2.37
+        },
+        "reachedFloor12": 0
+      },
+      "relaxedMinimumHorizontalTravelM": {
+        "firstFloor": {
+          "min": 2.244,
+          "p10": 2.279,
+          "median": 2.401,
+          "p90": 2.576,
+          "max": 2.642,
+          "mean": 2.412
+        },
+        "secondFloor": {
+          "min": 2.244,
+          "p10": 2.279,
+          "median": 2.401,
+          "p90": 2.576,
+          "max": 2.642,
+          "mean": 2.412
+        },
+        "twelfthFloor": {
+          "min": 10.851,
+          "p10": 11.282,
+          "median": 12.68,
+          "p90": 14.981,
+          "max": 17.028,
+          "mean": 13.045
+        }
+      },
+      "example": {
+        "seed": 27,
+        "highestLanded": 0,
+        "peakM": 2.37,
+        "firstFloorM": 2.529,
+        "secondFloorM": 2.529,
+        "twelfthFloorM": 14.981
+      }
+    }
+  }
+}
