@@ -77,8 +77,10 @@
           </div>
           <div class="play-links">
             <button id="practice" title="최대 2분 30초의 짧은 코스"><i data-icon="shoe"></i> 혼자 연습</button><span></span
+            ><button id="endless" title="GOAL 없이 5분 동안 가장 높이 오르기"><i data-icon="mountain"></i> 무한 도전</button><span></span
             ><button id="spectate"><i data-icon="eye"></i> 관전하기</button>
           </div>
+          <p class="endless-best hidden" id="endlessBest"></p>
         </section>
       </div>
       <p class="notice" id="notice" role="status"></p>
@@ -94,13 +96,18 @@
           <div><small>접속 코드</small><strong id="roomCode"></strong></div>
           <button class="icon-button" id="copy" aria-label="접속 코드 복사"><i data-icon="copy"></i></button>
         </div>
+        <div class="mode-pick" role="group" aria-label="경기 모드">
+          <button type="button" id="modeRace" aria-pressed="true">레이스</button
+          ><button type="button" id="modeEndless" aria-pressed="false">무한 모드</button>
+        </div>
+        <p class="muted mode-desc" id="modeDesc"></p>
         <div class="room-heading">
           <h2>참가 토끼</h2>
           <span id="capacity"></span>
         </div>
         <ul id="roster" class="roster"></ul>
         <div class="room-actions">
-          <button id="start" class="primary"><i data-icon="flag"></i> 레이스 시작</button
+          <button id="start" class="primary"><i data-icon="flag"></i> <span id="startText">레이스 시작</span></button
           ><button id="leave" class="secondary">나가기</button>
         </div>
         <p id="roomNotice" class="notice" role="status"></p>
@@ -117,6 +124,12 @@
           <div id="scene"></div>
           <div class="camera-tag" id="cameraTag"></div>
           <div id="danger"></div>
+          <div id="altitude" class="altitude hidden" aria-label="현재 높이"></div>
+          <div id="weatherBanner" class="weather-banner hidden" data-kind="" data-phase="">
+            <span data-wx="gale"><i data-icon="gale"></i></span><span data-wx="rain"><i data-icon="rain"></i></span
+            ><span data-wx="solar"><i data-icon="solar"></i></span><span data-wx="quake"><i data-icon="quake"></i></span>
+            <b id="weatherName"></b><small id="weatherTime"></small>
+          </div>
           <div id="springStatus"></div>
           <p id="netStatus" role="status"></p>
           <div class="minimap" id="minimap" aria-label="전체 진행도">
@@ -129,6 +142,8 @@
               <p id="finishReason"></p>
               <strong id="champion"></strong>
               <p id="finishCaption">우승!</p>
+              <p id="newRecord" class="new-record hidden">✦ 신기록!</p>
+              <ol id="endlessBoard" class="endless-board hidden" aria-label="최고 높이 순위"></ol>
               <button id="again" class="primary">다시 하기</button
               ><button id="finishExit" class="secondary">로비로</button>
             </div>

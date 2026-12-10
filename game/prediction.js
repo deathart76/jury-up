@@ -14,12 +14,33 @@
     stamp = seen = 0;
     offset = { x: 0, y: 0 };
   }
+  // 무한 모드 악천후: 스냅샷의 weather(시작·끝 시각 포함)로 예측 시각 t에 활성인지 판단한다.
+  // 스냅샷 이후에 예고가 활성으로 넘어가는 틱도 시각 기준으로 따라가고, 맑음에서 시작하는 악천후는 다음 스냅샷이 바로잡는다.
+  function weatherAt(s, t) {
+    const w = s.weather;
+    return w && t >= w.startsAt && t < w.endsAt ? w : null;
+  }
+  // 돌풍 방향: 스냅샷의 dir은 그 시각의 방향이라, 지속 시작 기준 4초 반전 구간 번호로 처음 방향을 되돌린 뒤 t의 방향을 구한다.
+  function galeDir(w, s, t) {
+    const flips = (time) => (time >= w.startsAt && Math.floor((time - w.startsAt) / RULES.galeFlip) % 2 ? -1 : 1);
+    return (w.dir || 1) * flips(s.time) * flips(t);
+  }
   function advance(p, command, s, map) {
     if (!p?.alive || !map) return;
     const t = p.at + DT,
       stunned = t < p.stunUntil;
     const wind = p.windUntil > t ? p.windSpeed : 0;
-    p.vx = horizontal(p.vx - wind, command.move, stunned) + wind;
+    const weather = map.mode === 'endless' ? weatherAt(s, t) : null;
+    // 돌풍은 별도 속도 성분(galeV)에 가속을 쌓고 끝나면 감쇠한다. 코어 step()과 같은 순서·상수다.
+    let gale = 0;
+    if (map.mode === 'endless') {
+      let v = p.galeV || 0;
+      if (weather?.kind === 'gale')
+        v = Math.max(-RULES.galeMax, Math.min(RULES.galeMax, v + galeDir(weather, s, t) * (p.grounded ? RULES.galeGround : RULES.galeAir) * DT));
+      else if (v) v = Math.abs(v) <= RULES.galeDecay * DT ? 0 : v - Math.sign(v) * RULES.galeDecay * DT;
+      p.galeV = gale = v;
+    }
+    p.vx = horizontal(p.vx - wind - gale, command.move, stunned, weather?.kind === 'rain') + wind + gale;
     if (p.grounded && command.jump && !stunned) {
       p.vy =
         (t < p.springUntil ? p.springJump : RULES.jump) + HopCore.chargeBonus(t, (p.contactTime || 0) + DT, map.mode);
@@ -30,7 +51,7 @@
       y = p.y + p.vy * DT - RULES.gravity * DT * DT * 0.6;
     const support = p.grounded ? map.platforms[p.platformId] : null;
     if (support && support.collapseAt > t)
-      x += platformX(support, t, s.climax) - platformX(support, t - DT, s.climax);
+      x += platformX(support, t, s.climax, s.weather) - platformX(support, t - DT, s.climax, s.weather);
     p.platformId = null;
     p.vy -= RULES.gravity * DT;
     p.grounded = false;
@@ -66,7 +87,7 @@
             fraction=HopCore.goalLandingFraction(o,oldX,oldY,p.x,y);
             return Number.isFinite(fraction);
           }
-          return Math.abs(p.x-platformX(o,t,s.climax))<=o.w/2+RULES.halfWidth*.56;
+          return Math.abs(p.x-platformX(o,t,s.climax,s.weather))<=o.w/2+RULES.halfWidth*.56;
         });
         if (pad) {
           if(pad.kind==='goal')p.x=oldX+(p.x-oldX)*fraction;

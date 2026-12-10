@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const prefix = 'cotton-hop-v1-',
-    version = 7;
+    version = 8;
   const errors = {
     'peer-unavailable': '그 코드로 열린 방을 찾지 못했어요. 방장에게 4자리 코드를 다시 확인해 주세요.',
     'browser-incompatible':
@@ -27,7 +27,8 @@
   function open(hooks) {
     const channels = new Map(),
       pairs = new Map(),
-      admissions = new Map();
+      admissions = new Map(),
+      kicked = new Set();
     let peer,
       upstream,
       closed = false,
@@ -46,6 +47,9 @@
       localId = null,
       latest = null,
       joined = false;
+    // 방장이 대기실에서 고르는 경기 모드('race'|'endless'). 방 정보에 실려 모두에게 전해진다.
+    let mode = 'race',
+      rounds = 0;
     const host = hooks.isHost;
     let localReady = false,
       misses = 0,
@@ -72,6 +76,11 @@
       start,
       back,
       state,
+      kick,
+      setMode,
+      get mode() {
+        return mode;
+      },
     };
     function send(c, m) {
       if (c?.open) c.send(m);
@@ -141,7 +150,7 @@
       hooks.onError(msg+detail,retryable);
     }
     function info() {
-      return { code, players: roster.slice() };
+      return { code, players: roster.slice(), mode };
     }
     function lobby() {
       const room = info();
@@ -154,6 +163,9 @@
     }
     function admit(c, hello) {
       if (channels.has(c.peer)) return reject(c, '이미 이 방에 입장한 연결이에요.');
+      // 내보내진 기기는 방이 살아 있는 동안 어느 시점에도 다시 들어올 수 없다.
+      if (typeof hello.device === 'string' && kicked.has(hello.device))
+        return reject(c, '이 방에서 내보내진 기기예요.');
       if (phase !== 'lobby') return reject(c, '이미 시작된 방이에요. 다음 판 대기실에서 입장해 주세요.');
       if (hello.v !== version) return reject(c, '게임 버전이 달라요. 페이지를 새로고침해 주세요.');
       let id = null;
@@ -168,9 +180,24 @@
         roster.push({ id, name, color: hello.color });
       }
       channels.set(c.peer, c);
-      pairs.set(c.peer, { id, ack: 0, seen: Date.now(), misses: 0 });
+      const device = typeof hello.device === 'string' && /^[0-9a-f]{32}$/.test(hello.device) ? hello.device : null;
+      pairs.set(c.peer, { id, ack: 0, seen: Date.now(), misses: 0, device });
       send(c, { k: 'accept', id });
       lobby();
+    }
+    // 방장 전용. 알림을 보내고 잠시 뒤 연결을 닫아, 이후는 일반 퇴장 처리(depart)를 그대로 탄다.
+    function kick(id) {
+      if (!host || closed || !id || id === localId) return false;
+      for (const [key, p] of pairs) {
+        if (p.id !== id) continue;
+        const c = channels.get(key);
+        if (!c) return false;
+        if (p.device) kicked.add(p.device);
+        send(c, { k: 'kick' });
+        setTimeout(() => c.close(), 250);
+        return true;
+      }
+      return false;
     }
     function listen(c) {
       let hello=false,ended=false;
@@ -260,8 +287,18 @@
       if (host) release();
       else send(upstream, { k: 'ready', epoch });
     }
+    // 방장 전용. 대기실에서만 바꿀 수 있고, 바꾸면 모두의 대기실 정보를 즉시 갱신한다.
+    function setMode(next) {
+      if (!host || closed || phase !== 'lobby' || !['race', 'endless'].includes(next) || next === mode) return false;
+      mode = next;
+      lobby();
+      return true;
+    }
+    // seed를 주지 않으면 방장이 접속 코드·회차·참가자로 시드를 계산한다(관전자는 roster에 없다).
     function start(seed) {
       if (!host || closed || !['lobby', 'finished'].includes(phase)) return;
+      rounds++;
+      if (!Number.isInteger(seed)) seed = HopUI.roomSeed(code, rounds, roster);
       phase = 'preparing';
       localReady = false;
       waiting.clear();
@@ -271,7 +308,7 @@
       }
       latest = null;
       epoch++;
-      const info = { seed, roster: roster.map((p) => ({ ...p })) };
+      const info = { seed, roster: roster.map((p) => ({ ...p })), mode };
       prepareTimer = setTimeout(() => {
         if (phase !== 'preparing' || closed) return;
         phase = 'lobby';
@@ -327,6 +364,9 @@
         case 'reject':
           fail(m.msg);
           break;
+        case 'kick':
+          fail('방장이 방에서 내보냈어요.');
+          break;
         case 'end':
           fail('방장이 나가서 레이스가 끝났어요. 새 방을 만들거나 다른 방의 코드로 입장해 주세요.');
           break;
@@ -339,6 +379,7 @@
         case 'room':
           if (joined) {
             endStage();
+            mode = m.room?.mode === 'endless' ? 'endless' : 'race';
             hooks.onRoom(m.room, localId);
           }
           break;
@@ -416,7 +457,7 @@
             if(!current())return;
             stopIceWatch?.();
             beginStage('admission');
-            send(c,{k:'hello',v:version,watch:!hooks.p,...hooks.p});
+            send(c,{k:'hello',v:version,watch:!hooks.p,device:HopUI.device(),...hooks.p});
           });
           c.on('data',m=>{if(current())receive(m);});
           const lost=()=>{

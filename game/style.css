@@ -506,6 +506,26 @@ legend {
   padding: 8px 0;
   font-size: 14px;
 }
+.kick {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid #e5becd;
+  background: #fff7fa;
+  color: #9d3d61;
+  font-size: 12px;
+  font-weight: 800;
+}
+.kick:disabled {
+  opacity: 0.5;
+}
+.roster li .kick {
+  margin-left: 4px;
+}
+.roster li {
+  min-width: 0;
+}
 .dot {
   flex: none;
   display: inline-block;
@@ -703,6 +723,11 @@ dialog::backdrop {
   display: grid;
   grid-template-columns: 15px 12px minmax(0, 1fr) auto;
   gap: 6px;
+}
+#rank .kick {
+  min-height: 24px;
+  padding: 1px 7px;
+  font-size: 11px;
 }
 #rank span.name {
   overflow-wrap: anywhere;
@@ -1027,6 +1052,12 @@ dialog::backdrop {
     margin: 0;
     font-size: 9px;
   }
+  #rank .kick {
+    grid-column: 3;
+    justify-self: start;
+    min-height: 20px;
+    font-size: 9px;
+  }
   #rank .dot {
     width: 9px;
     height: 9px;
@@ -1104,5 +1135,225 @@ dialog::backdrop {
   @keyframes winner-arrives {
     from { opacity: 0; transform: translateY(12px) scale(.98); }
     to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+/* 무한 모드: 대기실 모드 선택, 로비 최고 기록, HUD, 악천후 배너·화면 효과, 결과 순위표 */
+.play-links {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.endless-best {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #8a4a6a;
+  font-variant-numeric: tabular-nums;
+}
+.mode-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+.mode-pick button {
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid #e5becd;
+  background: #fff7fa;
+  color: #9d3d61;
+  font-weight: 800;
+  font-size: 14px;
+}
+.mode-pick button[aria-pressed='true'] {
+  background: #dc527e;
+  border-color: #dc527e;
+  color: #fff;
+}
+.mode-pick button:disabled {
+  cursor: default;
+}
+.mode-pick button:disabled[aria-pressed='false'] {
+  opacity: 0.55;
+}
+.mode-desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+.altitude {
+  position: absolute;
+  top: 40px;
+  left: 10px;
+  padding: 4px 9px;
+  border-radius: 12px;
+  background: #fff9fcda;
+  color: #7a3558;
+  font-size: 12px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.weather-banner {
+  position: absolute;
+  left: 50%;
+  top: 42px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 90px);
+  padding: 5px 11px;
+  border-radius: 14px;
+  border: 1px solid #b9a8cf;
+  background: #f4efffee;
+  color: #4d3a78;
+  font-size: 13px;
+  font-weight: 850;
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.weather-banner[data-phase='warning'] {
+  background: #fff1d6f2;
+  border-color: #e3a24e;
+  color: #7d4a0c;
+}
+.weather-banner [data-wx] {
+  display: none;
+}
+.weather-banner[data-kind='gale'] [data-wx='gale'],
+.weather-banner[data-kind='rain'] [data-wx='rain'],
+.weather-banner[data-kind='solar'] [data-wx='solar'],
+.weather-banner[data-kind='quake'] [data-wx='quake'] {
+  display: inline-flex;
+}
+.weather-banner .icon {
+  width: 18px;
+  height: 18px;
+}
+.weather-banner small {
+  font-size: 12px;
+  font-weight: 800;
+}
+#mapDots.no-space:before {
+  display: none;
+}
+.weather-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.weather-fx[data-phase='warning'] {
+  opacity: 0.3;
+}
+.weather-fx[data-phase='active'] {
+  opacity: 1;
+}
+.weather-fx[data-kind='gale'] {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='130'%3E%3Cpath d='M10 14h90M150 44h70M40 74h100M180 100h60M0 120h40' stroke='white' stroke-opacity='.75' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 260px 130px;
+  animation: wx-gale-r 0.8s linear infinite;
+}
+.weather-fx[data-kind='gale'][data-dir='l'] {
+  animation-name: wx-gale-l;
+}
+.weather-fx[data-kind='rain'] {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M30 4l-8 26M84 44l-8 26M54 80l-8 26M108 2l-8 26M10 62l-8 26' stroke='%23d6ecff' stroke-opacity='.85' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 120px 120px;
+  animation: wx-rain 0.55s linear infinite;
+}
+.weather-fx[data-kind='solar'] {
+  box-shadow: inset 0 0 70px 16px #ff9a2ecc, inset 0 0 18px 4px #ffd27a;
+  background: radial-gradient(ellipse at center, transparent 58%, #ffb04a55);
+  animation: wx-solar 0.9s ease-in-out infinite;
+}
+@keyframes wx-gale-r {
+  to { background-position: 260px 0; }
+}
+@keyframes wx-gale-l {
+  to { background-position: -260px 0; }
+}
+@keyframes wx-rain {
+  to { background-position: -24px 120px; }
+}
+@keyframes wx-solar {
+  0%, 100% { filter: brightness(0.75); }
+  50% { filter: brightness(1.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* 움직임을 줄이는 설정에서는 섬광·흐름을 멈추고 정지한 표시만 남긴다. */
+  .weather-fx {
+    animation: none !important;
+  }
+  .weather-fx[data-kind='solar'] {
+    box-shadow: inset 0 0 36px 6px #ff9a2e88;
+  }
+}
+.result.endless > div {
+  width: min(94%, 360px);
+}
+.new-record {
+  color: #c2410c !important;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.endless-board {
+  list-style: none;
+  margin: 6px 0 4px;
+  padding: 0;
+  max-height: 42%;
+  overflow-y: auto;
+  text-align: left;
+}
+.endless-board li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border-bottom: 1px solid #f1e9ed;
+  font-size: 13px;
+}
+.endless-board b {
+  width: 1.2em;
+  text-align: center;
+}
+.endless-board .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.endless-board small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .play-links {
+    gap: 10px;
+  }
+  .play-links button {
+    font-size: 13px;
+  }
+  .altitude {
+    top: 34px;
+    font-size: 11px;
+  }
+  .weather-banner {
+    top: 34px;
+    font-size: 12px;
+    max-width: calc(100% - 80px);
+  }
+  .result.endless > div {
+    padding: 8px 12px 12px;
+  }
+  .endless-board {
+    max-height: 36%;
+  }
+  .endless-board li {
+    font-size: 12px;
   }
 }

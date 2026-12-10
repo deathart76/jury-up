@@ -3,7 +3,15 @@
 
   const mix = (a, b, t) => a + (b - a) * t;
   const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
-  const spaceHeight = map => map.goalY*.65;
+  // 무한 모드는 GOAL이 없어 코어가 주는 spaceY를 쓴다. 대전·연습은 기존처럼 goalY의 65%다.
+  const spaceHeight = map => map.spaceY ?? map.goalY*.65;
+  // 불량 토끼 마리별 색조(0번이 기존 빨강). 둘째·셋째는 분홍보라와 주황으로 살짝 달리한다.
+  const bossTints = [
+    {red:'#cf4d61',pink:'#f79b9d',back:'#b44963',bolt:['#e88e99','#ffbd7d','#e36d7e']},
+    {red:'#b855a8',pink:'#e8a2dc',back:'#92468f',bolt:['#d19ad8','#f0b8e8','#c566c0']},
+    {red:'#d8833f',pink:'#ffc79a',back:'#b86a38',bolt:['#f2b078','#ffd9a8','#e8924e']}
+  ];
+  const bossIndex = id => id==='red-rabbit-3' ? 2 : id==='red-rabbit-2' ? 1 : 0;
   const colors = {
     cloud: ['#e5b3bf', '#fbe7e0', '#fff7e9'],
     start: ['#d6a5ad', '#96c7a2', '#cef0bc'],
@@ -62,7 +70,7 @@
       const arrival = (p.vy + Math.sqrt(p.vy*p.vy+2*rules.gravity*drop)) / rules.gravity;
       const footX = p.x + p.vx*Math.min(arrival,.45);
       if (map.levels[n].some(platform=>platform.collapseAt>state.time+arrival &&
-          Math.abs(footX-global.HopCore.platformX(platform,state.time+arrival,state.climax))<platform.w/2+.2)) return false;
+          Math.abs(footX-global.HopCore.platformX(platform,state.time+arrival,state.climax,state.weather))<platform.w/2+.2)) return false;
     }
     return true;
   }
@@ -129,6 +137,12 @@
     const glow = document.createElement('div');
     glow.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;box-shadow:inset 0 0 clamp(25px,5vw,85px) #cf4e81aa;transition:opacity 1s';
     layer.appendChild(glow);
+    // 악천후 화면 효과(돌풍 줄무늬·빗줄기·태양풍 가장자리). 모양은 style.css의 .weather-fx 규칙이 그린다.
+    const weatherFx = document.createElement('div');
+    weatherFx.className = 'weather-fx';
+    layer.appendChild(weatherFx);
+    let fxKey = '';
+    const shieldSeen = new Map(), itemSeen = new Map(), bursts = [];
     const motion = !global.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const confetti = ['#ffd776','#92d7bb','#ff92a9','#c6aff3','#fff2c7'];
     let finishStarted = null;
@@ -196,7 +210,24 @@
     let map = null, camX = 0, camY = null, camReason = '', focusId = null, focusLock = 0;
     let width = 1, height = 1, halfY = 6, halfX = 9;
     const occupied = [], usedLabels = new Set(), gateBands = [];
-    let previousTime = 0;
+    let previousTime = 0, rainy = false;
+    const bandsByHeight = new Map();
+    let bandedCount = 0;
+    // 철골·왕복문 띠를 만든다. 무한 모드에서 맵이 이어 붙으면 새로 생긴 철골만 추가한다.
+    function syncBands() {
+      const barriers = map?.barriers || [];
+      for (; bandedCount < barriers.length; bandedCount++) {
+        const barrier = barriers[bandedCount];
+        let band=bandsByHeight.get(barrier.y);
+        if (!band) {
+          band={barriers:[],bottom:Infinity,top:-Infinity};
+          bandsByHeight.set(barrier.y,band); gateBands.push(band);
+        }
+        band.barriers.push(barrier);
+        band.bottom=Math.min(band.bottom,barrier.y-barrier.h/2);
+        band.top=Math.max(band.top,barrier.y+barrier.h/2);
+      }
+    }
     function resize() {
       width = Math.max(1, layer.clientWidth);
       height = Math.max(1, layer.clientHeight);
@@ -212,18 +243,9 @@
     observer.observe(container); resize();
     function setMap(nextMap) {
       map = nextMap; finishStarted = null; camY = null; focusId = null; focusLock = 0; previousTime = 0;
-      gateBands.length=0;
-      const bandsByHeight=new Map();
-      for (const barrier of nextMap.barriers || []) {
-        let band=bandsByHeight.get(barrier.y);
-        if (!band) {
-          band={barriers:[],bottom:Infinity,top:-Infinity};
-          bandsByHeight.set(barrier.y,band); gateBands.push(band);
-        }
-        band.barriers.push(barrier);
-        band.bottom=Math.min(band.bottom,barrier.y-barrier.h/2);
-        band.top=Math.max(band.top,barrier.y+barrier.h/2);
-      }
+      gateBands.length=0; shieldSeen.clear(); itemSeen.clear(); bursts.length=0;
+      bandsByHeight.clear(); bandedCount=0;
+      syncBands();
       for (const el of labels.values()) el.remove();
       labels.clear();
     }
@@ -306,6 +328,7 @@
       piece(wafer ? 'wafer' : 'slab', base, x, y - .32, 0, w * .97, .5, 1.04);
       if (detail > 0) piece('slab', trim, x, y - .139, .012, w, .26, 1.15);
       piece('slab', glaze, x, y - .055, .016, w * 1.003, .108, 1.17);
+      if (rainy) piece('slab', '#e9f5ff', x, y - .03, .02, w * .88, .034, 1.19); // 비: 젖은 윗면 광택
       if (p.kind === 'cloud' && detail > 0) {
         const tufts = detail===1 ? 3 : Math.max(3, Math.round(w / .7));
         for (let j = 0; j < tufts; j++) {
@@ -513,9 +536,9 @@
     function saucer(b,t) {
       const windup=b.action==='windup'&&b.windupUntil>0, charge=b.action==='charge';
       const x=b.x+(windup&&motion?.05*Math.sin(t*55):0),y=b.y, facing=b.facing||1, aiming=b.action==='aim', stunned=b.action==='stunned';
-      const red='#cf4d61',pink='#f79b9d';
+      const tn=bossTints[bossIndex(b.id)], red=tn.red, pink=tn.pink;
       // 좌표가 가리키는 것은 공격의 출발점이다. 조종석은 그 뒤에서 토끼 몸통만 감싼다.
-      piece('ball','#b44963',x,y+.14,-.05,.285,.29,.20);
+      piece('ball',tn.back,x,y+.14,-.05,.285,.29,.20);
       for(const side of [-1,1]){
         const ex=x+side*.13, tilt=side*.13-facing*.09;
         piece('ball',red,ex,y+.70,-.06,.095,.274,.084,tilt);
@@ -577,10 +600,10 @@
     function spaceProjectile(h,flying=true) {
       const x=h.x,y=h.y,r=h.radius, speed=Math.hypot(h.vx,h.vy)||1;
       const dx=h.vx/speed,dy=h.vy/speed,angle=Math.atan2(-dx,dy);
-      const meteor=h.kind==='meteor';
+      const meteor=h.kind==='meteor', bolt=bossTints[bossIndex(h.owner)].bolt;
       for(let i=flying?2:0;i>=1;i--){
         const tail=r*(.65+i*.60);
-        piece('ball',meteor?(i===2?'#d8adc0':'#f4c39d'):(i===2?'#e88e99':'#ffbd7d'),
+        piece('ball',meteor?(i===2?'#d8adc0':'#f4c39d'):(i===2?bolt[0]:bolt[1]),
           x-dx*tail,y-dy*tail,-.09,r*(.48-i*.11),r*(.77-i*.11),r*.16,angle);
       }
       if(meteor) {
@@ -590,7 +613,7 @@
         // 앞면의 별은 꼭짓점 다섯 개로 만든 단 하나의 도형이다.
         piece('meteorStar','#ffe58a',x,y,r*.84+.025,r*.61,r*.61,.15,-.09);
       } else {
-        piece('ball','#e36d7e',x,y,.025,r,r,r*.75);
+        piece('ball',bolt[2],x,y,.025,r,r,r*.75);
         piece('ball','#ffdb96',x+dx*r*.15,y+dy*r*.15,r*.53,r*.64,r*.64,r*.26);
         piece('ink','#fff3be',x+dx*r*.22,y+dy*r*.22,r*.77,r*.31,r*.31,r*.08);
       }
@@ -634,12 +657,12 @@
         const above=ledge && map.levels[ledge.level+1];
         if (above?.length) {
           const next=above.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);
-          const x=global.HopCore.platformX(next,t,s.climax);
+          const x=global.HopCore.platformX(next,t,s.climax,s.weather);
           lookX+=clamp((x-player.x)*.20,-halfX*.23,halfX*.23);
           if(!opts.spectator && opts.localId===player.id) landingHint={x,pad:next,row:above};
         }
       }
-      if (halfX<6 && player.y>map.goalY-3) {
+      if (halfX<6 && map.mode!=='endless' && player.y>map.goalY-3) {
         // 세로 화면에서는 승선할 때 선수와 뱃머리·꼬리가 함께 화면에 들어오게 한다.
         const deck=map.levels[map.levels.length-1][0];
         const approach=clamp((player.y-map.goalY+3)/3,0,1);
@@ -655,14 +678,30 @@
       const skyProgress=clamp((cameraHeight-horizon+4)/8,0,1);
       const band=Math.round(skyProgress*skyProgress*(3-2*skyProgress)*40);
       if(band!==skyBand){upperSky.style.opacity=String(band/40);skyBand=band;}
-      camera.position.set(camX,camY+4.5,32);
-      camera.lookAt(camX,camY,0);camera.updateMatrixWorld();
+      // 지진 동안만 아주 약하게 흔든다(멀미 방지로 움직임 줄이기 설정이면 생략).
+      const quake = s.phase==='racing' && s.weather?.kind==='quake' ? s.weather : null;
+      let shakeX=0, shakeY=0;
+      if(quake && motion){
+        const env=clamp(Math.min((t-quake.startsAt)/.3,(quake.endsAt-t)/.3),0,1);
+        shakeX=.045*env*Math.sin(t*41); shakeY=.035*env*Math.sin(t*33+1.3);
+      }
+      camera.position.set(camX+shakeX,camY+4.5+shakeY,32);
+      camera.lookAt(camX+shakeX,camY+shakeY,0);camera.updateMatrixWorld();
+      // 악천후 화면 효과 갱신(종류·단계·돌풍 방향이 바뀔 때만 DOM을 건드린다).
+      const wx = s.phase==='racing' ? s.weather : null;
+      const key = wx ? wx.kind+':'+wx.phase+':'+(wx.dir>0?'r':'l') : '';
+      if(key!==fxKey){
+        fxKey=key;
+        weatherFx.dataset.kind=wx?.kind||''; weatherFx.dataset.phase=wx?.phase||''; weatherFx.dataset.dir=wx?.dir>0?'r':'l';
+      }
+      rainy = wx?.kind==='rain' && wx.phase==='active';
       if (landingHint && landingHint.row.every(p=>
-        Math.abs(global.HopCore.platformX(p,t,s.climax)-camX)-p.w/2>halfX)) {
+        Math.abs(global.HopCore.platformX(p,t,s.climax,s.weather)-camX)-p.w/2>halfX)) {
         const side=Math.sign(landingHint.x-camX);
         tag('landing-edge',side<0?'← 다음 발판':'다음 발판 →',
           camX+side*(halfX-.35),landingHint.pad.y+.30,'#adbd91');
       }
+      syncBands();
       const bottom = camY-halfY-1.8, top=camY+halfY+1.8;
       const visible=(x,y,r=0)=>y>=bottom-r && y<=top+r && Math.abs(x-camX)<=halfX+1.4+r;
       depthOffset = 0;
@@ -671,7 +710,7 @@
       for (let level=firstLevel;level<=lastLevel;level++) {
         for (const p of map.levels[level]) {
           if(t>=p.collapseAt)continue;
-          const x=global.HopCore.platformX(p,t,s.climax);
+          const x=global.HopCore.platformX(p,t,s.climax,s.weather);
           if (Math.abs(x-camX)>halfX+p.w/2+.8) continue;
           platform(p,x,t,p.collapseAt-t<2);
         }
@@ -729,14 +768,39 @@
       }
       // 발판 전면에서 진행하는 공중 공격은 비행접시와 탄체의 실루엣 전체가 보인다.
       depthOffset=.98;
-      if(s.boss && s.boss.action==='windup' && s.boss.windupUntil>0)ramWarning(s.boss,t,visible);
-      if(s.boss && visible(s.boss.x,s.boss.y,1.1))saucer(s.boss,t);
+      // 불량 토끼는 마리마다 돌진 예고·스턴 별을 따로 그린다(구 스냅샷은 boss만 있다).
+      for(const b of s.bosses || (s.boss ? [s.boss] : [])){
+        if(b.action==='windup' && b.windupUntil>0)ramWarning(b,t,visible);
+        if(visible(b.x,b.y,1.1))saucer(b,t);
+      }
       for(const h of s.hazards) {
         if(h.kind==='meteor' || h.kind==='ufoBolt'){
           depthOffset=.98;
           if(h.phase==='warning')warning(h,t,visible);
           else if(visible(h.x,h.y,h.radius*2))spaceProjectile(h);
         } else if(visible(h.x,h.y)){depthOffset=.65;hazard(h,t);}
+      }
+      // 태양풍으로 보호 방울이 사라지는 순간 그 자리에 주황 파문을 잠깐 띄운다.
+      for(const p of s.players){
+        const has=p.shieldCharges>0 && p.shieldUntil>t;
+        if(shieldSeen.get(p.id) && !has && wx?.kind==='solar' && wx.phase==='active') bursts.push({x:p.x,y:p.y,at:t});
+        shieldSeen.set(p.id,has);
+      }
+      // 태양풍 활성 직후 아이템이 한꺼번에 사라지면 그 자리에도 같은 파문을 띄운다.
+      const solarNow=wx?.kind==='solar' && wx.phase==='active' && t-wx.startsAt<.35;
+      const itemsNow=new Map(s.items.map(it=>[it.id,it]));
+      if(solarNow)for(const [id,it] of itemSeen)if(!itemsNow.has(id))bursts.push({x:it.x,y:it.y,at:t});
+      itemSeen.clear();
+      for(const [id,it] of itemsNow)itemSeen.set(id,{x:it.x,y:it.y});
+      for(let i=bursts.length-1;i>=0;i--){
+        const age=t-bursts[i].at;
+        if(age<0 || age>.6){bursts.splice(i,1);continue;}
+        const b=bursts[i], r=motion?.45+age*2.4:.9;
+        piece('ring','#ffb26b',b.x,b.y+.06,.3,r,r*1.2,.3,0,.15);
+        for(let k=0;k<6;k++){
+          const a=k*Math.PI/3+age*2;
+          piece('gem','#ffd9a0',b.x+Math.cos(a)*r*1.1,b.y+.06+Math.sin(a)*r*1.1,.32,.07,.1,.03,a);
+        }
       }
       depthOffset=.65;
       for(const shot of s.shots) if(visible(shot.x,shot.y)) {

@@ -16,7 +16,8 @@
     self = null,
     role = '',
     frame = 0,
-    round = 0;
+    round = 0,
+    gameMode = 'race'; // 현재 판의 규칙: 'race' | 'practice' | 'endless'
   let last = 0,
     accumulator = 0,
     hudAt = -1,
@@ -43,6 +44,36 @@
     el('rank').replaceChildren();
     el('mapDots').replaceChildren();
   }
+  // 방장 전용 내보내기 버튼. 방장 화면에서만 만들어 다른 화면에는 DOM 자체가 없다.
+  function kickButton(p) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'kick';
+    b.textContent = '내보내기';
+    b.setAttribute('aria-label', p.name + ' 내보내기');
+    b.onclick = () => askKick(p, b);
+    return b;
+  }
+  function askKick(p, button) {
+    dialog('<h2>참가자 내보내기</h2><p id="kickAsk"></p><button class="primary" id="kickYes">내보내기</button><button class="secondary" id="kickNo">취소</button>');
+    el('kickAsk').textContent = p.name + ' 님을 내보낼까요?';
+    el('kickNo').onclick = () => el('dialog').close();
+    el('kickYes').onclick = () => {
+      el('dialog').close();
+      if (net?.kick(p.id)) button.disabled = true;
+    };
+  }
+  // 무한 모드의 높이(m)와 층수. 기록은 소수 2자리로 반올림된 peak라 0.005 여유를 둬 층 경계 오차를 막는다.
+  const heightOf = (y) => Math.max(0, y - HopCore.RULES.halfHeight);
+  // 무한 모드 참가자·관전자의 맵 확장: 방장 스냅샷의 맵 길이까지, 그리고 최고 peak가 끝에서 90층 안이면 더 이어 붙인다.
+  // 방장(60층)보다 일찍 확장하므로 발판이 없는 프레임이 생기지 않는다. 구간 내용은 시드에서만 정해져 어느 쪽이 먼저여도 같다.
+  const growMap = (s) => {
+    if (map?.mode !== 'endless' || !s?.players?.length) return;
+    HopCore.ensureMap(map, Math.max(...s.players.map((p) => p.peak)), 90, s.mapFloors || 0);
+  };
+  const floorAt = (height) => Math.max(0, HopCore.levelAtY(map, height + 0.005));
+  const tenths = (height) => (Math.round(height * 10) / 10).toFixed(1);
+  const MINIMAP_SPAN = 60; // 무한 모드 미니맵이 선두 아래로 보여 주는 높이(m)
   function scoreRow(p) {
     if (rankRows.has(p.id)) return rankRows.get(p.id);
     const li = document.createElement('li'),
@@ -53,6 +84,7 @@
     name.className = 'name';
     name.textContent = p.name;
     li.append(number, dot(p.color), name, detail);
+    if (role === 'host' && net && p.id !== self) li.append(kickButton(p));
     const row = { li, number, detail };
     rankRows.set(p.id, row);
     return row;
@@ -67,9 +99,12 @@
       const cd = Math.max(0, p.throwAt - s.time),
         stunned = !finished && p.stunUntil > s.time;
       let status;
-      if (finished) status = '최고 ' + p.peak.toFixed(2) + 'm';
+      const endless = map.mode === 'endless';
+      if (finished && endless) status = '최고 ' + tenths(p.peak) + 'm · ' + floorAt(p.peak) + '층';
+      else if (finished) status = '최고 ' + p.peak.toFixed(2) + 'm';
       else if (!p.alive) status = cd > 0 ? '탈락 · ' + cd.toFixed(1) + '초' : '탈락';
       else if (stunned) status = '기절';
+      else if (endless) status = (risk ? '위험 · ' : '') + tenths(heightOf(p.y)) + 'm · ' + floorAt(heightOf(p.y)) + '층';
       else status = (risk ? '위험 · ' : '') + Math.max(0, Math.floor(p.y)) + 'm';
       textAt(row.number, String(i + 1));
       textAt(row.detail, status);
@@ -79,6 +114,14 @@
       row.li.dataset.stunned = stunned;
       if (list.children[i] !== row.li) list.insertBefore(row.li, list.children[i] || null);
     });
+    // 무한 모드: GOAL이 없으므로 선두를 맨 위에 두고 그 아래 MINIMAP_SPAN m 안의 상대 위치를 보여 준다.
+    const endlessMap = map.mode === 'endless';
+    const lead = endlessMap ? Math.max(...s.players.map((p) => p.y)) : 0;
+    if (endlessMap) {
+      const line = 94 * (1 - (lead - map.spaceY) / MINIMAP_SPAN);
+      el('mapDots').classList.toggle('no-space', line < 0 || line > 100);
+      el('mapDots').style.setProperty('--space-line', line.toFixed(1) + '%');
+    }
     s.players.forEach((p, i) => {
       let marker = mapMarkers.get(p.id);
       if (!marker) {
@@ -87,10 +130,13 @@
         el('mapDots').append(marker);
         mapMarkers.set(p.id, marker);
       }
-      marker.style.bottom = (Math.min(1, Math.max(0, p.y / map.goalY)) * 94).toFixed(1) + '%';
+      const ratio = endlessMap ? 1 - (lead - p.y) / MINIMAP_SPAN : p.y / map.goalY;
+      marker.style.bottom = (Math.min(1, Math.max(0, ratio)) * 94).toFixed(1) + '%';
       marker.style.opacity = p.alive ? 1 : 0.45;
     });
   }
+  // 악천후 표시 이름과 짧은 설명. 종류는 코어 스냅샷 weather.kind와 같다.
+  const WEATHER = { gale: '돌풍', rain: '비', solar: '태양풍', quake: '지진' };
   const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const show = (node, on) => node.classList.toggle('hidden', !on);
   function input() {
@@ -131,8 +177,15 @@
     music(false);
     if (window.HopPrediction) HopPrediction.clear();
   }
+  // 로비의 무한 모드 최고 기록. 기록이 없으면 숨긴다.
+  function showBest() {
+    const best = HopUI.endlessBest();
+    show(el('endlessBest'), !!best);
+    if (best) el('endlessBest').textContent = '내 최고 ' + best.height.toFixed(1) + 'm · ' + best.floor + '층';
+  }
   function home(message = '') {
     stop();
+    showBest();
     if (net) net.close();
     net = room = null;
     el('dialog').close();
@@ -219,6 +272,7 @@
         const tag = document.createElement('small');
         tag.textContent = p.id === 'host' ? '방장' : p.id === self ? '나' : '';
         li.append(tag);
+        if (self === 'host' && p.id !== 'host') li.append(kickButton(p));
         return li;
       }),
     );
@@ -229,6 +283,16 @@
           ? '방장이 시작하면 레이스에 입장해요.'
           : '관전 중 · 방장이 시작하면 카메라가 선두를 따라가요.';
     show(el('start'), self === 'host');
+    // 방장만 모드를 바꿀 수 있고, 다른 화면은 방장이 고른 현재 모드를 보여 준다.
+    const endless = room.mode === 'endless';
+    for (const [id, on] of [['modeRace', !endless], ['modeEndless', endless]]) {
+      el(id).setAttribute('aria-pressed', String(on));
+      el(id).disabled = self !== 'host';
+    }
+    textAt(el('startText'), endless ? '무한 모드 시작' : '레이스 시작');
+    el('modeDesc').textContent = endless
+      ? 'GOAL 없이 5분 동안 가장 높이 오르면 이겨요. 불량 토끼와 악천후가 찾아와요.'
+      : '먼저 GOAL 우주선에 착지하면 이겨요.';
     el('roomNotice').textContent = '';
     panel('room');
   }
@@ -256,7 +320,11 @@
               ? names[e.to] + ' 탈락'
               : e.type === 'climax'
                 ? '클라이맥스 시작!'
-                : '';
+                : e.type === 'weather' && e.phase === 'warning' && WEATHER[e.kind]
+                  ? '곧 ' + WEATHER[e.kind] + '!'
+                  : e.type === 'solarStrip' && e.removed
+                    ? '태양풍으로 보호 방울 ' + e.removed + '개가 터졌어요'
+                    : '';
       if (line) {
         const entry = document.createElement('p');
         entry.textContent = line;
@@ -266,8 +334,27 @@
       const cue = { throw: 'throw', stun: 'stun', bossStun: 'stun', out: 'out', climax: 'climax', win: 'win', pickup: 'item', shieldBlock: 'item' }[
         e.type
       ];
-      if (cue && !(e.type === 'win' && role === 'practice' && s.reason !== 'goal')) sound(cue);
+      if (cue && !(e.type === 'win' && role === 'practice' && gameMode === 'practice' && s.reason !== 'goal')) sound(cue);
+      // 악천후는 예고가 뜰 때 기존 경고음(클라이맥스)을 한 번 울린다.
+      if (e.type === 'weather' && e.phase === 'warning') sound('climax');
     }
+  }
+  // 무한 모드 전용 HUD: 현재 높이·층수와 악천후 배너. race/practice에서는 숨긴다.
+  function drawEndlessHUD(s, subject) {
+    const endless = map.mode === 'endless';
+    show(el('altitude'), endless && !!subject);
+    const w = endless && s.phase === 'racing' ? s.weather : null;
+    show(el('weatherBanner'), !!w);
+    if (endless && subject) {
+      const height = heightOf(subject.y);
+      textAt(el('altitude'), (subject.id === self ? '' : subject.name + ' · ') + tenths(height) + 'm · ' + floorAt(height) + '층');
+    }
+    if (!w) return;
+    const banner = el('weatherBanner'), warning = w.phase === 'warning';
+    banner.dataset.kind = w.kind;
+    banner.dataset.phase = w.phase;
+    textAt(el('weatherName'), (warning ? '곧 ' : '') + WEATHER[w.kind]);
+    textAt(el('weatherTime'), Math.max(0, Math.ceil((warning ? w.startsAt : w.endsAt) - s.time)) + '초');
   }
   function updateHUD(s) {
     handleEvents(s);
@@ -277,6 +364,7 @@
     el('clock').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     drawStandings(s, players);
     const subject = mine?.alive ? mine : players.get(view?.focusId);
+    drawEndlessHUD(s, subject);
     const boosted = s.phase === 'racing' && subject?.alive && subject.springUntil > s.time;
     const boostLabel = boosted
       ? (subject === mine ? '' : subject.name + ' · ') + '도약 사탕 ×' + (subject.springStacks || 1) + ' · 남은 ' +
@@ -310,8 +398,12 @@
     if (s.phase === 'finished' && !finalTime) {
       finalTime = performance.now();
       music(false);
-      const record = role === 'practice' && s.reason !== 'goal';
-      show(el('winnerRibbon'), !record);
+      const endless = gameMode === 'endless';
+      const record = role === 'practice' && gameMode === 'practice' && s.reason !== 'goal';
+      show(el('winnerRibbon'), !record && !endless);
+      show(el('newRecord'), false);
+      show(el('endlessBoard'), false);
+      el('result').classList.toggle('endless', endless);
       el('champion').textContent = record ? '최고 ' + Math.floor(mine.peak) + 'm' : players.get(s.winner).name;
       el('finishReason').textContent = record
         ? (s.reason === 'timeout' ? '연습 시간 종료' : '구름 아래로 떨어졌어요')
@@ -324,15 +416,40 @@
           ? champion.peak.toFixed(2) + 'm에 ' + lead.toFixed(2) + '초 먼저 도달!'
           : '같은 높이·같은 시각 도달 · 참가 순서로 결정';
       }
-      el('finishCaption').textContent = record
+      if (!endless) el('finishCaption').textContent = record
         ? '정상까지 ' + Math.ceil(Math.max(0, map.goalY - mine.peak)) + 'm'
         : role === 'practice' ? '완주! ' + s.time.toFixed(1) + '초' : caption;
-      el('again').textContent = record ? '다시 도전' : '다시 하기';
+      el('again').textContent = record || (endless && s.players.length === 1) ? '다시 도전' : '다시 하기';
+      if (endless) showEndlessResult(s, players, mine);
       show(el('result'), true);
       show(el('again'), false);
       el('finishExit').textContent = room ? '대기실로' : '로비로';
       show(el('finishExit'), !room || self === 'host');
     }
+  }
+  // 무한 모드 결과: 최고 높이 1위와 전원의 높이·층수 순위표, 내 기기 최고 기록 저장.
+  function showEndlessResult(s, players, mine) {
+    const board = el('endlessBoard'), top = players.get(s.ranks[0]);
+    const solo = s.players.length === 1;
+    const line = (p) => tenths(p.peak) + 'm · ' + floorAt(p.peak) + '층';
+    el('champion').textContent = solo ? '최고 ' + tenths(top.peak) + 'm' : top.name;
+    el('finishCaption').textContent = solo ? floorAt(top.peak) + '층까지 올랐어요' : '최고 높이 1위 · ' + line(top);
+    board.replaceChildren(
+      ...s.ranks.map((id, i) => {
+        const p = players.get(id), li = document.createElement('li'), name = document.createElement('span'), h = document.createElement('small');
+        const number = document.createElement('b');
+        number.textContent = String(i + 1);
+        name.className = 'name';
+        name.textContent = (id === self ? '● ' : '') + p.name;
+        h.textContent = line(p);
+        li.append(number, dot(p.color), name, h);
+        return li;
+      }),
+    );
+    show(board, !solo);
+    // 관전자와 봇 구경(demo)은 기록하지 않는다.
+    if (role === 'spectator' || role === 'demo' || !mine) return;
+    show(el('newRecord'), HopUI.recordEndless(Math.round(mine.peak * 10) / 10, floorAt(mine.peak)));
   }
   function advanceAuthority(now) {
     if (!race || race.phase !== 'racing' || net?.preparing) return;
@@ -416,10 +533,11 @@
     if (document.hidden) animate(performance.now());
     else frame=requestAnimationFrame(animate);
   }
-  async function begin(mode, id, roster, raceSeed) {
+  async function begin(mode, id, roster, raceSeed, kind = 'race') {
     stop(true);
     const generation = round;
     role = mode;
+    gameMode = mode === 'practice' && kind === 'race' ? 'practice' : kind;
     self = id;
     panel('game');
     el('clock').textContent = '–:––';
@@ -430,13 +548,19 @@
     show(el('result'), false);
     el('feed').replaceChildren();
     show(el('touch'), !!id);
-    el('modeName').textContent = {
-      practice: '혼자 연습',
-      spectator: '관전',
-      demo: '봇 레이스',
-      host: '방장',
-      guest: '플레이어',
-    }[mode];
+    el('modeName').textContent =
+      gameMode === 'endless'
+        ? mode === 'practice' ? '무한 도전' : { spectator: '관전', host: '방장', guest: '플레이어' }[mode] + ' · 무한 모드'
+        : {
+            practice: '혼자 연습',
+            spectator: '관전',
+            demo: '봇 레이스',
+            host: '방장',
+            guest: '플레이어',
+          }[mode];
+    show(el('altitude'), false);
+    show(el('weatherBanner'), false);
+    el('mapDots').classList.remove('no-space');
     el('cameraTag').textContent = mode === 'spectator' || mode === 'demo' ? '자동 관전' : '내 토끼';
     el('controlHint').textContent = id ? '← → 이동 · Space 점프' : '선두와 위험한 토끼를 번갈아 보여줘요.';
     if (!(await ready)) {
@@ -447,19 +571,23 @@
     if (generation !== round) return;
     try {
       if (['practice', 'host', 'demo'].includes(mode)) {
-        race = HopCore.createRace(raceSeed, roster, mode === 'practice' ? 'practice' : 'race');
+        race = HopCore.createRace(raceSeed, roster, gameMode);
         map = race.map;
         state = race.snapshot();
         if (net) net.state(state);
         if (mode === 'demo') bots = HopBots.createController(raceSeed, roster, map);
       } else {
-        map = HopCore.generateMap(raceSeed);
+        map = HopCore.generateMap(raceSeed, gameMode);
         state = net?.latest || null;
+        growMap(state);
       }
       if (!view) view = HopView.create(el('scene'));
       view.setMap(map);
-      el('mapDots').style.setProperty('--space-line', (94 * HopView.spaceHeight(map) / map.goalY) + '%');
-      el('minimap').title = '달 표시부터 우주 구역 · 처음 도달하면 우주 장비를 입어요';
+      if (map.mode !== 'endless') el('mapDots').style.setProperty('--space-line', (94 * HopView.spaceHeight(map) / map.goalY) + '%');
+      el('minimap').title =
+        map.mode === 'endless'
+          ? '선두를 맨 위에 둔 상대 위치 · 달 표시부터 우주 구역이에요'
+          : '달 표시부터 우주 구역 · 처음 도달하면 우주 장비를 입어요';
       music(true);
       if (race)
         backgroundClock = setInterval(() => {
@@ -470,13 +598,14 @@
       home('게임 화면을 시작하지 못했어요. WebGL을 켠 뒤 다시 시도하세요. ' + err.message);
     }
   }
-  function practice(demo = false, raceSeed = seed()) {
+  function practice(demo = false, raceSeed = seed(), kind = 'race') {
     const player = identity(false);
     begin(
       demo ? 'demo' : 'practice',
       demo ? null : 'local',
       demo ? HopBots.roster() : [{ id: 'local', ...player }],
       raceSeed,
+      kind,
     );
   }
   function showJoin(spectating) {
@@ -520,12 +649,13 @@
         displayRoster(info);
       },
       onStart(info) {
-        begin(self === 'host' ? 'host' : self ? 'guest' : 'spectator', self, info.roster, info.seed);
+        begin(self === 'host' ? 'host' : self ? 'guest' : 'spectator', self, info.roster, info.seed, info.mode === 'endless' ? 'endless' : 'race');
       },
       onGo() { if (race) origin=performance.now(); },
       onState(s, ack) {
         if (role !== 'guest' && role !== 'spectator') return;
         state = s;
+        growMap(s);
         HopPrediction.receive(s, ack, map, self);
         startDrawing();
       },
@@ -568,6 +698,9 @@
     if (net && !room && !role && !el('dialog').open) home('연결을 종료했어요.');
   });
   el('practice').onclick = () => practice();
+  el('endless').onclick = () => practice(false, seed(), 'endless');
+  el('modeRace').onclick = () => net?.setMode('race');
+  el('modeEndless').onclick = () => net?.setMode('endless');
   el('join').onclick = () => showJoin(false);
   el('spectate').onclick = () => showJoin(true);
   el('create').onclick = () => {
@@ -575,7 +708,7 @@
     const p = identity(true);
     if (p) connect(true, p);
   };
-  el('start').onclick = () => net?.start(seed());
+  el('start').onclick = () => net?.start();
   el('leave').onclick = () => home();
   el('copy').onclick = async () => {
     try {
@@ -602,8 +735,8 @@
   };
   el('again').onclick = () => {
     if (net) {
-      if (self === 'host') net.start(seed());
-    } else practice(role === 'demo');
+      if (self === 'host') net.start();
+    } else practice(role === 'demo', seed(), gameMode === 'endless' ? 'endless' : 'race');
   };
   el('finishExit').onclick = () => {
     if (net && self === 'host') net.back();
