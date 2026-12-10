@@ -129,6 +129,15 @@
       "footHeight": 176.77,
       "peak": 176.77,
       "candyLabels": 0
+    },
+    "next-round": {
+      "time": 0,
+      "suits": 0,
+      "trails": 0,
+      "orbitOpacity": 0,
+      "footHeight": 0,
+      "peak": 0,
+      "candyLabels": 0
     }
   },
   "consoleErrors": []

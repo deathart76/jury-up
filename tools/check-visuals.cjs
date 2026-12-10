@@ -150,6 +150,10 @@ async function main() {
       });
       mixed.ranks.push('동행');
       samples['mixed-suits'] = mixed;
+      const nextRound = core.createRace(seed + 1, racers, 'practice');
+      const nextMap = nextRound.map;
+      samples['next-round'] = nextRound.snapshot();
+      nextRound.dispose();
       const stage = document.createElement('div');
       stage.style.cssText = 'position:fixed;inset:0;z-index:1000';
       document.body.appendChild(stage);
@@ -166,7 +170,7 @@ async function main() {
       };
       window.visualScene = (name) => {
         const snapshot = samples[name];
-        view.setMap(map);
+        view.setMap(name === 'next-round' ? nextMap : map);
         suits = trails = 0;
         view.render(snapshot, { localId: probe.id, dt: 1 / 60 });
         return {
@@ -206,6 +210,7 @@ async function main() {
       'returned-to-cloud',
       'mixed-suits',
       'summit',
+      'next-round',
     ]) {
       scenes[name] = await page.evaluate((name) => visualScene(name), name);
       await capture(name);
@@ -224,6 +229,8 @@ async function main() {
     assert.equal(scenes['returned-to-cloud'].orbitOpacity, 0);
     assert.equal(scenes['cloud-start'].orbitOpacity, 0);
     assert.equal(scenes.summit.orbitOpacity, 1);
+    assert.equal(scenes['next-round'].suits, 0);
+    assert.equal(scenes['next-round'].orbitOpacity, 0);
     assert.equal(evidence.finish, 'goal');
     assert.deepEqual(errors, []);
     const output =
