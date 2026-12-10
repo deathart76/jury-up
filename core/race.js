@@ -214,44 +214,24 @@
     throw Error('기본 코스의 통과 경로를 검사하지 못했습니다.');
   }
 
-  // 움직이는 직사각형에 대해 이전 중심에서 다음 중심까지의 선분을 검사한다.
-  // 충전 점프로 한 틱에 얇은 웨이퍼를 넘어가더라도 처음 닿은 면에서 멈춘다.
+  // 철골은 위로 뛰는 토끼의 머리만 막는다. 착지·옆면·하강 중 접촉은 발판이 아니다.
   function clipBarriers(map,t,oldX,oldY,p) {
-    const rows=map.barrierRows;
-    if(!rows)return false;
-    const from=Math.max(0,Math.floor((Math.min(oldY,p.y)-halfHeight)/RULES.spacing));
-    const to=Math.min(rows.length-1,Math.floor((Math.max(oldY,p.y)+halfHeight)/RULES.spacing));
-    let touched=false;
-    for(let pass=0;pass<2;pass++) {
-      let first=2,hit=null,normal='';
-      for(let l=from;l<=to;l++)for(const b of rows[l]) {
-        if(t>=b.collapseAt)continue;
-        const before=barrierX(b,t-dt),after=barrierX(b,t);
-        const x0=oldX-before,x1=p.x-after,dx=x1-x0,dy=p.y-oldY;
-        const side=b.w/2+halfWidth,bottom=b.y-b.h/2-halfHeight,top=b.y+b.h/2+halfHeight;
-        if(dy>0 && oldY<=bottom+1e-6 && p.y>bottom){
-          const f=Math.max(0,(bottom-oldY)/dy);
-          if(f<first && Math.abs(x0+dx*f)<side){first=f;hit=b;normal='bottom';}
-        }else if(dy<0 && oldY>=top-1e-6 && p.y<top){
-          const f=Math.max(0,(top-oldY)/dy);
-          if(f<first && Math.abs(x0+dx*f)<side){first=f;hit=b;normal='top';}
-        }
-        if(dx>0 && x0<=-side+1e-6 && x1>-side || dx<0 && x0>=side-1e-6 && x1<side){
-          const f=Math.max(0,((dx>0?-side:side)-x0)/dx),y=oldY+dy*f;
-          if(f<first && y>bottom && y<top){first=f;hit=b;normal=dx>0?'left':'right';}
-        }
-      }
-      if(!hit)break;
-      touched=true;
-      if(normal==='bottom'||normal==='top'){
-        p.y=hit.y+(normal==='top'?1:-1)*(hit.h/2+halfHeight);
-        p.vy=0;p.grounded=normal==='top';p.platformId=null;
-      }else{
-        p.x=barrierX(hit,t)+(normal==='right'?1:-1)*(hit.w/2+halfWidth);
-        p.vx=(barrierX(hit,t)-barrierX(hit,t-dt))/dt;
-      }
+    if(!map.barrierRows || p.y<=oldY)return false;
+    const from=Math.max(0,Math.floor((oldY+halfHeight)/RULES.spacing));
+    const to=Math.min(map.barrierRows.length-1,Math.floor((p.y+halfHeight)/RULES.spacing));
+    let first=Infinity, underside;
+    for(let level=from;level<=to;level++)for(const b of map.barrierRows[level]){
+      if(t>=b.collapseAt)continue;
+      const bottom=b.y-b.h/2-halfHeight;
+      if(oldY>bottom+1e-6 || p.y<=bottom)continue;
+      const f=Math.max(0,(bottom-oldY)/(p.y-oldY));
+      const before=barrierX(b,t-dt),after=barrierX(b,t);
+      const dx=oldX+(p.x-oldX)*f-(before+(after-before)*f);
+      if(f<first && Math.abs(dx)<b.w/2+halfWidth){first=f;underside=bottom;}
     }
-    return touched;
+    if(first===Infinity)return false;
+    p.y=underside;p.vy=0;p.grounded=false;p.platformId=null;
+    return true;
   }
 
   function chargeBonus(time, contactTime, mode='race') {

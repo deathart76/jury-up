@@ -48,8 +48,28 @@ async function check() {
     race.step({});
     assert.ok(Math.abs(staged.y - bottom) < .001, '방울을 착용해도 천장 밑면에서 멈춰야 함');
     assert.ok(Math.abs(predicted.y - staged.y) < .001, '예측과 방장 물리가 같은 천장 면에서 멈춰야 함');
+    for (const barrier of [ceiling, race.map.barriers.find(b => b.kind === 'shutter')]) {
+      const top = barrier.y + barrier.h / 2 + core.RULES.halfHeight;
+      const gap = [-0.25, 0, 0.25].map(f => core.barrierX(barrier, race.time) + f * barrier.w).find(x =>
+        Math.abs(x) < race.map.width / 2 && !race.map.platforms.some(p =>
+          p.y + core.RULES.halfHeight >= top - 0.16 && p.y + core.RULES.halfHeight <= top + 0.06 &&
+          Math.abs(core.platformX(p,race.time,false)-x) < p.w/2 + core.RULES.halfWidth));
+      assert.notEqual(gap, undefined, '철골 바로 위에 일반 발판이 없는 검사 위치');
+      controller.clear();
+      Object.assign(staged,{x:gap,y:top,vx:0,vy:-3,grounded:false,platformId:null});
+      race.bodies.get('self').setTranslation({x:gap,y:top},true);
+      race.bodies.get('self').setLinvel({x:0,y:-3},true);
+      const falling = race.snapshot();
+      const heldJump = {move:0,jump:true};
+      controller.receive(falling,0,race.map,'self');
+      controller.tick(heldJump,falling,race.map,'self',1);
+      const guest = controller.frame(falling,race.map,'self',performance.now()).players[0];
+      race.step({self:heldJump});
+      assert.ok(guest.y < top - 0.08 && staged.y < top - 0.08, '철골 위에서 점프를 누르고 있어도 양쪽 모두 아래로 통과');
+      assert.ok(!staged.grounded && guest.vy < 0 && Math.abs(guest.y-staged.y)<.01);
+    }
     controller.clear();
-    console.log('통과: 방장 응답 전 이동·점프, 미확인 입력 한도, 위치 보정, 방울을 착용한 천장 충돌 예측');
+    console.log('통과: 즉시 입력·위치 보정, 방울 착용 상승 차단, 고정 철골과 왕복문의 낙하 통과 예측');
   } finally {
     race.dispose();
   }

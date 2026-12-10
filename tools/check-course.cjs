@@ -32,6 +32,15 @@ function checkGeometry(map) {
   }
   assert.ok(blocked&&clear,'같은 위치에서 문짝이 닫힐 때와 열릴 때 결과가 다르다');
 
+  for(const beam of [solid,moving]){
+    const above=beam.y+beam.h/2+halfHeight, x=core.barrierX(beam,1);
+    const fall=sphere(x+0.6,above-.3,-12);
+    assert.equal(core.clipBarriers(map,1,x,above+.04,fall),false,'비스듬히 내려갈 때 철골·왕복문은 받침이 아니다');
+    assert.equal(fall.grounded,false);
+    const across=sphere(x+beam.w/2,beam.y,0);
+    assert.equal(core.clipBarriers(map,1,x-beam.w,beam.y,across),false,'가림막 옆면은 토끼를 가두지 않는다');
+  }
+
   const midway=gates.find(l=>gates.includes(l+4));
   assert.ok(midway,'중반부터 서로 반대 방향 틈이 연이어 나와야 한다');
   const a=map.barrierRows[midway][0], b=map.barrierRows[midway+4][0];
@@ -56,6 +65,29 @@ function checkGeometry(map) {
   assert.ok(0.32<halfWidth*2);
   assert.equal(core.validateMap(tiny),false,'점만 통과하는 가는 틈도 거절한다');
 }
+function checkFallingThroughCeiling(mode, removeDeck) {
+  const race=core.createRace(19,roster,mode);
+  try {
+    const deck=race.map.levels[6][0], beam=race.map.barriers.filter(b=>b.level===6)[1];
+    const p=race.players[0],body=race.bodies.get(p.id);
+    if(removeDeck)for(const row of race.map.levels.slice(0,7))for(const pad of row)pad.collapseAt=0;
+    const x=beam.x,y=beam.y+beam.h/2+halfHeight+0.04;
+    Object.assign(p,{x,y,vx:0,vy:0,grounded:false,platformId:null});
+    body.setTranslation({x,y},true);body.setLinvel({x:0,y:0},true);
+    let prior=y;
+    for(let i=0;i<40 && p.alive && !p.grounded;i++){
+      race.step({trial:{jump:true}});
+      assert.ok(p.y<=prior+.001,'철골 위에서 점프를 누르고 있어도 낙하가 이어진다');
+      prior=p.y;
+    }
+    if(removeDeck)assert.equal(p.alive,false,'받침과 아래쪽 바닥이 무너졌으면 철골을 지나 탈락한다');
+    else {
+      assert.equal(p.platformId,deck.id,'철골 아래의 별도 발판에 착지한다');
+      assert.ok(Math.abs(p.y-deck.y-halfHeight)<.001);
+    }
+  }finally{race.dispose();}
+}
+
 function checkWorld(mode) {
   const r=core.createRace(19,roster,mode);
   try {
@@ -91,6 +123,8 @@ function checkWorld(mode) {
   const results=[];
   for(const mode of ['race','practice']){
     checkGeometry(core.generateMap(17,mode));
+    checkFallingThroughCeiling(mode,false);
+    checkFallingThroughCeiling(mode,true);
     const sample=checkWorld(mode);
     let failures=0, regenerated=0, maxRetries=0;
     for(let seed=1;seed<=1000;seed++){
