@@ -1,0 +1,135 @@
+{
+  "browser": "158.0.8127.108",
+  "seed": 27,
+  "boundary": 115.40360000000001,
+  "goalY": 177.544,
+  "doorLevel": 14,
+  "landingClearanceMeters": 0.5,
+  "practiceBot": "연습 토끼 2",
+  "outcomes": [
+    {
+      "closed": true,
+      "time": 0,
+      "blockerX": -2.850844554377703,
+      "routeX": -2.85,
+      "landedLevel": 14,
+      "riseMeters": 1.052
+    },
+    {
+      "closed": false,
+      "time": 0.36666666666666664,
+      "blockerX": -4.456034959518156,
+      "routeX": -2.85,
+      "landedLevel": 15,
+      "riseMeters": 2.369
+    }
+  ],
+  "candy": {
+    "collected": true,
+    "active": true,
+    "upwardSpeed": 10.000003814697266
+  },
+  "finish": "goal",
+  "scenes": {
+    "cloud-start": {
+      "time": 0,
+      "suits": 0,
+      "trails": 0,
+      "orbitOpacity": 0,
+      "footHeight": 0,
+      "peak": 0,
+      "candyLabels": 0
+    },
+    "shutter-closed": {
+      "time": 0,
+      "suits": 0,
+      "trails": 0,
+      "orbitOpacity": 0,
+      "footHeight": 21.937,
+      "peak": 0,
+      "candyLabels": 0
+    },
+    "shutter-open": {
+      "time": 0.367,
+      "suits": 0,
+      "trails": 0,
+      "orbitOpacity": 0,
+      "footHeight": 21.937,
+      "peak": 0,
+      "candyLabels": 0
+    },
+    "candy-before": {
+      "time": 0,
+      "suits": 0,
+      "trails": 0,
+      "orbitOpacity": 0,
+      "footHeight": 0,
+      "peak": 0,
+      "candyLabels": 1
+    },
+    "candy-after": {
+      "time": 0.2,
+      "suits": 0,
+      "trails": 1,
+      "orbitOpacity": 0,
+      "footHeight": 1.978,
+      "peak": 1.98,
+      "candyLabels": 0
+    },
+    "cloud-mid": {
+      "time": 44.4,
+      "suits": 0,
+      "trails": 1,
+      "orbitOpacity": 0,
+      "footHeight": 83.603,
+      "peak": 83.6,
+      "candyLabels": 1
+    },
+    "space-before": {
+      "time": 59.933,
+      "suits": 0,
+      "trails": 1,
+      "orbitOpacity": 0.475,
+      "footHeight": 115.277,
+      "peak": 115.28,
+      "candyLabels": 1
+    },
+    "space-after": {
+      "time": 59.967,
+      "suits": 1,
+      "trails": 1,
+      "orbitOpacity": 0.525,
+      "footHeight": 115.539,
+      "peak": 115.54,
+      "candyLabels": 1
+    },
+    "returned-to-cloud": {
+      "time": 60.733,
+      "suits": 1,
+      "trails": 0,
+      "orbitOpacity": 0,
+      "footHeight": 108.384,
+      "peak": 115.54,
+      "candyLabels": 0
+    },
+    "mixed-suits": {
+      "time": 59.967,
+      "suits": 1,
+      "trails": 2,
+      "orbitOpacity": 0.525,
+      "footHeight": 115.539,
+      "peak": 115.54,
+      "candyLabels": 1
+    },
+    "summit": {
+      "time": 149.3,
+      "suits": 1,
+      "trails": 1,
+      "orbitOpacity": 1,
+      "footHeight": 176.77,
+      "peak": 176.77,
+      "candyLabels": 0
+    }
+  },
+  "consoleErrors": []
+}

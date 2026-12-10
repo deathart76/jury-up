@@ -6,17 +6,17 @@
     "mode": "practice",
     "limit": 150,
     "floors": 110,
-    "barriers": 43
+    "barriers": 36
   },
   "practice": {
-    "clock": "2:30",
-    "remainingSeconds": 150,
+    "clock": "2:29",
+    "remainingSeconds": 149,
     "course": {
       "seed": 27,
       "mode": "practice",
       "limit": 150,
       "floors": 110,
-      "barriers": 43
+      "barriers": 36
     },
     "scrollWidth": 390,
     "viewportWidth": 390,
@@ -34,7 +34,7 @@
       "mode": "practice",
       "limit": 150,
       "floors": 110,
-      "barriers": 43
+      "barriers": 36
     },
     "scrollWidth": 390,
     "viewportWidth": 390,
@@ -52,7 +52,7 @@
       "mode": "race",
       "limit": 300,
       "floors": 344,
-      "barriers": 101
+      "barriers": 84
     },
     "scrollWidth": 390,
     "viewportWidth": 390,
@@ -62,7 +62,7 @@
     "allRanksVisible": true,
     "touchButtonsVisible": false
   },
-  "touchMovedMeters": 6.484,
+  "touchMovedMeters": 7.811,
   "touchJumpMeters": 2.369,
   "playedCues": [
     "item.wav",
