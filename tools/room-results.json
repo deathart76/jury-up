@@ -7,8 +7,8 @@
     "duplicateColorRejected": true
   },
   "naturalRound": {
-    "run": "2026-12-10T01:07:40.642Z",
-    "seed": 2797656928,
+    "run": "2026-12-10T01:26:41.241Z",
+    "seed": 2436170173,
     "floors": 344,
     "limit": 300,
     "untouchedSpawns": [
@@ -19,7 +19,7 @@
         "peak": 0
       },
       {
-        "id": "p-2e8300ee-4344-43bf-8655-8a6e65f5defb",
+        "id": "p-5b11d118-a953-479b-8bbd-84a14bd1a993",
         "x": -0.85,
         "y": 0.44,
         "peak": 0
@@ -29,14 +29,14 @@
       "winner": "host",
       "ranks": [
         "host",
-        "p-2e8300ee-4344-43bf-8655-8a6e65f5defb"
+        "p-5b11d118-a953-479b-8bbd-84a14bd1a993"
       ],
       "names": [
         "구름별",
         "달토끼"
       ],
       "reason": "eliminated",
-      "time": 22.3
+      "time": 29.366666666666667
     }
   },
   "basePath": "/cotton-hop/",
@@ -44,14 +44,14 @@
     "winner": "host",
     "ranks": [
       "host",
-      "p-2e8300ee-4344-43bf-8655-8a6e65f5defb"
+      "p-5b11d118-a953-479b-8bbd-84a14bd1a993"
     ],
     "names": [
       "구름별",
       "달토끼"
     ],
     "reason": "eliminated",
-    "time": 22.3
+    "time": 29.366666666666667
   },
   "rematch": true,
   "throw": {
@@ -59,32 +59,32 @@
     "namePairShown": true,
     "cooldownButton": true,
     "display": {
-      "text": "다시 던지기 0.3초",
+      "text": "다시 던지기 3.8초",
       "disabled": true
     },
     "from": "host",
-    "to": "p-2e8300ee-4344-43bf-8655-8a6e65f5defb",
-    "t": 0.6,
-    "stunUntil": 0.85,
+    "to": "p-5b11d118-a953-479b-8bbd-84a14bd1a993",
+    "t": 0.6666666666666666,
+    "stunUntil": 0.9166666666666666,
     "cooldownUntil": 7.1,
     "label": true,
     "out": true,
-    "run": "2026-12-10T01:07:40.642Z"
+    "run": "2026-12-10T01:26:41.241Z"
   },
   "push": {
     "rttAddedMs": 150,
     "threeViewsShowFall": true,
-    "run": "2026-12-10T01:07:40.642Z"
+    "run": "2026-12-10T01:26:41.241Z"
   },
   "hostExit": [
     "방장과의 연결이 종료됐어요. 새 방을 만들거나 다시 입장해 주세요.",
     "방장과의 연결이 종료됐어요. 새 방을 만들거나 다시 입장해 주세요."
   ],
   "hostExitCheck": {
-    "run": "2026-12-10T01:07:40.642Z",
+    "run": "2026-12-10T01:26:41.241Z",
     "phaseWhenClosed": "racing",
     "rttAddedMs": 150,
-    "observedWithinSeconds": 0.763
+    "observedWithinSeconds": 0.58
   },
   "consoleErrors": []
 }

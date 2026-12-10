@@ -26,6 +26,7 @@ async function main() {
       const round = v => Math.round(v*10)/10;
       let frame = null, frameNumber = 0, initialMs = 0, course = null, simulationSeconds = 0, sampleStartedAt;
       let mislabeledLeaderFrames=0;
+      let orbitLayer=null, fullOrbitFrames=0, firstFullOrbitSeconds=null, mostSuitedRunners=0;
       // 실제 규칙과 그리기는 그대로 실행하고 각 호출 전후 벽시계 시간만 관찰한다.
       function observeFactory(globalName, method, methods) {
         Object.defineProperty(window,globalName,{configurable:true,set(api) {
@@ -38,7 +39,8 @@ async function main() {
                 const rises=map.levelYs.slice(1).map((y,i)=>y-map.levelYs[i]);
                 course={mode:map.mode,seed:map.seed,limitSeconds:map.limit,floors:map.levels.length-1,
                   goalHeightMeters:map.goalY, minRiseMeters:+Math.min(...rises).toFixed(3),
-                  maxRiseMeters:+Math.max(...rises).toFixed(3),barriers:(map.barriers||[]).length};
+                  maxRiseMeters:+Math.max(...rises).toFixed(3),barriers:(map.barriers||[]).length,
+                  spaceHeight:window.HopView.spaceHeight(map)};
                 return setMap.call(object,map);
               };
             }
@@ -53,6 +55,13 @@ async function main() {
                   if(name==='render'){
                     const state=parameters[0];
                     frame.sim=simulationSeconds=state.time;
+                    orbitLayer ??= document.querySelector('.orbit-sky');
+                    const suited=state.players.reduce((total,p)=>total+Number(p.peak>=course.spaceHeight),0);
+                    mostSuitedRunners=Math.max(mostSuitedRunners,suited);
+                    if(orbitLayer?.style.opacity==='1') {
+                      fullOrbitFrames++;
+                      if(firstFullOrbitSeconds===null)firstFullOrbitSeconds=round(state.time);
+                    }
                     if(state.phase==='racing' && object.cameraReason==='선두' && object.focusId!==state.ranks[0])
                       mislabeledLeaderFrames++;
                     if(started && object.detailLevel in detailFrames) detailFrames[object.detailLevel]++;
@@ -111,7 +120,8 @@ async function main() {
               gameCallbackMeanMs:rounded(cpuTimes.reduce((a,b)=>a+b,0)/cpuTimes.length),
               gameCallbackP95Ms:rounded(cpuTimes[Math.ceil(cpuTimes.length*.95)-1]),
               gameCallbackMaxMs:rounded(cpuTimes[cpuTimes.length-1]),
-              detailFrames, mislabeledLeaderFrames, firstGameCallbackMs:rounded(initialMs), worstCallbacks:slow.slice(0,5),
+              detailFrames, mislabeledLeaderFrames,fullOrbitFrames,firstFullOrbitSeconds,mostSuitedRunners,
+              firstGameCallbackMs:rounded(initialMs), worstCallbacks:slow.slice(0,5),
               winner:document.querySelector('#champion').textContent,
               reason:document.querySelector('#finishReason').textContent};
             return;
@@ -133,7 +143,8 @@ async function main() {
     const output = JSON.stringify(result,null,2)+'\n';
     if(process.argv[2])writeFileSync(process.argv[2],output);
     console.log(output);
-    if(data.participants!==8 || data.course?.seed!==seed || !data.winner || data.mislabeledLeaderFrames || errors.length)process.exitCode=1;
+    if(data.participants!==8 || data.course?.seed!==seed || !data.winner || data.mislabeledLeaderFrames ||
+       !data.fullOrbitFrames || !data.mostSuitedRunners || errors.length)process.exitCode=1;
   } finally { await browser.close(); }
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});
