@@ -7,22 +7,24 @@ const { writeFileSync, mkdirSync } = require('node:fs');
 
 async function main() {
   const options = {headless:true,args:['--enable-unsafe-swiftshader']};
+  const seed=Number(process.env.RACE_SEED || 27);
+  if(!Number.isInteger(seed) || seed<0 || seed>0xffffffff)throw Error('시드는 0~4294967295 정수여야 합니다.');
   if (process.env.CHROME_BIN) options.executablePath = process.env.CHROME_BIN;
   const browser = await chromium.launch(options);
   try {
     const ctx = await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
     const page = await ctx.newPage(), errors = [];
-    await page.addInitScript(()=>{
+    await page.addInitScript(seed=>{
       Object.defineProperty(window,'HopCore',{configurable:true,set(api){
         const create=api.createRace;
-        api.createRace=(...args)=>{
-          const race=create(...args);
-          window.mobileCourse={mode:race.map.mode,limit:race.map.limit,floors:race.map.levels.length-1,barriers:race.map.barriers.length};
+        api.createRace=(requestedSeed,roster,mode)=>{
+          const race=create(mode==='practice'?seed:requestedSeed,roster,mode);
+          window.mobileCourse={seed:race.map.seed,mode:race.map.mode,limit:race.map.limit,floors:race.map.levels.length-1,barriers:race.map.barriers.length};
           return race;
         };
         Object.defineProperty(window,'HopCore',{configurable:true,writable:true,value:api});
       }});
-    });
+    },seed);
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', msg => { if(msg.type()==='error') errors.push(msg.text()); });
     const url = new URL(process.env.GAME_URL || pathToFileURL(resolve(__dirname,'../index.html')));
@@ -75,7 +77,7 @@ async function main() {
     await page.locator('#audio').tap();
     await page.locator('#nickname').fill('터치 토끼');
     await page.locator('#practice').tap();
-    await page.waitForFunction(()=>document.querySelector('#scene canvas') && document.querySelectorAll('#rank li').length===1);
+    await page.waitForFunction(()=>window.observedRace?.tick>=2 && document.querySelector('#scene canvas') && document.querySelectorAll('#rank li').length===1);
     const practice = await layout();
     const cdp = await ctx.newCDPSession(page);
     const points = await page.evaluate(()=>['right','jump'].map((name,i)=>{
@@ -85,10 +87,14 @@ async function main() {
     }));
     // 두 실제 터치 포인터를 동시에 눌러 움직이면서 점프하는 동작을 검증한다.
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
-    try { await page.waitForFunction(()=>inputTravel.dx>.25 && inputTravel.dy>.35,{},{timeout:8000}); }
+    try { await page.waitForFunction(()=>inputTravel.dx>.25 && inputTravel.dy>.35,undefined,{polling:75,timeout:18000}); }
+    catch(error) {
+      const detail=await page.evaluate(()=>({time:observedRace.time,phase:observedRace.phase,travel:inputTravel}));
+      throw Error('동시 터치 후 이동·점프를 확인하지 못했습니다. '+JSON.stringify(detail),{cause:error});
+    }
     finally { await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); }
     const {dx:moveX,dy:jumpedHeight} = await page.evaluate(()=>inputTravel);
-    const course = await page.evaluate(()=>({mode:observedRace.map.mode,limit:observedRace.map.limit,floors:observedRace.map.levels.length-1,barriers:observedRace.map.barriers.length}));
+    const course = await page.evaluate(()=>window.mobileCourse);
     await capture('mobile-practice');
     const playedCues=await page.evaluate(()=>[...new Set(playedCues)].sort());
     await page.goto(url.toString());
@@ -102,6 +108,7 @@ async function main() {
     const fullPlayer = await layout();
     await capture('mobile-full-player');
     url.searchParams.set('mode','demo');
+    url.searchParams.set('seed',String(seed));
     await page.goto(url.toString());
     await page.waitForFunction(()=>document.querySelectorAll('#rank li').length===8);
     const spectator = await layout();

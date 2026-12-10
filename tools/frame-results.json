@@ -8,78 +8,84 @@
   ],
   "deviceScaleFactor": 1,
   "loadAverage1Min": [
-    30.1455078125,
-    18.322265625
+    29.052734375,
+    13.40771484375
   ],
   "participants": 8,
   "course": {
     "mode": "race",
     "seed": 27,
     "limitSeconds": 300,
-    "floors": 470,
-    "barriers": 137
+    "floors": 344,
+    "goalHeightMeters": 549.649,
+    "minRiseMeters": 0.971,
+    "maxRiseMeters": 2.148,
+    "barriers": 101
   },
-  "simulationSeconds": 284.93,
+  "simulationSeconds": 300,
   "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
-  "frameCount": 13051,
-  "sampleSeconds": 285.61,
-  "meanMs": 21.88,
+  "frameCount": 13368,
+  "sampleStartedAt": "2026-12-10T01:02:22.121Z",
+  "sampleEndedAt": "2026-12-10T01:07:22.887Z",
+  "sampleSeconds": 300.52,
+  "meanMs": 22.48,
   "p95Ms": 16.8,
-  "p99Ms": 100,
-  "maxMs": 4216.5,
-  "over50Ms": 180,
-  "gameCallbackMeanMs": 4.99,
-  "gameCallbackP95Ms": 5.1,
-  "gameCallbackMaxMs": 3737.9,
+  "p99Ms": 116.7,
+  "maxMs": 3816.5,
+  "over50Ms": 228,
+  "gameCallbackMeanMs": 5.95,
+  "gameCallbackP95Ms": 6.3,
+  "gameCallbackMaxMs": 3709.4,
   "detailFrames": {
-    "기본": 984,
-    "중간": 2405,
-    "전체": 9663
+    "기본": 987,
+    "중간": 3475,
+    "전체": 8907
   },
-  "firstGameCallbackMs": 4190.3,
+  "mislabeledLeaderFrames": 0,
+  "firstGameCallbackMs": 4438.3,
   "worstCallbacks": [
     {
       "frame": 1,
       "simulationSeconds": 0,
-      "callbackMs": 4190.3,
-      "drawMs": 4132,
+      "callbackMs": 4438.3,
+      "drawMs": 4359.6,
       "rulesAndSnapshotMs": 0,
-      "otherMs": 58.3
+      "otherMs": 78.7
     },
     {
       "frame": 2,
       "simulationSeconds": 0,
-      "callbackMs": 3737.9,
-      "drawMs": 3213.7,
-      "rulesAndSnapshotMs": 284.2,
-      "otherMs": 240
+      "callbackMs": 3709.4,
+      "drawMs": 3254.2,
+      "rulesAndSnapshotMs": 297,
+      "otherMs": 158.2
     },
     {
       "frame": 3,
       "simulationSeconds": 0.1,
-      "callbackMs": 2766.1,
-      "drawMs": 1860,
-      "rulesAndSnapshotMs": 338.4,
-      "otherMs": 567.7
+      "callbackMs": 2440.1,
+      "drawMs": 1578.2,
+      "rulesAndSnapshotMs": 678.9,
+      "otherMs": 183
     },
     {
-      "frame": 4,
-      "simulationSeconds": 0.2,
-      "callbackMs": 2376.6,
-      "drawMs": 1435.6,
-      "rulesAndSnapshotMs": 461.8,
-      "otherMs": 479.2
+      "frame": 81,
+      "simulationSeconds": 22,
+      "callbackMs": 2125.1,
+      "drawMs": 322.7,
+      "rulesAndSnapshotMs": 1743.9,
+      "otherMs": 58.5
     },
     {
-      "frame": 17,
+      "frame": 20,
       "simulationSeconds": 1.1,
-      "callbackMs": 2205.7,
-      "drawMs": 710.4,
-      "rulesAndSnapshotMs": 1279.8,
-      "otherMs": 215.5
+      "callbackMs": 2096.1,
+      "drawMs": 31.3,
+      "rulesAndSnapshotMs": 2048.8,
+      "otherMs": 16
     }
   ],
-  "winner": "연습 토끼 3",
-  "reason": "GOAL 첫 도착",
+  "winner": "연습 토끼 1",
+  "reason": "시간 종료 · 최고 높이",
   "consoleErrors": []
 }

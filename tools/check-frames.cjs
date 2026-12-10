@@ -24,7 +24,8 @@ async function main() {
       const intervals = [], cpuTimes = [], slow = [];
       const detailFrames = {'기본':0,'중간':0,'전체':0};
       const round = v => Math.round(v*10)/10;
-      let frame = null, frameNumber = 0, initialMs = 0, course = null, simulationSeconds = 0;
+      let frame = null, frameNumber = 0, initialMs = 0, course = null, simulationSeconds = 0, sampleStartedAt;
+      let mislabeledLeaderFrames=0;
       // 실제 규칙과 그리기는 그대로 실행하고 각 호출 전후 벽시계 시간만 관찰한다.
       function observeFactory(globalName, method, methods) {
         Object.defineProperty(window,globalName,{configurable:true,set(api) {
@@ -34,8 +35,10 @@ async function main() {
             if(globalName==='HopView'){
               const setMap=object.setMap;
               object.setMap=map=>{
+                const rises=map.levelYs.slice(1).map((y,i)=>y-map.levelYs[i]);
                 course={mode:map.mode,seed:map.seed,limitSeconds:map.limit,floors:map.levels.length-1,
-                  barriers:(map.barriers||[]).length};
+                  goalHeightMeters:map.goalY, minRiseMeters:+Math.min(...rises).toFixed(3),
+                  maxRiseMeters:+Math.max(...rises).toFixed(3),barriers:(map.barriers||[]).length};
                 return setMap.call(object,map);
               };
             }
@@ -48,7 +51,10 @@ async function main() {
                 finally {
                   frame[field]+=performance.now()-start;
                   if(name==='render'){
-                    frame.sim=simulationSeconds=parameters[0].time;
+                    const state=parameters[0];
+                    frame.sim=simulationSeconds=state.time;
+                    if(state.phase==='racing' && object.cameraReason==='선두' && object.focusId!==state.ranks[0])
+                      mislabeledLeaderFrames++;
                     if(started && object.detailLevel in detailFrames) detailFrames[object.detailLevel]++;
                   }
                 }
@@ -84,6 +90,7 @@ async function main() {
         if (count) peakRoster = Math.max(peakRoster,count);
         if (canvas && count === 8 && !started) {
           started = true;
+          sampleStartedAt=new Date().toISOString();
         }
         if (started) {
           if (previous > 0) { const ms = time-previous; total += ms; intervals.push(ms); }
@@ -96,7 +103,7 @@ async function main() {
             intervals.sort((a,b)=>a-b); cpuTimes.sort((a,b)=>a-b);slow.sort((a,b)=>b.callbackMs-a.callbackMs);
             const rounded = n=>Number(n.toFixed(2));
             window.frameReport = {participants:peakRoster, course,simulationSeconds:rounded(simulationSeconds),renderer:device, frameCount:intervals.length,
-              sampleSeconds:rounded(total/1000), meanMs:rounded(total/intervals.length),
+              sampleStartedAt,sampleEndedAt:new Date().toISOString(),sampleSeconds:rounded(total/1000), meanMs:rounded(total/intervals.length),
               p95Ms:rounded(intervals[Math.ceil(intervals.length*.95)-1]),
               p99Ms:rounded(intervals[Math.ceil(intervals.length*.99)-1]),
               maxMs:rounded(intervals[intervals.length-1]),
@@ -104,7 +111,7 @@ async function main() {
               gameCallbackMeanMs:rounded(cpuTimes.reduce((a,b)=>a+b,0)/cpuTimes.length),
               gameCallbackP95Ms:rounded(cpuTimes[Math.ceil(cpuTimes.length*.95)-1]),
               gameCallbackMaxMs:rounded(cpuTimes[cpuTimes.length-1]),
-              detailFrames, firstGameCallbackMs:rounded(initialMs), worstCallbacks:slow.slice(0,5),
+              detailFrames, mislabeledLeaderFrames, firstGameCallbackMs:rounded(initialMs), worstCallbacks:slow.slice(0,5),
               winner:document.querySelector('#champion').textContent,
               reason:document.querySelector('#finishReason').textContent};
             return;
@@ -126,7 +133,7 @@ async function main() {
     const output = JSON.stringify(result,null,2)+'\n';
     if(process.argv[2])writeFileSync(process.argv[2],output);
     console.log(output);
-    if(data.participants!==8 || data.course?.seed!==seed || !data.winner || errors.length)process.exitCode=1;
+    if(data.participants!==8 || data.course?.seed!==seed || !data.winner || data.mislabeledLeaderFrames || errors.length)process.exitCode=1;
   } finally { await browser.close(); }
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});

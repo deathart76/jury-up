@@ -2,19 +2,21 @@
   "browser": "158.0.8127.108",
   "mobileEmulation": true,
   "course": {
+    "seed": 27,
     "mode": "practice",
     "limit": 150,
-    "floors": 164,
-    "barriers": 58
+    "floors": 110,
+    "barriers": 43
   },
   "practice": {
     "clock": "2:30",
     "remainingSeconds": 150,
     "course": {
+      "seed": 27,
       "mode": "practice",
       "limit": 150,
-      "floors": 164,
-      "barriers": 58
+      "floors": 110,
+      "barriers": 43
     },
     "scrollWidth": 390,
     "viewportWidth": 390,
@@ -25,13 +27,14 @@
     "touchButtonsVisible": true
   },
   "eightPlayerLayoutFixture": {
-    "clock": "2:30",
-    "remainingSeconds": 150,
+    "clock": "2:29",
+    "remainingSeconds": 149,
     "course": {
+      "seed": 27,
       "mode": "practice",
       "limit": 150,
-      "floors": 164,
-      "barriers": 62
+      "floors": 110,
+      "barriers": 43
     },
     "scrollWidth": 390,
     "viewportWidth": 390,
@@ -45,10 +48,11 @@
     "clock": "5:00",
     "remainingSeconds": 300,
     "course": {
+      "seed": 27,
       "mode": "race",
       "limit": 300,
-      "floors": 470,
-      "barriers": 141
+      "floors": 344,
+      "barriers": 101
     },
     "scrollWidth": 390,
     "viewportWidth": 390,
@@ -58,8 +62,8 @@
     "allRanksVisible": true,
     "touchButtonsVisible": false
   },
-  "touchMovedMeters": 6.311,
-  "touchJumpMeters": 3.939,
+  "touchMovedMeters": 6.484,
+  "touchJumpMeters": 2.369,
   "playedCues": [
     "item.wav",
     "jump.wav",

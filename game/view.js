@@ -31,9 +31,12 @@
     if (p.grounded || p.vy > -3) return false;
     const rules = global.HopCore.RULES;
     const feet = p.y - rules.halfHeight;
-    const level = Math.min(map.levels.length-1, Math.floor(feet / rules.spacing));
-    for (let n=level; n>=Math.max(0,level-2); n--) {
-      const drop = feet - map.levels[n][0].y;
+    const level = global.HopCore.levelAtY(map,feet);
+    // 층 사이 높이가 달라져도 같은 낙하 거리에 있는 실제 받침을 확인한다.
+    const lowest = Math.max(0,global.HopCore.levelAtY(map,feet-4.5));
+    for (let n=level; n>=lowest; n--) {
+      const drop = feet - map.levelYs[n];
+      if (drop>4.5) break;
       const arrival = (p.vy + Math.sqrt(p.vy*p.vy+2*rules.gravity*drop)) / rules.gravity;
       const footX = p.x + p.vx*Math.min(arrival,.45);
       if (map.levels[n].some(platform=>platform.collapseAt>state.time+arrival &&
@@ -163,7 +166,7 @@
     }
     let map = null, camX = 0, camY = null, camReason = '', focusId = null, focusLock = 0;
     let width = 1, height = 1, halfY = 6, halfX = 9;
-    const occupied = [], usedLabels = new Set(), barriersByLevel = new Map();
+    const occupied = [], usedLabels = new Set(), gateBands = [];
     let previousTime = 0;
     function resize() {
       width = Math.max(1, layer.clientWidth);
@@ -180,10 +183,17 @@
     observer.observe(container); resize();
     function setMap(nextMap) {
       map = nextMap; finishStarted = null; camY = null; focusId = null; focusLock = 0; previousTime = 0;
-      barriersByLevel.clear();
+      gateBands.length=0;
+      const bandsByHeight=new Map();
       for (const barrier of nextMap.barriers || []) {
-        if (!barriersByLevel.has(barrier.level)) barriersByLevel.set(barrier.level,[]);
-        barriersByLevel.get(barrier.level).push(barrier);
+        let band=bandsByHeight.get(barrier.y);
+        if (!band) {
+          band={barriers:[],bottom:Infinity,top:-Infinity};
+          bandsByHeight.set(barrier.y,band); gateBands.push(band);
+        }
+        band.barriers.push(barrier);
+        band.bottom=Math.min(band.bottom,barrier.y-barrier.h/2);
+        band.top=Math.max(band.top,barrier.y+barrier.h/2);
       }
       for (const el of labels.values()) el.remove();
       labels.clear();
@@ -214,7 +224,8 @@
       label.style.transform = `translate(${px}px,${py}px) translate(-50%,-100%)`;
     }
     function platform(p, x, t, warn) {
-      const [base, trim, top] = colors[p.kind] || colors.cloud;
+      const [base, trim, top] = p.role==='catch' && p.kind==='cloud'
+        ? ['#b4aaa9','#bfd2ba','#e3f0cb'] : colors[p.kind] || colors.cloud;
       const w = p.w, y = p.y;
       const sway = warn ? Math.sin(t * 39 + p.level) * .048 : 0;
       x += sway;
@@ -271,27 +282,26 @@
       const x=global.HopCore.barrierX(barrier,t), y=barrier.y, w=barrier.w, h=barrier.h;
       const shutter=barrier.kind==='shutter';
       const edge=shutter?'#76639f':'#915776', face=shutter?'#9b88b9':'#b57183';
-      const stripe=shutter?'#e0f5dd':'#ffe0b2';
-      // 몸이 닿는 판정의 실제 폭과 높이에 모서리를 맞춘다. 통과할 틈은 빈 하늘로 둔다.
-      piece('slab',edge,x,y,0,w,h,.72);
-      piece('slab',face,x,y,.363,w*.98,h*.89,.035);
-      const stripeCount=Math.max(2,Math.min(12,Math.floor(w/.52)));
+      const stripe=shutter?'#ded5ed':'#ffe0b2';
+      // 착지 발판의 크림 윗면 대신 무광 격자를 놓고 충돌하는 아랫면에 빗금을 모은다.
+      piece('slab',edge,x,y,0,w,h,.28);
+      piece('slab',face,x,y,.15,w*.99,h*.89,.02);
+      const stripeCount=Math.max(2,Math.min(16,Math.floor(w/.47)));
       for(let i=0;i<stripeCount;i++) {
         const sx=x+w*((i+.5)/stripeCount-.5);
-        piece('slab',stripe,sx,y,.392,.085,h*.59,.025,-.43);
-        if(!shutter && detail===2)piece('slab','#d59894',sx,y,.385,.055,h*.62,.028,.43);
+        for(const side of [-1,1])
+          piece('slab',stripe,sx+side*.047,y-h*.20,.18,.115,h*.16,.024,side*.61);
       }
       for (const side of [-1,1]) {
         const tip=x+side*(w*.5-.09);
-        piece('stick',edge,tip,y,.35,.055,h*.89,.055);
-        piece('ball','#fff0c8',tip,y+h*.27,.41,.035);
+        piece('stick',edge,tip,y,.16,.048,h*.89,.048);
         if (shutter) {
           const arrowX=x+side*Math.min(.63,w*.21);
-          piece('ball',edge,arrowX,y,.421,.19,Math.min(.16,h*.35),.025);
-          for(const up of [-1,1])piece('slab','#e4ffef',arrowX,y+up*.045,.449,.14,.045,.013,-side*up*.64);
+          piece('ball',edge,arrowX,y,.19,.19,Math.min(.16,h*.35),.025);
+          for(const up of [-1,1])piece('slab','#e4ffef',arrowX,y+up*.045,.22,.14,.045,.013,-side*up*.64);
         }
       }
-      piece('slab',shutter?'#b7e4d8':'#f3bd98',x,y-h*.43,.389,w*.966,Math.min(.056,h*.13),.027);
+      piece('slab',edge,x,y-h*.43,.18,w*.985,Math.min(.045,h*.12),.027);
     }
     function openPassages(barriers,t) {
       const ordered=barriers.map(barrier=>{
@@ -413,26 +423,43 @@
       if (!player) return;
       const current = s.players.find(p=>p.id===focusId);
       if (opts.spectator && player.id !== focusId && current?.alive && t < focusLock && s.phase !== 'finished') {
-        player = current; reason = camReason;
+        player = current;
+        reason = current.id===s.ranks[0] ? '선두' : isAtRisk(current,s,map) ? '위기' : '추격';
       }
       const changed = focusId !== player.id;
       if (changed) focusLock = t + 2;
       focusId = player.id; camReason=reason;
       const aimY = Math.max(halfY*.53, player.y+halfY*.30);
       const span = Math.max(0, global.HopCore.sideLimit(map,t) - halfX + .95);
-      const aimX = clamp(player.x * .9, -span, span);
+      let lookX=player.x*.9, landingHint=null;
+      if (halfX<6 && player.grounded && Number.isInteger(player.platformId)) {
+        const ledge=map.platforms[player.platformId];
+        const above=ledge && map.levels[ledge.level+1];
+        if (above?.length) {
+          const next=above.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);
+          const x=global.HopCore.platformX(next,t,s.climax);
+          lookX+=clamp((x-player.x)*.20,-halfX*.23,halfX*.23);
+          if(!opts.spectator && opts.localId===player.id) landingHint={x,pad:next,row:above};
+        }
+      }
+      const aimX = clamp(lookX, -span, span);
       const smoothing = 1 - Math.exp(-dt*9);
       if(camY===null || (changed && Math.abs(camY-aimY)>halfY*1.8)) {
         camX=aimX; camY=aimY;
       } else {camX=mix(camX,aimX,smoothing);camY=mix(camY,aimY,smoothing);}
       camera.position.set(camX,camY+4.5,32);
       camera.lookAt(camX,camY,0);camera.updateMatrixWorld();
+      if (landingHint && landingHint.row.every(p=>
+        Math.abs(global.HopCore.platformX(p,t,s.climax)-camX)-p.w/2>halfX)) {
+        const side=Math.sign(landingHint.x-camX);
+        tag('landing-edge',side<0?'← 다음 발판':'다음 발판 →',
+          camX+side*(halfX-.35),landingHint.pad.y+.30,'#adbd91');
+      }
       const bottom = camY-halfY-1.8, top=camY+halfY+1.8;
       const visible=(x,y,r=0)=>y>=bottom-r && y<=top+r && Math.abs(x-camX)<=halfX+1.4+r;
       depthOffset = 0;
-      const spacing = global.HopCore.RULES.spacing;
-      const firstLevel = Math.max(0,Math.ceil(bottom/spacing));
-      const lastLevel = Math.min(map.levels.length-1,Math.floor(top/spacing));
+      const firstLevel = Math.max(0,global.HopCore.levelAtY(map,bottom));
+      const lastLevel = global.HopCore.levelAtY(map,top);
       for (let level=firstLevel;level<=lastLevel;level++) {
         for (const p of map.levels[level]) {
           if(t>=p.collapseAt)continue;
@@ -442,9 +469,10 @@
         }
       }
       depthOffset=.29;
-      for(let level=Math.max(0,firstLevel-2); level<=Math.min(map.levels.length-1,lastLevel+2); level++) {
-        const barriers=barriersByLevel.get(level);
-        if(!barriers || t>=barriers[0].collapseAt)continue;
+      for(const band of gateBands) {
+        if(band.top<bottom || band.bottom>top)continue;
+        const barriers=band.barriers;
+        if(t>=barriers[0].collapseAt)continue;
         openPassages(barriers,t);
         for(const barrier of barriers) {
           if(t>=barrier.collapseAt || barrier.y+barrier.h/2<bottom || barrier.y-barrier.h/2>top)continue;
