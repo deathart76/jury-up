@@ -10,8 +10,29 @@
     bossHeadX: 0.32, bossHeadBottom: 0.13, bossHeadTop: 0.75,
     bossDescendDrop: 2.0, bossDescendSpeed: 5, bossRamChance: 0.3, bossRamSpeed: 6, bossRamWindup: 0.8, bossChargeSpeed: 9,
     bossRamBodyDrop: 0.1, bossHullX: 0.58, bossHullBottom: 0.26, bossHullTop: 0.10,
+    // 불량 토끼 조준(탄 예고) 시간. 하강 조준·돌진(bossRamWindup)·스턴 규칙은 그대로다.
+    boltAim: 0.55,
+    // 유성우(모든 모드): 여러 개가 같은 방향의 사선으로 showerGap 간격으로 지나간다. 첫 유성은 showerWarn초 뒤에 출발한다.
+    // 시작 x는 기준 고도를 가로지르는 지점이 코스 폭(±showerSpread)에 고르게 퍼지도록 정한다. 기준 고도 위 showerRise~아래 showerFall까지 날고 사라진다.
+    showerWarn: 0.7, showerGap: 0.18, showerSpeed: 9, showerRise: 9, showerFall: 12, showerRadius: 0.48,
+    showerAngleMin: 60, showerAngleMax: 70, showerSpread: 10.5,
+    showerCount: 4, showerCountDiv: 150, showerCountMax: 8, // 개수: 대전·연습 showerCount, 무한은 min(showerCountMax, showerCount + floor(선두 층 / showerCountDiv))
+    raceMeteorLead: 0.65, // 대전·연습의 유성우 기준 토끼: 이 확률로 선두, 아니면 조건을 만족한 토끼 중 균등(기존 값)
     // 무한 모드(endless) 전용 상수. race/practice 규칙에는 쓰이지 않는다.
-    meteorFloor: 100, meteorBase: 8.0, meteorDiv: 70, meteorMin: 2.4, meteorJitter: 2, meteorCountDiv: 220, meteorMax: 3,
+    meteorFloor: 100, meteorBase: 8.0, meteorDiv: 70, meteorMin: 2.4, meteorJitter: 2,
+    // 공격 대상의 순위 구간 가중(선두/중간/후미 = attackLead/attackMid/나머지). 유성우 기준 토끼와 불량 토끼(1번) 조준에 쓴다. 중간은 선두를 뺀 윗절반, 후미는 아랫절반.
+    // (이전: 불량 토끼 1번은 항상 선두, 유성 기준은 선두 65%)
+    attackLead: 0.40, attackMid: 0.35,
+    // 방해물(돌풍·망치) 배치 대상의 순위 구간 가중. 기존 분포(1-r^1.8)는 선두 약 31%·중간 약 46%·후미 약 23%였다.
+    hazardLead: 0.25, hazardMid: 0.45,
+    // 충전 점프: 0.472초를 넘겨 기다릴 때 더해지는 추가 발사 속도의 상한(m/s)과 초당 기울기(대전 값은 2.8·48 고정).
+    // (이전 2.8·48. 만점 충전 기준 추가 상승 높이 2.59m → 2.01m)
+    endlessChargeMax: 2.2, endlessChargeSlope: 40,
+    // 도약 사탕의 추격 보너스: 선두와 벌어진 거리(상한 endlessGapMax m) 1m당 발사 속도·지속 시간 증가율(대전 값은 24·0.37·0.23 고정), 사탕 배치의 낮은 쪽 편중 지수(대전 값은 1.8).
+    // (이전 24·0.37·0.23·1.8)
+    endlessGapMax: 24, endlessGapJump: 0.30, endlessGapTime: 0.20, endlessItemExp: 1.5,
+    // 조각 이음매: 폭 seamNarrow 이하 발판에서 폭 seamNarrow 이하 발판으로 seamHigh 이상 오르는 접합은 seamRise로 낮춘다.
+    seamRise: 1.75, seamHigh: 1.9, seamNarrow: 2.9,
     bossFloors: Object.freeze([120, 250, 380]), bossGapMin: 0.55, bossGapDiv: 900,
     weatherFirst: 45, weatherWarning: 3, weatherActive: 12, solarActive: 8, weatherGapBase: 16, weatherGapDiv: 30, weatherGapMin: 6,
     galeAir: 9, galeGround: 3, galeMax: 4.5, galeDecay: 12, galeFlip: 4,
@@ -531,7 +552,7 @@
     const lo=map.levels.length, hi=SEGMENT.first+SEGMENT.step*index;
     const gates=planSegmentGates(lo,hi,index,rng), crossings=planCrossings(gates,state.lastCrossing);
     const special=new Map(), stops=[hi];
-    for(const [level,gate] of gates){special.set(level,{gate:true});special.set(level+1,{lastX:-4.9*gate.dir});stops.push(level);}
+    for(const [level,gate] of gates){special.set(level,{gate:true});special.set(level+1,{lastX:-4.9*gate.dir,afterGate:true});stops.push(level);}
     for(const c of crossings){special.set(c.level,{gate:true});special.set(c.level+1,{lastX:c.dir*2.85});stops.push(c.level);}
     const opening=[
       [0,0,18,'start'],[4.35,1.37,3.35,'perch'],[0.55,1.81,6.2,'catch'],
@@ -596,6 +617,10 @@
         if(!queue.length)refill(level);
         ({rise,pads}=queue.shift());
       }
+      // 이음매 규칙: 폭 seamNarrow 이하 발판에서 폭 seamNarrow 이하 발판으로 seamHigh 이상 오르는 접합은 만들지 않는다(좁은 발판에서 큰 단차를 정밀하게 올라야 해 전원이 막힌 사례).
+      // 철골 문 바로 위 층의 두 발판은 buildGate가 좁은 개구(폭 2.1~2.8)로 바꾸므로 좁은 층으로 본다.
+      if(level>1 && rise>=RULES.seamHigh && pads.some(p=>p.w<=RULES.seamNarrow) &&
+          (special.get(level-1)?.afterGate || map.levels[level-1].some(p=>p.w<=RULES.seamNarrow)))rise=RULES.seamRise;
       // 보통 홉 한 번에 위쪽 두 선반을 동시에 가로지르지 않도록, 낮은 단차 뒤에는 긴 단차를 놓는다.
       if(level>1)rise=Math.max(rise,2.52-previousRise);
       previousRise=rise;
@@ -716,7 +741,8 @@
     const delay=mode==='practice'?0.28:0.323;
     if(time<=35)return 0;
     const ordinary=Math.min(10,Math.max(0,contactTime-delay)*65);
-    const extra=mode!=='practice'?Math.min(2.8,Math.max(0,contactTime-.472)*48):0;
+    // 무한 모드의 추가 충전분은 RULES 값이다. 맵 경로 검사·발사·클라이언트 예측이 모두 이 함수를 쓰므로 같은 값이 적용된다.
+    const extra=mode==='practice'?0:mode==='endless'?Math.min(RULES.endlessChargeMax,Math.max(0,contactTime-.472)*RULES.endlessChargeSlope):Math.min(2.8,Math.max(0,contactTime-.472)*48);
     return ordinary+extra;
   }
 
@@ -778,7 +804,7 @@
       this.bossY = this.endless ? this.map.levelYs[RULES.bossFloors[0]] : this.map.levelYs[Math.floor(this.lastLevel * .88)];
       this.nextMeteor = this.nextBolt = 0;
       this.lastRam = false; this.gap = 4.8; // 직전 공격이 돌진이었는지, 이번 공격 차례의 다음 간격
-      this.bosses = []; this.brains = []; // 불량 토끼 목록과 마리별 공격 상태(0번은 Race 자신이 겸한다)
+      this.bosses = []; this.brains = []; this.pickId = null; // 불량 토끼 목록과 마리별 공격 상태(0번은 Race 자신이 겸한다)
       this.weather = null; this.shake = null; // 무한 모드 악천후(예고·활성)와 마지막 지진 정보
       this.patrolDirection = this.encounterRng() < .5 ? -1 : 1;
       this.bodies = new Map();
@@ -860,8 +886,10 @@
       const live = this.players.filter(p => p.alive).sort((a,b) => a.y - b.y);
       if (!live.length) return;
       const item = kind === 'item', r = this.rng();
-      const quantile = item ? r ** 1.8 : 1 - r ** 1.8;
-      const p = live[Math.min(live.length - 1, Math.floor(quantile * live.length))];
+      const quantile = item ? r ** (this.endless ? RULES.endlessItemExp : 1.8) : 1 - r ** 1.8;
+      // 무한 모드의 방해물은 순위 구간 가중(hazardLead/hazardMid)으로 대상 구간을 고른다.
+      const p = this.endless && !item ? this.bandPick(live, r, this.rng(), RULES.hazardLead, RULES.hazardMid)
+        : live[Math.min(live.length - 1, Math.floor(quantile * live.length))];
       const level = clamp(levelAtY(this.map,p.y-halfHeight) + 1 + Math.floor(this.rng()*2), this.lowest, this.lastLevel - 1);
       const row = this.map.levels[level];
       let pad = row.reduce((a,b) => Math.abs(a.x-p.x) < Math.abs(b.x-p.x) ? a : b);
@@ -876,15 +904,53 @@
       }
     }
 
+    // 불량 토끼 탄: 예고(boltAim초) 뒤 고정된 목표 방향으로 날아간다. 유성은 meteorShower가 만든다.
     aimProjectile(kind, sourceX, sourceY, targetX, targetY, owner) {
-      const meteor = kind === 'meteor';
       const dx = targetX-sourceX, dy = targetY-sourceY;
-      const distance = Math.max(.01, Math.hypot(dx,dy)), speed = meteor ? 6.8 : 7.2;
-      const activeAt = this.time + (meteor ? 1 : .95);
+      const distance = Math.max(.01, Math.hypot(dx,dy)), speed = 7.2;
+      const activeAt = this.time + RULES.boltAim;
       this.hazards.push({id:++this.serial,kind,x:sourceX,y:sourceY,startX:sourceX,startY:sourceY,
-        targetX,targetY,vx:dx/distance*speed,vy:dy/distance*speed,radius:meteor ? .48 : .31,
+        targetX,targetY,vx:dx/distance*speed,vy:dy/distance*speed,radius:.31,
         born:this.time,activeAt,until:activeAt+distance/speed+1,phase:'warning',...(owner ? {owner} : empty)});
       return activeAt;
+    }
+
+    // 순위 구간 가중으로 한 명을 고른다: r1로 선두(lead)/중간(mid)/후미 구간을 정하고 r2로 구간 안에서 균등하게 뽑는다.
+    // 중간은 선두를 뺀 윗절반, 후미는 아랫절반이다. 구간이 비면 선두를 뺀 전체에서 뽑는다. 난수는 호출 쪽이 미리 뽑아 넘긴다.
+    bandPick(pool, r1, r2, lead, mid) {
+      const sorted = [...pool].sort((a,b) => b.y-a.y);
+      if (sorted.length < 2 || r1 < lead) return sorted[0];
+      const rest = sorted.slice(1), half = Math.ceil(rest.length/2);
+      const band = r1 < lead + mid ? rest.slice(0,half) : rest.slice(half);
+      const list = band.length ? band : rest;
+      return list[Math.min(list.length-1, Math.floor(r2*list.length))];
+    }
+
+    // 유성우 한 번. 같은 방향의 사선으로 count개가 showerGap 간격으로 지나가며 특정 토끼의 x를 겨누지 않는다.
+    // 난수는 상태와 무관하게 항상 같은 횟수(2+2+showerCountMax*2)를 뽑는다: 기준 토끼 2, 방향·각도 2, 흔들림·순서 각 showerCountMax.
+    // 기준 고도는 eligible 중 한 토끼의 높이다(무한: 순위 구간 가중, 대전·연습: raceMeteorLead 확률로 선두 아니면 균등).
+    meteorShower(eligible, count) {
+      const rand = () => this.encounterRng(), slots = RULES.showerCountMax;
+      const r1 = rand(), r2 = rand(), dirR = rand(), angleR = rand();
+      const jitter = Array.from({length:slots}, rand), key = Array.from({length:slots}, rand);
+      const front = eligible.reduce((best,p) => p.y>best.y ? p : best);
+      const base = (this.endless ? this.bandPick(eligible,r1,r2,RULES.attackLead,RULES.attackMid)
+        : r1 < RULES.raceMeteorLead ? front : eligible[Math.min(eligible.length-1,Math.floor(r2*eligible.length))]).y;
+      const dir = dirR < .5 ? -1 : 1;
+      const angle = (RULES.showerAngleMin + (RULES.showerAngleMax-RULES.showerAngleMin)*angleR) * Math.PI/180;
+      const cos = Math.cos(angle), sin = Math.sin(angle), speed = RULES.showerSpeed;
+      const length = (RULES.showerRise+RULES.showerFall) / sin;
+      const shift = dir*cos/sin*RULES.showerRise; // 시작점에서 기준 고도까지 내려오는 동안의 가로 이동
+      const slot = 2*RULES.showerSpread/count;
+      // 왼쪽부터 번호를 붙인 구간을 난수 순서로 발사한다.
+      const order = Array.from({length:count}, (_, i) => i).sort((a,b) => key[a]-key[b]);
+      order.forEach((index, k) => {
+        const cross = -RULES.showerSpread + (index + .5 + (jitter[index]-.5)*.8) * slot, startX = cross - shift;
+        const activeAt = this.time + RULES.showerWarn + k*RULES.showerGap;
+        this.hazards.push({id:++this.serial,kind:'meteor',x:startX,y:base+RULES.showerRise,startX,startY:base+RULES.showerRise,
+          targetX:startX+dir*cos*length,targetY:base-RULES.showerFall,vx:dir*speed*cos,vy:-speed*sin,radius:RULES.showerRadius,
+          born:this.time,activeAt,until:activeAt+length/speed,phase:'warning',hit:new Set()});
+      });
     }
 
     // 플레이어 몸통이 불량 토끼 머리(머리+귀)와 겹치면 스턴. 방향 무관, 참가 순서상 첫 한 명만 기록한다.
@@ -909,10 +975,7 @@
       const front = live.reduce((best,p) => p.y>best.y ? p : best);
       if (front.y < this.meteorY && !this.boss) return;
       if (front.y >= this.meteorY && this.time >= this.nextMeteor) {
-        const eligible = live.filter(p => p.y >= this.meteorY);
-        const target = this.encounterRng() < .65 ? front : eligible[Math.floor(this.encounterRng()*eligible.length)];
-        const x = target.x, y = target.y;
-        this.aimProjectile('meteor',x+(this.encounterRng()-.5)*1.8,y+4.8,x,y);
+        this.meteorShower(live.filter(p => p.y >= this.meteorY), RULES.showerCount);
         this.nextMeteor = this.time + 6.5 + this.encounterRng()*3;
       }
       if (front.y < this.bossY && !this.boss) return;
@@ -933,7 +996,11 @@
       if (!live.length || (!this.bosses.length && this.tick % 6)) return;
       const front = live.reduce((best,p) => p.y>best.y ? p : best);
       const floor = this.floorOf(front);
-      if (floor >= RULES.meteorFloor && this.time >= this.nextMeteor) this.endlessMeteors(live,front,floor);
+      if (floor >= RULES.meteorFloor && this.time >= this.nextMeteor) {
+        this.meteorShower(live.filter(p => this.floorOf(p) >= RULES.meteorFloor),
+          Math.min(RULES.showerCountMax, RULES.showerCount + Math.floor(floor / RULES.showerCountDiv)));
+        this.nextMeteor = this.time + Math.max(RULES.meteorMin, RULES.meteorBase - floor / RULES.meteorDiv) + this.encounterRng()*RULES.meteorJitter;
+      }
       const index = this.bosses.length;
       if (index < RULES.bossFloors.length && floor >= RULES.bossFloors[index]) {
         const brain = index ? {nextBolt:0,gap:4.8,lastRam:false,pickId:null,
@@ -952,34 +1019,28 @@
       });
     }
 
-    endlessMeteors(live,front,floor) {
-      const eligible = live.filter(p => this.floorOf(p) >= RULES.meteorFloor);
-      const count = Math.min(RULES.meteorMax, 1 + Math.floor(floor / RULES.meteorCountDiv));
-      const used = new Set();
-      for (let k = 0; k < count; k++) {
-        const pool = eligible.filter(p => !used.has(p.id));
-        let target, offset = 0;
-        if (pool.length) {
-          target = k === 0 && this.encounterRng() < .65 ? front : pool[Math.floor(this.encounterRng()*pool.length)];
-        } else { // 대상이 모자라면 같은 대상의 옆자리를 겨눠 위치를 달리한다.
-          target = eligible[k % eligible.length];
-          offset = (k % 2 ? 1 : -1) * (1.5 + this.encounterRng()*.8);
-        }
-        used.add(target.id);
-        const x = target.x + offset, y = target.y;
-        this.aimProjectile('meteor',x+(this.encounterRng()-.5)*1.8,y+4.8,x,y);
-      }
-      this.nextMeteor = this.time + Math.max(RULES.meteorMin, RULES.meteorBase - floor / RULES.meteorDiv) + this.encounterRng()*RULES.meteorJitter;
-    }
-
-    // 무한 모드에서 여러 마리가 같은 대상을 겨누지 않도록 분산한다: 1번은 선두, 2번은 2위, 3번은 무작위 생존자.
+    // 무한 모드에서 여러 마리가 같은 대상을 겨누지 않도록 분산한다: 1번은 순위 구간 가중(attackLead/attackMid)으로 고른 한 명, 2번은 선두와 1번의 대상을 뺀 가장 높은 토끼, 3번은 무작위 생존자.
+    // 1번이 고른 대상은 다음 공격이 시작될 때까지 유지한다(대전·연습의 1번은 항상 선두).
     bossTarget(b,index,live,front) {
-      if (index === 0) return front;
+      if (index === 0 && !this.endless) return front;
       const held = b.targetId && b.action !== 'patrol' ? live.find(p => p.id === b.targetId) : null;
       if (held) return held; // 공격이 시작된 뒤에는 그 대상을 끝까지 겨눈다.
+      if (index === 0) {
+        let pick = this.pickId && live.find(p => p.id === this.pickId);
+        if (!pick) {
+          // 다른 불량 토끼가 공격 중인 대상은 피해서 고른다(같은 대상을 겨누지 않게).
+          const busy = new Set(this.bosses.filter((o,i) => i > 0 && o.action !== 'patrol' && o.targetId).map(o => o.targetId));
+          const pool = live.filter(p => !busy.has(p.id));
+          pick = this.bandPick(pool.length ? pool : live, this.encounterRng(), this.encounterRng(), RULES.attackLead, RULES.attackMid);
+          this.pickId = pick.id;
+        }
+        return pick;
+      }
       if (index === 1) {
-        const rest = live.filter(p => p !== front);
-        return rest.length ? rest.reduce((best,p) => p.y>best.y ? p : best) : front;
+        // 선두와 1번 토끼의 대상을 뺀 가장 높은 토끼(없으면 1번의 대상이 아닌 쪽, 그래도 없으면 선두).
+        const avoid = this.bosses[0] && this.bosses[0].action !== 'patrol' && this.bosses[0].targetId || this.pickId;
+        const pick = list => list.length ? list.reduce((best,p) => p.y>best.y ? p : best) : null;
+        return pick(live.filter(p => p !== front && p.id !== avoid)) || pick(live.filter(p => p.id !== avoid)) || front;
       }
       const brain = this.brains[index];
       let pick = brain.pickId && live.find(p => p.id === brain.pickId);
@@ -1042,7 +1103,7 @@
       brain.lastRam=ram; brain.gap=(4.8+((r*10)%1)*1.8)*(brain.gapScale || 1);
       brain.nextBolt=this.time+brain.gap; // 하강·돌진 도중 스턴돼도 다음 차례가 밀리도록 먼저 예약한다
       b.targetId=target.id;
-      if (index > 0) brain.pickId = null; // 3번째 토끼는 다음 공격 때 대상을 다시 고른다.
+      if (index > 0 || this.endless) brain.pickId = null; // 무한 모드: 다음 공격 때 대상을 다시 고른다.
       if (ram) {
         const from = target.x >= 0 ? -edge : edge;
         Object.assign(b,{action:'windup',ramFrom:from,ramEnd:-from,ramDir:-Math.sign(from),ramY:target.y-RULES.bossRamBodyDrop,windupUntil:0,ramHit:[]});
@@ -1070,13 +1131,14 @@
       const t=this.time-o.activeAt;
       o.phase='flying'; o.x=o.startX+o.vx*t; o.y=o.startY+o.vy*t;
       for (const p of this.players) {
-        if (!p.alive) continue;
+        if (!p.alive || o.hit?.has(p.id)) continue;
         const dx=Math.max(0,Math.abs(p.x-o.x)-halfWidth);
         const dy=Math.max(0,Math.abs(p.y-o.y)-halfHeight);
         if (dx*dx+dy*dy>o.radius*o.radius) continue;
         const side=Math.sign(o.vx) || Math.sign(p.x-o.x) || 1;
         this.pushHazard(p,o,side,true);
-        return false;
+        if (!o.hit) return false; // 탄은 맞히면 사라진다.
+        o.hit.add(p.id); // 유성은 계속 날며 같은 토끼를 한 번만 맞힌다(방울이 막아도 한 번으로 센다).
       }
       return true;
     }
@@ -1102,16 +1164,16 @@
         if (!taker) return true;
         if (o.kind === 'spring') {
           const top = Math.max(...this.players.filter(p => p.alive).map(p => p.y));
-          const gap = clamp(top - taker.y, 0, 24);
+          const gap = clamp(top - taker.y, 0, this.endless ? RULES.endlessGapMax : 24);
           const previous = this.time < taker.springUntil ? taker.springStacks : 0;
           const stacks = Math.min(previous + 1, RULES.springStackLimit);
-          const base = 14 + gap * 0.37;
+          const base = 14 + gap * (this.endless ? RULES.endlessGapJump : 0.37);
           // 선두와 가까워진 순간에 다시 주워도 기존 도약이나 남은 시간이 줄지 않는다.
           const kept = previous ? taker.springJump + (stacks - previous) * RULES.springStackBonus : 0;
           taker.springJump = Math.max(kept, base + (stacks - 1) * RULES.springStackBonus);
           taker.springStacks = stacks;
           taker.springPickedAt = this.time;
-          taker.springUntil = Math.max(taker.springUntil, this.time + 2.1 + gap * 0.23);
+          taker.springUntil = Math.max(taker.springUntil, this.time + 2.1 + gap * (this.endless ? RULES.endlessGapTime : 0.23));
         }
         else {
           taker.shieldCharges = 2;

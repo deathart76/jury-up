@@ -30,6 +30,11 @@
       return [p.id, { profile: profiles[skill], random, takeoff: 0, route: null, aim: 0, observed: null, since: 0, prepared: null }];
     }));
     const commands = {};
+    // 무한 모드에서만 쓰는 충전 정책: 접지 시간(충전)을 반응속도가 아니라 모든 봇 공통 기준으로 정한다.
+    const endless = map.mode === 'endless';
+    const chargeHold = 0.49;        // 충전 점프에 쓰는 접지 시간(초). 일반 충전이 상한에 닿는 지점
+    const chargeStart = 35;         // 충전 보너스는 경기 시작 35초 뒤부터 적용되므로 그 전에는 기다려 봐야 소용없다
+    const chargeSafeMargin = 3;     // 현재 발판이 이만큼(초) 넘게 남아 있어야 충전을 기다린다
 
     function pickRoute(baseLevel, x, time, climax, random) {
       const choices = map.levels[baseLevel + 1];
@@ -87,7 +92,12 @@
         if (m.observed !== landing) {
           const anticipated = base && m.prepared === base.id;
           const jitter = (m.random() * 2 - 1) * m.profile.timingErrorMs / 1000;
-          m.takeoff = time + Math.max(0.01, (anticipated ? 0.065 : delay) + jitter);
+          // 무한 모드: 반응 지연으로 서 있는 시간이 늘어 충전이 저절로 붙지 않도록, 충전 여부를 반응속도와 무관한 공통 정책으로 정한다.
+          // 발판이 곧 무너지지 않으면 모두 chargeHold만큼 기다려 충전하고(입력 오차는 짧게가 아니라 길게만 작용한다), 아니면 준비되는 즉시 뛴다.
+          if (endless) {
+            const charge = time > chargeStart && base && base.collapseAt - time > chargeSafeMargin;
+            m.takeoff = time + (charge ? chargeHold + Math.abs(jitter) : Math.max(0.01, 0.065 + jitter));
+          } else m.takeoff = time + Math.max(0.01, (anticipated ? 0.065 : delay) + jitter);
           m.since = time;
           m.observed = landing;
           m.prepared = null;
