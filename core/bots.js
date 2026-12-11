@@ -32,7 +32,7 @@
     const commands = {};
     // 무한 모드에서만 쓰는 충전 정책: 접지 시간(충전)을 반응속도가 아니라 모든 봇 공통 기준으로 정한다.
     const endless = map.mode === 'endless';
-    const chargeHold = 0.49;        // 충전 점프에 쓰는 접지 시간(초). 일반 충전이 상한에 닿는 지점
+    const chargeHold = 0.49;        // 충전 점프에 쓰는 접지 시간(초). 일반 충전 상한(8m/s)이 닿는 0.446초보다 길어 추가 충전분까지 이어지는 값
     const chargeStart = 35;         // 충전 보너스는 경기 시작 35초 뒤부터 적용되므로 그 전에는 기다려 봐야 소용없다
     const chargeSafeMargin = 3;     // 현재 발판이 이만큼(초) 넘게 남아 있어야 충전을 기다린다
 

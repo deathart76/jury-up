@@ -4,7 +4,7 @@
   const RULES = Object.freeze({
     dt: 1 / 30, gravity: 24, jump: 10.8, speed: 7.5, acceleration: 46,
     halfWidth: 0.385, halfHeight: 0.44, stun: 0.25, immunity: 3,
-    cooldown: 7, warning: 2, limit: 300, floors: 344, spacing: 1.57,
+    cooldown: 7, warning: 2, limit: 300, floors: 340, spacing: 1.57,
     springStackLimit: 4, springStackBonus: 0.5,
     bossStun: 1, bossStunImmunity: 1.5, bossBoltDelay: 0.6,
     bossHeadX: 0.32, bossHeadBottom: 0.13, bossHeadTop: 0.75,
@@ -16,7 +16,19 @@
     // 시작 x는 기준 고도를 가로지르는 지점이 코스 폭(±showerSpread)에 고르게 퍼지도록 정한다. 기준 고도 위 showerRise~아래 showerFall까지 날고 사라진다.
     showerWarn: 0.7, showerGap: 0.18, showerSpeed: 9, showerRise: 9, showerFall: 12, showerRadius: 0.48,
     showerAngleMin: 60, showerAngleMax: 70, showerSpread: 10.5,
+    // 유성의 발판 파손(모든 모드): 유성 하나가 breakChance 확률로 발판을 지나다 한 곳을 부순다. 닿은 x가 가장자리에서 breakEdgeReach 이내면 가장자리가 깎이고
+    // (그 가장자리부터 닿은 지점 +breakChipExtra까지, 최대 breakChipMax) 안쪽이면 폭 breakHole의 구멍이 난다.
+    // 경로 보호: 남는 폭이 원래의 breakKeep 이상·breakMinTotal 이상, 남는 조각은 각각 breakMinPiece 이상, 발판당 breakPerPad곳, 유성우 한 번에 breakPerShower곳.
+    // breakRecent는 스냅샷에 싣는 최근 파손 구간(초), breakSkipWidth 이상의 넓은 발판은 구조물(갑판·마감·준비 발판)이라 부수지 않는다.
+    breakChance: 0.15, breakHole: 1.0, breakEdgeReach: 0.9, breakChipExtra: 0.4, breakChipMax: 1.0,
+    breakKeep: 0.6, breakMinTotal: 2.3, breakMinPiece: 1.2, breakPerPad: 2, breakPerShower: 2, breakRecent: 3, breakSkipWidth: 9.5,
     showerCount: 4, showerCountDiv: 150, showerCountMax: 8, // 개수: 대전·연습 showerCount, 무한은 min(showerCountMax, showerCount + floor(선두 층 / showerCountDiv))
+    // 무한 모드 유성우 기준 토끼의 순위 구간 가중(선두/중간/나머지 = showerLead/showerMid/나머지). 이전에는 attackLead·attackMid(0.40·0.35 → 선두 40/중간 35/후미 25)를 같이 썼다.
+    // 선두 +10%p, 중간·후미는 현재 비율(35:25)대로 덜어 50/29/21. 불량 토끼 조준(attackLead/attackMid)은 그대로다. 대전·연습은 raceMeteorLead가 이미 0.65라 그대로 둔다.
+    showerLead: 0.50, showerMid: 0.29,
+    // 아이템 종류: 대상 토끼가 선두면 도약 사탕 itemSpringChance(나머지 보호 방울), 선두가 아니면(중간·후미) 보호 방울 +10%p(사탕 확률을 itemOffLeadShield만큼 낮춘다).
+    // (이전: 모든 대상에게 사탕 68% / 방울 32%)
+    itemSpringChance: 0.68, itemOffLeadShield: 0.10,
     raceMeteorLead: 0.65, // 대전·연습의 유성우 기준 토끼: 이 확률로 선두, 아니면 조건을 만족한 토끼 중 균등(기존 값)
     // 무한 모드(endless) 전용 상수. race/practice 규칙에는 쓰이지 않는다.
     meteorFloor: 100, meteorBase: 8.0, meteorDiv: 70, meteorMin: 2.4, meteorJitter: 2,
@@ -28,6 +40,13 @@
     // 충전 점프: 0.472초를 넘겨 기다릴 때 더해지는 추가 발사 속도의 상한(m/s)과 초당 기울기(대전 값은 2.8·48 고정).
     // (이전 2.8·48. 만점 충전 기준 추가 상승 높이 2.59m → 2.01m)
     endlessChargeMax: 2.2, endlessChargeSlope: 40,
+    // 일반 충전의 상한(m/s). 접지 시간이 길수록 늘어나는 기울기는 chargeBonus에 65로 고정이다. (이전 10 → 8: 만충 점프 높이 11.6m → 9.7m)
+    chargeOrdinaryMax: 8,
+    // 발판 붕괴 시각 = 시작 + 56층까지 층당 step + 56층 이후 층당 lateStep (초). 대전·무한·연습이 각자 값을 가진다.
+    // 충전 상한을 낮춰 올라가는 속도가 줄어든 만큼 늦춘 값이다. (이전 대전·무한 36·0.76·1.05. 연습은 붕괴가 아니라 150초 제한에서 갈려 1.36 그대로)
+    raceCollapseStart: 38, raceCollapseStep: 0.82, raceCollapseLateStep: 1.05,
+    endlessCollapseStart: 40, endlessCollapseStep: 0.88, endlessCollapseLateStep: 1.2,
+    practiceCollapseStep: 1.36,
     // 도약 사탕의 추격 보너스: 선두와 벌어진 거리(상한 endlessGapMax m) 1m당 발사 속도·지속 시간 증가율(대전 값은 24·0.37·0.23 고정), 사탕 배치의 낮은 쪽 편중 지수(대전 값은 1.8).
     // (이전 24·0.37·0.23·1.8)
     endlessGapMax: 24, endlessGapJump: 0.30, endlessGapTime: 0.20, endlessItemExp: 1.5,
@@ -71,8 +90,110 @@
     return p.x + movement + tremor;
   }
 
+  // 발판의 구멍(holes: 발판 중심 기준 상대 구간 [x0,x1] 목록, 정렬·비중첩)을 뺀 남은 윗면 구간들.
+  function solidSegments(pad) {
+    const half = pad.w / 2, out = [];
+    let at = -half;
+    for (const [a,b] of pad.holes || []) {
+      if (a > at) out.push([at,a]);
+      at = Math.max(at, b);
+    }
+    if (at < half) out.push([at,half]);
+    return out;
+  }
+
+  // 발 중심의 발판 중심 기준 상대 위치 rel에서 발판이 받쳐 주는가. 가장자리 허용폭(halfWidth*.56)도 구멍이 가장자리에 닿아 있으면 함께 사라진다.
+  function padSupports(pad, rel) {
+    const half = pad.w / 2;
+    if (Math.abs(rel) > half + RULES.halfWidth * .56) return false;
+    if (!pad.holes) return true;
+    for (const [a,b] of pad.holes) {
+      if (rel > a && rel < b) return false;
+      if (b >= half - 1e-9 && rel >= a) return false;
+      if (a <= -half + 1e-9 && rel <= b) return false;
+    }
+    return true;
+  }
+
+  // 발판 pad의 상대 위치 u에 유성이 닿았을 때의 새 구멍 목록(경로 보호 규칙 ①~④). 부술 수 없으면 null.
+  // soleInRow: 그 층에 발판이 하나뿐인가(가장자리 깎기만 허용). 순수 함수라 난수를 쓰지 않는다.
+  function breakPad(pad, u, soleInRow) {
+    if (pad.kind === 'start' || pad.kind === 'goal' || pad.w >= RULES.breakSkipWidth) return null;
+    const half = pad.w / 2, old = pad.holes || [];
+    if (old.length >= RULES.breakPerPad) return null;
+    u = clamp(u, -half, half);
+    let hole;
+    if (u - -half <= RULES.breakEdgeReach) hole = [-half, Math.min(u + RULES.breakChipExtra, -half + RULES.breakChipMax)];
+    else if (half - u <= RULES.breakEdgeReach) hole = [Math.max(u - RULES.breakChipExtra, half - RULES.breakChipMax), half];
+    else if (soleInRow) return null;
+    else hole = [u - RULES.breakHole / 2, u + RULES.breakHole / 2];
+    // 소수 셋째 자리로 반올림하되 가장자리에 붙은 끝은 정확히 가장자리 값으로 둔다(반올림 자투리 방지). 규칙은 반올림한 값으로 판정한다.
+    const round = v => Math.abs(v-half) < .002 ? half : Math.abs(v+half) < .002 ? -half : Math.round(v*1000)/1000;
+    hole = hole.map(round);
+    // 기존 구멍과 합치고 ②: 너무 작은 자투리는 함께 없앤다(그 구간을 구멍에 넣고 다시 합친다).
+    const join = list => {
+      const out = [];
+      for (const h of list.map(v => [v[0],v[1]]).sort((x,y) => x[0]-y[0])) {
+        const last = out.at(-1);
+        if (last && h[0] <= last[1] + 1e-9) last[1] = Math.max(last[1], h[1]);
+        else out.push(h);
+      }
+      return out;
+    };
+    let merged = join([...old, hole]);
+    const scraps = solidSegments({w: pad.w, holes: merged}).filter(([a,b]) => b - a < RULES.breakMinPiece);
+    if (scraps.length) merged = join([...merged, ...scraps]);
+    const result = merged;
+    const left = solidSegments({w: pad.w, holes: result}).reduce((sum,[a,b]) => sum + b - a, 0);
+    if (left < pad.w * RULES.breakKeep || left < RULES.breakMinTotal || result.length > RULES.breakPerPad) return null;
+    return result;
+  }
+
+  // 구멍으로 나뉜 조각을 각각 발판으로 본 맵(검사용 사본). 경로 증명(validateMap)을 파손 뒤 모양에 그대로 적용하기 위한 것이다.
+  function mapWithBreaks(map) {
+    const platforms = [], levels = map.levels.map(row => {
+      const out = [];
+      for (const pad of row) {
+        const parts = pad.holes?.length ? solidSegments(pad).map(([a,b]) => ({...pad, holes:null, x:pad.x+(a+b)/2, w:b-a})) : [{...pad}];
+        for (const part of parts) { part.id = platforms.length; platforms.push(part); out.push(part); }
+      }
+      return out;
+    });
+    return {...map, platforms, levels};
+  }
+
+  // breakPad의 규칙에 더해, 부순 뒤에도 코스 전체의 경로 증명이 통과할 때만 구멍 목록을 돌려준다(통과하지 못하면 null).
+  // 파손은 드물어(판당 수 회) 맵 전체를 다시 증명해도 비용이 작다. 방장만 호출한다.
+  function tryBreak(map, pad, u, soleInRow) {
+    const holes = breakPad(pad,u,soleInRow);
+    if (!holes) return null;
+    const before = pad.holes;
+    pad.holes = holes;
+    const ok = validateMap(mapWithBreaks(map));
+    pad.holes = before;
+    return ok ? holes : null;
+  }
+
+  // 방장이 보낸 파손 기록(i 순번, p 발판 id, h 그 발판의 새 구멍 목록)을 순서대로 적용한다. 지금까지 적용한 개수는 map.breakCount에 둔다.
+  // 모두 적용돼 count와 같으면 true, 빠진 기록이 있으면 false(전체 목록을 다시 받아야 한다).
+  function applyBreaks(map, breaks, count) {
+    let n = map.breakCount || 0;
+    for (const b of [...(breaks || [])].sort((a,c) => a.i-c.i)) {
+      if (b.i < n) continue;
+      if (b.i > n) break;
+      const pad = map.platforms[b.p];
+      if (!pad) break;
+      pad.holes = b.h.map(v => [v[0],v[1]]);
+      n++;
+    }
+    map.breakCount = n;
+    return n === (count || 0);
+  }
+
+  // 무한 모드 조각 난도 환산의 기준 층수. 대전 코스 층수를 줄여도 무한 모드 맵이 달라지지 않도록 344로 고정한다.
+  const ENDLESS_DIFFICULTY_FLOORS = 344;
   const COURSES = {
-    race: {floors: 344, limit: 300},
+    race: {floors: RULES.floors, limit: 300},
     practice: {floors: 110, limit: 150},
     // 무한 모드: 맵을 구간 단위로 이어 붙이므로 고정 층수가 없다(조각 생성기 참고).
     endless: {limit: 300}
@@ -343,9 +464,11 @@
     }
     const goal=map.levels.at(-1).find(p=>(p.kind==='goal' || map.mode==='endless') && Number.isFinite(arrivalTicks[p.id]));
     if(resume && goal){
-      // 마지막 4개 층의 도착 상태만 남긴다. 한 번의 점프로 닿는 층은 이보다 멀지 않다.
-      const from=Math.max(0,map.levels.length-4);
-      resume.out={from,rows:map.levels.slice(from).flat().map(p=>({id:p.id,arrival:arrivalTicks[p.id],x:landingX[p.id]}))};
+      // 맨 위 7개 층을 뺀 그 아래 13개 층의 도착 상태만 남긴다. 맵 꼭대기에서는 더 높은 층이 아직 없어 최고점이 가장 높은 층으로
+      // 잘려 계산되므로(한 번의 점프로 닿는 층은 8층을 넘지 않는다) 꼭대기 근처 도착 상태는 이어 붙일 때 다시 계산해야 한다.
+      // 충전 상한을 낮춘 뒤 잘린 값을 그대로 이어 쓴 구간이 처음부터 다시 검사하면 실패하는 시드 82 사례가 나왔다.
+      const from=Math.max(0,map.levels.length-20);
+      resume.out={from,rows:map.levels.slice(from,Math.max(from,map.levels.length-7)).flat().map(p=>({id:p.id,arrival:arrivalTicks[p.id],x:landingX[p.id]}))};
     }
     if(goal && edges){
       for(let edge=edges[goal.id];edge;edge=edges[edge.from])route.push(edge);
@@ -376,7 +499,7 @@
     for(let level=0;level<=floors;level++){
       const row=[];levels.push(row);
       const progress=Math.min(1,level/floors), end=level===floors;
-      const collapseAt=end?limit+20:mode==='practice'?55+level*1.36:36+Math.min(level,56)*.76+Math.max(0,level-56)*1.05;
+      const collapseAt=end?limit+20:mode==='practice'?55+level*RULES.practiceCollapseStep:RULES.raceCollapseStart+Math.min(level,56)*RULES.raceCollapseStep+Math.max(0,level-56)*RULES.raceCollapseLateStep;
       let rise, pads=[];
       if(level<opening.length){
         const [offset,step,w,role]=opening[level];
@@ -449,7 +572,7 @@
   // 기존 rooms 5개는 '기본' 조각으로 편입한다(등급은 표시용 — 40% 몫으로 따로 뽑히므로 등급 가중에는 쓰이지 않는다).
   const ROOM_GRADES = [1,2,2,2,1];
   const SEGMENT = {first:200,step:100,retries:16,growMargin:60};
-  const SPACE_Y = 357; // 우주복 경계(m). 대전 344층의 65% 지점 높이의 시드 평균에 맞춘 고정값
+  const SPACE_Y = 357; // 우주복 경계(m). 대전 344층의 65% 지점 높이의 시드 평균에 맞춘 고정값(대전이 340층으로 줄었어도 무한 모드 맵이 달라지지 않게 그대로 둔다)
   const endlessState = new WeakMap();
 
   // (시드, 구간 번호, 재시도 번호)에서만 파생하는 난수. 시간·기기와 무관하다.
@@ -461,7 +584,7 @@
     return random(h>>>0);
   }
 
-  const collapseTime = level => 36+Math.min(level,56)*.76+Math.max(0,level-56)*1.05;
+  const collapseTime = level => RULES.endlessCollapseStart+Math.min(level,56)*RULES.endlessCollapseStep+Math.max(0,level-56)*RULES.endlessCollapseLateStep;
 
   // 병목류 조각: 8명이 가장 좁은 층을 지나가는 데 걸리는 시간이 그 층들의 붕괴 시각 폭보다 짧아야 한다.
   function bottleneckOk(piece,level) {
@@ -524,7 +647,7 @@
     const gates=new Map();
     let base=index===0?6:lo+4+Math.floor(rng()*8);
     for(;;){
-      const progress=Math.min(1,base/COURSES.race.floors);
+      const progress=Math.min(1,base/ENDLESS_DIFFICULTY_FLOORS);
       let count=progress<0.34 ? 1 : progress<0.75 ? 2 : 3;
       const facing=rng()<0.5 ? -1 : 1;
       while(count>0 && base+4*(count-1)+3>hi-4)count--;
@@ -599,7 +722,7 @@
     }
     for(let level=lo;level<=hi;level++){
       const row=[];map.levels.push(row);
-      const progress=Math.min(1,level/COURSES.race.floors), sp=special.get(level), end=level===hi;
+      const progress=Math.min(1,level/ENDLESS_DIFFICULTY_FLOORS), sp=special.get(level), end=level===hi;
       let rise,pads;
       if(index===0 && level<opening.length){
         const [offset,step,w,role]=opening[level];
@@ -740,7 +863,7 @@
   function chargeBonus(time, contactTime, mode='race') {
     const delay=mode==='practice'?0.28:0.323;
     if(time<=35)return 0;
-    const ordinary=Math.min(10,Math.max(0,contactTime-delay)*65);
+    const ordinary=Math.min(RULES.chargeOrdinaryMax,Math.max(0,contactTime-delay)*65);
     // 무한 모드의 추가 충전분은 RULES 값이다. 맵 경로 검사·발사·클라이언트 예측이 모두 이 함수를 쓰므로 같은 값이 적용된다.
     const extra=mode==='practice'?0:mode==='endless'?Math.min(RULES.endlessChargeMax,Math.max(0,contactTime-.472)*RULES.endlessChargeSlope):Math.min(2.8,Math.max(0,contactTime-.472)*48);
     return ordinary+extra;
@@ -803,6 +926,7 @@
       this.meteorY = this.endless ? this.map.levelYs[RULES.meteorFloor] : this.map.levelYs[Math.floor(this.lastLevel * .52)];
       this.bossY = this.endless ? this.map.levelYs[RULES.bossFloors[0]] : this.map.levelYs[Math.floor(this.lastLevel * .88)];
       this.nextMeteor = this.nextBolt = 0;
+      this.showerSeq = 0; this.showerBreaks = {}; this.breaks = []; // 유성 파손: 유성우별 파손 횟수와 전체 파손 기록
       this.lastRam = false; this.gap = 4.8; // 직전 공격이 돌진이었는지, 이번 공격 차례의 다음 간격
       this.bosses = []; this.brains = []; this.pickId = null; // 불량 토끼 목록과 마리별 공격 상태(0번은 Race 자신이 겸한다)
       this.weather = null; this.shake = null; // 무한 모드 악천후(예고·활성)와 마지막 지진 정보
@@ -897,7 +1021,7 @@
       const id = ++this.serial;
       const x = this.padX(pad,this.time);
       if (item) {
-        this.items.push({id,x,y:pad.y+0.7,kind:this.rng()<0.68?'spring':'shield',until:this.time+8,pad:pad.id});
+        this.items.push({id,x,y:pad.y+0.7,kind:this.rng()<RULES.itemSpringChance-(p===live[live.length-1]?0:RULES.itemOffLeadShield)?'spring':'shield',until:this.time+8,pad:pad.id});
       } else {
         this.hazards.push({id,x,y:pad.y+0.68,kind:this.rng()<0.5?'gust':'hammer',until:this.time+5.5,
           born:this.time,pad:pad.id,dir:this.rng()<0.5?-1:1,hit:new Set()});
@@ -928,13 +1052,15 @@
 
     // 유성우 한 번. 같은 방향의 사선으로 count개가 showerGap 간격으로 지나가며 특정 토끼의 x를 겨누지 않는다.
     // 난수는 상태와 무관하게 항상 같은 횟수(2+2+showerCountMax*2)를 뽑는다: 기준 토끼 2, 방향·각도 2, 흔들림·순서 각 showerCountMax.
-    // 기준 고도는 eligible 중 한 토끼의 높이다(무한: 순위 구간 가중, 대전·연습: raceMeteorLead 확률로 선두 아니면 균등).
+    // 기준 고도는 eligible 중 한 토끼의 높이다(무한: showerLead/showerMid 순위 구간 가중, 대전·연습: raceMeteorLead 확률로 선두 아니면 균등).
     meteorShower(eligible, count) {
       const rand = () => this.encounterRng(), slots = RULES.showerCountMax;
       const r1 = rand(), r2 = rand(), dirR = rand(), angleR = rand();
       const jitter = Array.from({length:slots}, rand), key = Array.from({length:slots}, rand);
+      const fate = Array.from({length:slots}, rand), where = Array.from({length:slots}, rand); // 파손: 이 유성이 부술지 · 비행 경로의 어느 지점부터 부술지
+      const shower = ++this.showerSeq;
       const front = eligible.reduce((best,p) => p.y>best.y ? p : best);
-      const base = (this.endless ? this.bandPick(eligible,r1,r2,RULES.attackLead,RULES.attackMid)
+      const base = (this.endless ? this.bandPick(eligible,r1,r2,RULES.showerLead,RULES.showerMid)
         : r1 < RULES.raceMeteorLead ? front : eligible[Math.min(eligible.length-1,Math.floor(r2*eligible.length))]).y;
       const dir = dirR < .5 ? -1 : 1;
       const angle = (RULES.showerAngleMin + (RULES.showerAngleMax-RULES.showerAngleMin)*angleR) * Math.PI/180;
@@ -949,7 +1075,8 @@
         const activeAt = this.time + RULES.showerWarn + k*RULES.showerGap;
         this.hazards.push({id:++this.serial,kind:'meteor',x:startX,y:base+RULES.showerRise,startX,startY:base+RULES.showerRise,
           targetX:startX+dir*cos*length,targetY:base-RULES.showerFall,vx:dir*speed*cos,vy:-speed*sin,radius:RULES.showerRadius,
-          born:this.time,activeAt,until:activeAt+length/speed,phase:'warning',hit:new Set()});
+          born:this.time,activeAt,until:activeAt+length/speed,phase:'warning',hit:new Set(),
+          shower,breakAt:fate[index] < RULES.breakChance ? where[index] : -1,length});
       });
     }
 
@@ -1128,8 +1255,9 @@
     flyHazard(o) {
       if (this.time >= o.until) return false;
       if (this.time < o.activeAt) return true;
-      const t=this.time-o.activeAt;
+      const t=this.time-o.activeAt, beforeX=o.x, beforeY=o.y;
       o.phase='flying'; o.x=o.startX+o.vx*t; o.y=o.startY+o.vy*t;
+      if (o.kind === 'meteor' && o.breakAt >= 0 && !o.broke && t*RULES.showerSpeed >= o.breakAt*o.length) this.meteorBreak(o,beforeX,beforeY);
       for (const p of this.players) {
         if (!p.alive || o.hit?.has(p.id)) continue;
         const dx=Math.max(0,Math.abs(p.x-o.x)-halfWidth);
@@ -1141,6 +1269,31 @@
         o.hit.add(p.id); // 유성은 계속 날며 같은 토끼를 한 번만 맞힌다(방울이 막아도 한 번으로 센다).
       }
       return true;
+    }
+
+    // 유성이 이번 틱에 지나간 발판 중 처음으로 부술 수 있는 곳을 부순다. 유성 하나당 1곳, 유성우 한 번에 breakPerShower곳.
+    meteorBreak(o, beforeX, beforeY) {
+      if ((this.showerBreaks[o.shower] || 0) >= RULES.breakPerShower) { o.broke = true; return; }
+      const first = Math.max(0, levelAtY(this.map,o.y)+1), last = Math.min(this.lastLevel, levelAtY(this.map,beforeY));
+      for (let level = Math.max(first,this.lowest); level <= last; level++) {
+        const row = this.map.levels[level], fraction = (beforeY-row[0].y)/(beforeY-o.y);
+        const x = beforeX+(o.x-beforeX)*clamp(fraction,0,1);
+        for (const pad of row) {
+          if (this.time >= pad.collapseAt || pad.kind === 'goal') continue;
+          const u = x-this.padX(pad,this.time);
+          if (Math.abs(u) > pad.w/2) continue;
+          const holes = tryBreak(this.map,pad,u,row.length === 1);
+          if (!holes) continue;
+          const old = pad.holes || [];
+          const fresh = holes.find(h => !old.some(v => v[0] === h[0] && v[1] === h[1])) || holes[0];
+          pad.holes = holes;
+          this.breaks.push({i:this.breaks.length,p:pad.id,t:this.time,s:o.shower,m:o.id,n:[fresh[0],fresh[1]],h:holes.map(h => [h[0],h[1]])});
+          this.map.breakCount = this.breaks.length;
+          this.showerBreaks[o.shower] = (this.showerBreaks[o.shower] || 0)+1;
+          o.broke = true;
+          return;
+        }
+      }
     }
 
     scenery() {
@@ -1335,7 +1488,7 @@
                 p.x=oldX+(p.x-oldX)*fraction;
                 // 분율까지 같으면 앞서 입장한 참가자의 기록을 유지한다.
                 if(fraction<first){first=fraction;goal=p;}
-              }else if(Math.abs(p.x-this.padX(pad,this.time))>pad.w/2+halfWidth*.56)continue;
+              }else if(!padSupports(pad,p.x-this.padX(pad,this.time)))continue;
               p.y = pad.y+halfHeight; p.vy = 0; p.grounded = true; p.platformId = pad.id;
               break;
             }
@@ -1390,6 +1543,7 @@
         climax:this.climax,collapseY:this.collapseY,ranks:[...this.ranks],boss:this.boss?{...this.boss}:null,
         bosses:this.bosses.map(b=>({...b})),weather:this.weather?{...this.weather}:null,mode:this.map.mode,
         ...(this.endless?{mapFloors:this.map.levels.length-1}:{}),
+        breakCount:this.breaks.length,breaks:this.breaks.filter(b=>this.time-b.t<=RULES.breakRecent),
         players:this.players.map(p=>({...p})),items:this.items.map(o=>({...o})),
         hazards:this.hazards.map(({hit,...o})=>o),shots:this.shots.map(s=>({...s})),events:[...this.events]};
     }
@@ -1397,7 +1551,7 @@
     dispose() { if (this.world) this.world.free(); this.world = null; }
   }
 
-  const api = {DT: dt, RULES,random,generateMap,extendMap,ensureMap,PIECES,ROOMS:rooms,pieceRows,validateMap,levelAtY,goalLandingFraction,platformX,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
+  const api = {DT: dt, RULES,random,generateMap,extendMap,ensureMap,PIECES,ROOMS:rooms,pieceRows,validateMap,levelAtY,goalLandingFraction,platformX,solidSegments,padSupports,breakPad,tryBreak,mapWithBreaks,applyBreaks,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
   root.HopCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
