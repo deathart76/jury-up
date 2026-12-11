@@ -316,11 +316,49 @@
       tag('goal','GOAL · 우주선 탑승',x,y+1.18,'#c99085',true);
     }
 
+    // 유성에 부서진 발판은 남은 윗면 조각마다 따로 그리고, 잘린 단면과 부서지는 순간의 파편을 덧그린다.
+    // recentBreaks: 발판 id -> 가장 최근 파손 후 경과 시간(초). 짧게 흔들린다.
+    let recentBreaks = new Map();
     function platform(p, x, t, warn) {
       if(p.kind==='goal'){goalShip(p,x,t);return;}
+      const shake = recentBreaks.get(p.id);
+      const jolt = shake !== undefined && shake < .3 ? Math.sin(shake * 70) * .07 * (1 - shake / .3) : 0;
+      if(!p.holes?.length){platformPart(p,x+jolt,t,warn,p.w);return;}
+      const base = (colors[p.kind] || colors.cloud)[0];
+      for(const [a,b] of global.HopCore.solidSegments(p)){
+        platformPart(p,x+jolt+(a+b)/2,t,warn,b-a);
+        // 깨진 단면: 구멍과 맞닿은 쪽(양 끝이 발판 가장자리면 온전한 끝이다)에 들쭉날쭉한 조각을 세운다.
+        for(const [edge,side] of [[a,1],[b,-1]]){
+          if(Math.abs(edge)>=p.w/2-1e-6)continue;
+          for(let j=0;j<4;j++){
+            const hash=Math.sin(p.id*12.9898+edge*78.233+j*37.719)*43758.5453, r=hash-Math.floor(hash);
+            const cx=x+jolt+edge+side*(.03+.05*r), h=.12+.2*((j+r)%1);
+            piece('slab',j%2?base:'#8e6272',cx,p.y-.12-j*.1,.02,.11+.05*r,h,1.0,side*(r-.5)*.5);
+          }
+          piece('gem','#f4d9d9',x+jolt+edge+side*.1,p.y-.04,.5,.05,.035,.012,.6*side);
+        }
+      }
+    }
+    // 부서지는 순간: 부서진 자리에서 파편이 떨어진다(스냅샷 최근 파손 기록 기준, 0.9초).
+    function breakShards(s,t) {
+      for(const b of s.breaks||[]){
+        const age=t-b.t;
+        if(age<0 || age>.9)continue;
+        const pad=map.platforms[b.p];
+        if(!pad || t>=pad.collapseAt)continue;
+        const cx=global.HopCore.platformX(pad,t,s.climax,s.weather)+(b.n[0]+b.n[1])/2, span=Math.max(.5,b.n[1]-b.n[0]);
+        const [base,,top]=colors[pad.kind]||colors.cloud;
+        for(let j=0;j<8;j++){
+          const hash=Math.sin(b.i*91.7+j*17.3+pad.id)*43758.5453, r=hash-Math.floor(hash), q=(r*7.3)%1;
+          const x=cx+(r-.5)*span+(q-.5)*1.3*age, y=pad.y-.1+2.2*age*(.4+q)-9*age*age;
+          piece('slab',j%3?base:top,x,y,.1,.09+.1*q,.07+.07*r,.5,(r-.5)*9*age);
+        }
+      }
+    }
+    function platformPart(p, x, t, warn, w) {
       const [base, trim, top] = p.role==='catch' && p.kind==='cloud'
         ? ['#b4aaa9','#bfd2ba','#e3f0cb'] : colors[p.kind] || colors.cloud;
-      const w = p.w, y = p.y;
+      const y = p.y;
       const sway = warn ? Math.sin(t * 39 + p.level) * .048 : 0;
       x += sway;
       const glaze = warn ? ((Math.floor(t * 7) % 2) ? '#ffa3b1' : '#ffd5bc') : top;
@@ -469,7 +507,7 @@
       }
       piece('ink','#b87b8b',px(.035),y+.115,.271,.026,.019,.015);
       piece('ball',face,px(.21),y-.115,.143,.095,.139,.091,.25*direction);
-      const charge = p.grounded && !out ? global.HopCore.chargeBonus(t, p.contactTime || 0, map.mode)/10 : 0;
+      const charge = p.grounded && !out ? global.HopCore.chargeBonus(t, p.contactTime || 0, map.mode)/global.HopCore.RULES.chargeOrdinaryMax : 0;
       if(charge > 0) {
         piece('ring','#ffd79b',x,y-.37,.01,.23+.12*charge,.175,.19,0,1.13);
         piece('gem','#ffeaab',x+.37,y-.16+.17*Math.sin(t*7),.08,.047,.09*charge,.035);
@@ -717,6 +755,8 @@
       depthOffset = 0;
       const firstLevel = Math.max(0,global.HopCore.levelAtY(map,bottom));
       const lastLevel = global.HopCore.levelAtY(map,top);
+      recentBreaks = new Map();
+      for (const b of s.breaks||[]) if (t-b.t>=0 && t-b.t<.9) recentBreaks.set(b.p,t-b.t);
       for (let level=firstLevel;level<=lastLevel;level++) {
         for (const p of map.levels[level]) {
           if(t>=p.collapseAt)continue;
@@ -725,6 +765,7 @@
           platform(p,x,t,p.collapseAt-t<2);
         }
       }
+      breakShards(s,t);
       depthOffset=.29;
       for(const band of gateBands) {
         if(band.top<bottom || band.bottom>top)continue;

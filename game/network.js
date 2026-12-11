@@ -73,6 +73,7 @@
         return phase === 'preparing';
       },
       ready,
+      resync,
       close,
       input,
       start,
@@ -240,7 +241,9 @@
           return;
         }
         if (m.k === 'resync' && m.epoch === epoch && latest) {
-          send(c, { k: 'state', epoch, s: latest, ack: p.ack });
+          // 유성 파손 기록이 어긋난 화면을 위해 전체 목록을 실어 보낸다(같은 틱이라도 받아들이게 full 표시).
+          const all = hooks.breaks?.();
+          send(c, { k: 'state', epoch, s: all ? { ...latest, breaks: all } : latest, ack: p.ack, full: true });
           return;
         }
         if (m.k === 'pulse') return send(c, { k: 'pulse' });
@@ -348,6 +351,13 @@
         send(c, { k: 'state', epoch, s, ack: pairs.get(key).ack });
       }
     }
+    // 참가자·관전자 전용. 방장에게 전체 상태(파손 기록 전체 포함)를 다시 요청한다. 1.5초 안의 반복 요청은 무시한다.
+    let resyncAt = 0;
+    function resync() {
+      if (host || closed || !joined || phase !== 'racing' || Date.now() - resyncAt < 1500) return;
+      resyncAt = Date.now();
+      send(upstream, { k: 'resync', epoch });
+    }
     function input(value) {
       if (host || !localId || phase !== 'racing' || closed) return seq;
       send(upstream, {
@@ -414,7 +424,7 @@
           if (
             m.epoch !== epoch ||
             !['preparing', 'racing'].includes(phase) ||
-            (latest && m.s.tick <= latest.tick)
+            (latest && m.s.tick <= latest.tick && !m.full)
           )
             break;
           latest = m.s;

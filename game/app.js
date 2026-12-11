@@ -68,8 +68,10 @@
   // 무한 모드 참가자·관전자의 맵 확장: 방장 스냅샷의 맵 길이까지, 그리고 최고 peak가 끝에서 90층 안이면 더 이어 붙인다.
   // 방장(60층)보다 일찍 확장하므로 발판이 없는 프레임이 생기지 않는다. 구간 내용은 시드에서만 정해져 어느 쪽이 먼저여도 같다.
   const growMap = (s) => {
-    if (map?.mode !== 'endless' || !s?.players?.length) return;
-    HopCore.ensureMap(map, Math.max(...s.players.map((p) => p.peak)), 90, s.mapFloors || 0);
+    if (!map || !s?.players?.length) return;
+    if (map.mode === 'endless') HopCore.ensureMap(map, Math.max(...s.players.map((p) => p.peak)), 90, s.mapFloors || 0);
+    // 유성에 부서진 발판 구멍: 방장이 보낸 최근 파손을 누적 적용하고, 개수가 어긋나면 전체 목록을 다시 요청한다.
+    if (!HopCore.applyBreaks(map, s.breaks, s.breakCount)) net?.resync?.();
   };
   const floorAt = (height) => Math.max(0, HopCore.levelAtY(map, height + 0.005));
   const tenths = (height) => (Math.round(height * 10) / 10).toFixed(1);
@@ -663,6 +665,7 @@
         begin(self === 'host' ? 'host' : self ? 'guest' : 'spectator', self, info.roster, info.seed, info.mode === 'endless' ? 'endless' : 'race');
       },
       onGo() { if (race) origin=performance.now(); },
+      breaks() { return race ? race.breaks : null; }, // 방장: 재동기화 요청에 실을 전체 파손 기록
       onState(s, ack) {
         if (role !== 'guest' && role !== 'spectator') return;
         state = s;

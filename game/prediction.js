@@ -87,7 +87,7 @@
             fraction=HopCore.goalLandingFraction(o,oldX,oldY,p.x,y);
             return Number.isFinite(fraction);
           }
-          return Math.abs(p.x-platformX(o,t,s.climax,s.weather))<=o.w/2+RULES.halfWidth*.56;
+          return HopCore.padSupports(o,p.x-platformX(o,t,s.climax,s.weather)); // 유성에 부서진 구멍은 받치지 않는다
         });
         if (pad) {
           if(pad.kind==='goal')p.x=oldX+(p.x-oldX)*fraction;
