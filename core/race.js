@@ -56,6 +56,8 @@
     weatherFirst: 45, weatherWarning: 3, weatherActive: 12, solarActive: 8, weatherGapBase: 16, weatherGapDiv: 30, weatherGapMin: 6,
     galeAir: 9, galeGround: 3, galeMax: 4.5, galeDecay: 12, galeFlip: 4,
     rainBrake: 0.35, rainTurn: 0.7,
+    // "힘내요" 버프: 살아 있는 토끼가 cheerMinAlive 마리 이상일 때 cheerDelay초 연속 꼴찌면 cheerDuration초 동안 모든 점프 정점이 cheerRise m 높아지고, 받은 시점부터 cheerCooldown초 동안은 다시 받지 못한다.
+    cheerDelay: 10, cheerRise: 2, cheerDuration: 10, cheerCooldown: 60, cheerMinAlive: 3,
     quakeAmp: 0.35, quakePeriod: 0.9, quakeFade: 0.3
   });
   const { dt, halfHeight, halfWidth } = RULES;
@@ -869,6 +871,11 @@
     return ordinary+extra;
   }
 
+  // "힘내요" 버프 중이면 발사 속도를 정점이 cheerRise m 높아지게 올린다. 방장 step과 참가자 예측이 함께 쓴다.
+  function cheerSpeed(v, active) {
+    return active ? Math.sqrt(v*v + 2*RULES.gravity*RULES.cheerRise) : v;
+  }
+
   // 토끼의 발이 갑판 윗면을 하강 통과한 시점에 수평으로도 디뎌야 한다.
   function goalLandingFraction(pad,x0,y0,x1,y1) {
     const top=pad.y+halfHeight;
@@ -951,7 +958,7 @@
           .setFriction(0).setRestitution(0).setMass(1), body);
         this.bodies.set(id, body);
         const player = {id,name,color,x,y,vx:0,vy:0,alive:true,grounded:true,platformId:0,peak:0,peakAt:0,
-          stunUntil:0,immuneUntil:0,throwAt:0,contactTime:0,springUntil:0,springPickedAt:0,springJump:14,springStacks:0,shieldUntil:0,shieldCharges:0,outAt:null};
+          stunUntil:0,immuneUntil:0,throwAt:0,contactTime:0,springUntil:0,springPickedAt:0,springJump:14,springStacks:0,shieldUntil:0,shieldCharges:0,outAt:null,cheerUntil:0,cheerLockUntil:0,lastTicks:0};
         if (this.endless) player.galeV = 0; // 돌풍으로 밀린 속도 성분(악천후 전용)
         return player;
       });
@@ -1408,14 +1415,38 @@
     out(p) {
       if (!p || !p.alive || this.phase !== 'racing') return;
       p.alive = p.grounded = false;
-      p.shieldCharges = p.shieldUntil = 0;
+      p.shieldCharges = p.shieldUntil = 0; p.cheerUntil = 0; p.lastTicks = 0;
       p.platformId = null; p.vx = p.vy = 0; p.outAt = this.time;
       this.world.removeRigidBody(this.bodies.get(p.id));
       this.bodies.delete(p.id);
       this.emit('out',null,p.id);
     }
 
+    // "힘내요": 현재 높이가 가장 낮은 살아 있는 토끼(동률이면 기존 순위가 뒤인 쪽)가 연속 꼴찌 틱을 세고, 조건이 차면 부여한다.
+    updateCheer(live) {
+      if (this.map.mode === 'practice') return;
+      const eligible = live.length >= RULES.cheerMinAlive;
+      let last = null;
+      if (eligible) {
+        const rank = id => this.ranks.indexOf(id);
+        last = live.reduce((a,b) => b.y < a.y || (b.y === a.y && rank(b.id) > rank(a.id)) ? b : a);
+      }
+      // 동시에 버프를 받는 토끼는 하나뿐이다. 진행 중인 버프가 있으면 다른 토끼는 기다리고(꼴찌 틱은 계속 센다), 끝나는 틱에 바로 받는다.
+      let busy = live.some(q => this.time < q.cheerUntil);
+      const ticks = Math.round(RULES.cheerDelay / dt);
+      for (const p of live) {
+        p.lastTicks = p === last ? p.lastTicks + 1 : 0;
+        if (busy || p !== last || p.lastTicks < ticks || this.time < p.cheerLockUntil) continue;
+        // 종료·해제 시각을 틱 정수로 계산해 time(= tick*dt)과 부동소수 오차 없이 맞춘다.
+        p.cheerUntil = (this.tick + Math.round(RULES.cheerDuration / dt)) * dt;
+        p.cheerLockUntil = (this.tick + Math.round(RULES.cheerCooldown / dt)) * dt;
+        this.emit('cheer',null,p.id);
+        busy = true;
+      }
+    }
+
     finish(reason,winner) {
+      for (const p of this.players) p.cheerUntil = 0;
       this.phase = 'finished'; this.reason = reason; this.winner = winner.id;
       this.emit('win',winner.id,winner.id,{reason});
     }
@@ -1455,6 +1486,7 @@
         if (p.grounded && input.jump && !stunned) {
           vy = this.time < p.springUntil ? p.springJump : RULES.jump;
           vy += chargeBonus(this.time,p.contactTime,this.map.mode);
+          vy = cheerSpeed(vy, this.time < p.cheerUntil); // 기본·충전·도약 사탕을 모두 더한 뒤 마지막에 적용
           p.contactTime = 0;
           p.grounded = false; p.platformId = null;
         }
@@ -1519,6 +1551,7 @@
       if(!goal){this.projectiles();this.scenery();}
       const live = this.players.filter(p=>p.alive);
       if(!goal)this.encounters(live);
+      if(!goal)this.updateCheer(live);
       // 무한 모드의 클라이맥스는 층 기준 없이 마지막 30초 또는 다인전 생존자 2명 이하일 때만 발동한다.
       const climaxNow = this.endless
         ? this.time >= this.map.limit - 30 || (this.players.length > 1 && live.length <= 2)
@@ -1551,7 +1584,7 @@
     dispose() { if (this.world) this.world.free(); this.world = null; }
   }
 
-  const api = {DT: dt, RULES,random,generateMap,extendMap,ensureMap,PIECES,ROOMS:rooms,pieceRows,validateMap,levelAtY,goalLandingFraction,platformX,solidSegments,padSupports,breakPad,tryBreak,mapWithBreaks,applyBreaks,barrierX,clipBarriers,horizontal,chargeBonus,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
+  const api = {DT: dt, RULES,random,generateMap,extendMap,ensureMap,PIECES,ROOMS:rooms,pieceRows,validateMap,levelAtY,goalLandingFraction,platformX,solidSegments,padSupports,breakPad,tryBreak,mapWithBreaks,applyBreaks,barrierX,clipBarriers,horizontal,chargeBonus,cheerSpeed,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
   root.HopCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
