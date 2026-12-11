@@ -556,6 +556,15 @@
         }
       }
       tag(p.id, (isLocal ? '● ' : isFront ? '♛ ' : '') + p.name + (stunned ? ' ✦' : out ? ' ☁' : ''), x, y+1.04, p.color, isLocal||isFront);
+      if(p.cheerUntil>t && !out) {
+        // "힘내요" 버프: 몸 양옆(스턴 별·사탕 날개·면역 별과 다른 높이)에 반짝임을 두고, 이름표 바로 위에 남은 초를 적는다.
+        for(const side of [-1,1]) {
+          const sy=y+.3+.09*Math.sin(t*5+side*1.7);
+          piece('gem','#ffc94d',x+side*.52,sy,.17,.07,.12,.03);
+          piece('gem','#fff3b8',x+side*.52,sy,.19,.04,.065,.015);
+        }
+        tag('cheer-'+p.id, '힘내요 ↑ ' + Math.ceil(p.cheerUntil-t-1e-8) + '초', x, y+1.04, '#e8a23a', true);
+      }
     }
     function item(item, t) {
       const x=item.x, y=item.y+Math.sin(t*3 + item.x)*.052;

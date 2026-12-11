@@ -886,6 +886,33 @@ dialog::backdrop {
   background: #cf417f;
 }
 #springStatus:empty { display: none; }
+#cheerStatus {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  padding: 6px 11px 9px;
+  border: 1px solid #e0a83f;
+  border-radius: 10px;
+  background: #fff8e3f5;
+  color: #7a4d0a;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  overflow: hidden;
+}
+#cheerStatus::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  transform-origin: left;
+  transform: scaleX(var(--remaining, 1));
+  background: #e8a23a;
+}
+#cheerStatus:empty { display: none; }
+#springStatus:not(:empty) + #cheerStatus { bottom: 52px; }
 @media (min-width: 1500px) {
   .hero {
     min-height: 395px;

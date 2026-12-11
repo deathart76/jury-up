@@ -109,6 +109,7 @@
       else if (endless) status = (risk ? '위험 · ' : '') + tenths(heightOf(p.y)) + 'm · ' + floorAt(heightOf(p.y)) + '층';
       else status = (risk ? '위험 · ' : '') + Math.max(0, Math.floor(p.y)) + 'm';
       textAt(row.number, String(i + 1));
+      if (!finished && p.alive && p.cheerUntil > s.time) status = '힘내요 ★ · ' + status;
       textAt(row.detail, status);
       row.detail.classList.toggle('risk', risk);
       row.li.classList.toggle('out', !p.alive);
@@ -332,6 +333,8 @@
               ? names[e.to] + ' 탈락'
               : e.type === 'climax'
                 ? '클라이맥스 시작!'
+                : e.type === 'cheer'
+                  ? names[e.to] + ' 힘내요!'
                 : e.type === 'weather' && e.phase === 'warning' && WEATHER[e.kind]
                   ? '곧 ' + WEATHER[e.kind] + '!'
                   : e.type === 'solarStrip' && e.removed
@@ -388,6 +391,13 @@
       const duration = subject.springUntil - (subject.springPickedAt ?? s.time);
       springStatus.style.setProperty('--remaining', Math.min(1,(subject.springUntil-s.time)/Math.max(dt,duration)).toFixed(3));
     }
+    // "힘내요" 안내: 보고 있는 토끼(본인 또는 관전 대상)에게 버프가 있으면 남은 시간을 막대로 보여 준다.
+    const cheered = s.phase === 'racing' && subject?.alive && subject.cheerUntil > s.time;
+    const cheerStatus = el('cheerStatus');
+    textAt(cheerStatus, cheered
+      ? (subject === mine ? '힘내요! 점프가 높아져요' : subject.name + ' · 힘내요 · 점프가 높아져요') + ' · ' + Math.ceil(subject.cheerUntil - s.time - 1e-8) + '초'
+      : '');
+    if (cheered) cheerStatus.style.setProperty('--remaining', Math.min(1, (subject.cheerUntil - s.time) / HopCore.RULES.cheerDuration).toFixed(3));
     el('danger').textContent =
       mine && !mine.alive
         ? '탈락 · 솜사탕으로 응원해요'
@@ -556,6 +566,7 @@
     el('netStatus').textContent = net ? '참가자 화면이 준비되면 함께 출발해요.' : '';
     clearBoard();
     textAt(el('springStatus'), '');
+    textAt(el('cheerStatus'), '');
     textAt(el('danger'), '');
     show(el('result'), false);
     el('feed').replaceChildren();

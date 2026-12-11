@@ -42,8 +42,10 @@
     }
     p.vx = horizontal(p.vx - wind - gale, command.move, stunned, weather?.kind === 'rain') + wind + gale;
     if (p.grounded && command.jump && !stunned) {
-      p.vy =
-        (t < p.springUntil ? p.springJump : RULES.jump) + HopCore.chargeBonus(t, (p.contactTime || 0) + DT, map.mode);
+      p.vy = HopCore.cheerSpeed(
+        (t < p.springUntil ? p.springJump : RULES.jump) + HopCore.chargeBonus(t, (p.contactTime || 0) + DT, map.mode),
+        t < (p.cheerUntil || 0)
+      );
       p.grounded = false;
     }
     const oldX = p.x, oldY = p.y;
