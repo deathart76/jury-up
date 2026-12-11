@@ -37,6 +37,9 @@ function simulate(core, seed, mode) {
     const maxSteps = Math.ceil(race.map.limit / core.DT) + 2;
     if (!Number.isFinite(maxSteps)) throw Error("고정 시간 간격을 확인하세요.");
     let breakFalls = 0;
+    // "힘내요" 계측: 부여 횟수, 받은 토끼, 토끼별 버프 보유 틱·생존 틱, 동시에 버프 중인 토끼 수의 최대값.
+    let cheerGrants = 0, cheerMax = 0;
+    const cheerHeld = new Map(roster.map(p => [p.id, 0])), cheerAlive = new Map(roster.map(p => [p.id, 0])), cheerGot = new Set();
     for (let tick = 0; tick < maxSteps && race.phase === "racing"; tick++) {
       // 유성 파손: 이번 틱에 부서진 발판의 구멍 위에 서 있던 토끼 수(파손으로 떨어진 횟수)를 센다.
       const standing = new Map(race.players.filter(p => p.alive && p.grounded).map(p => [p.id, {pad: p.platformId, x: p.x}]));
@@ -48,12 +51,21 @@ function simulate(core, seed, mode) {
           if (was.pad === pad.id && !core.padSupports(pad, was.x - core.platformX(pad, race.time, race.climax, race.shake))) breakFalls++;
         }
       }
+      let holding = 0;
+      for (const p of race.players) {
+        if (!p.alive) continue;
+        cheerAlive.set(p.id, cheerAlive.get(p.id) + 1);
+        if (p.cheerUntil > race.time) { holding++; cheerHeld.set(p.id, cheerHeld.get(p.id) + 1); }
+      }
+      if (holding > 1) throw Error("힘내요 버프가 동시에 둘 이상입니다: 시드 " + seed + " 틱 " + tick);
+      cheerMax = Math.max(cheerMax, holding);
       let firstNew = race.events.length;
       while (firstNew > 0 && race.events[firstNew - 1].id > lastEvent) firstNew--;
       for (let i = firstNew; i < race.events.length; i++) {
         const e = race.events[i];
         if (e.type === "throw") throws++;
         if (e.type === "climax") climax = true;
+        if (e.type === "cheer") { cheerGrants++; cheerGot.add(e.to); }
         if (e.type === "weather" && e.phase === "warning") weathers[e.kind] = (weathers[e.kind] || 0) + 1;
         if (e.type === "stun") {
           const target = crowd.get(e.to);
@@ -84,6 +96,9 @@ function simulate(core, seed, mode) {
     } : undefined;
     const outTimes = finishes.filter(p => p.outAt !== null).map(p => p.outAt);
     return {
+      cheerGrants, cheerMax, cheerWinnerHadBuff: final.winner != null && cheerGot.has(final.winner),
+      cheerHeld: roster.map(p => cheerHeld.get(p.id)), cheerAlive: roster.map(p => cheerAlive.get(p.id)),
+      cheerRosterIndex: Bots.profiles.map((_, i) => roster.findIndex(p => p.id === "bot-" + i)),
       seed, mapValid, breaks: race.breaks ? race.breaks.length : 0, breakFalls, duration: final.time, winner: final.winner, reason: final.reason,
       firstOut: outTimes.length ? Math.min(...outTimes) : null,
       finalStretchChange: !!finalStretch && final.winner != null && finalStretch.id !== final.winner,
@@ -141,6 +156,17 @@ function summarize(games, mode) {
     winnerTookOrRetookLeadAfterMidpointPct: ratio(sum("regained"), n),
     breaksPerGame: round(sum("breaks") / n), gamesWithBreaks: games.filter(g => g.breaks > 0).length,
     breakFallsPerGame: round(sum("breakFalls") / n), gamesWithBreakFalls: games.filter(g => g.breakFalls > 0).length,
+    cheerGrantsPerGame: round(sum("cheerGrants") / n), gamesWithCheer: games.filter(g => g.cheerGrants > 0).length,
+    maxSimultaneousCheer: Math.max(...games.map(g => g.cheerMax)),
+    cheerWinnerHadBuffGames: sum("cheerWinnerHadBuff"),
+    cheerHeldPctByReactionMs: Object.fromEntries(Bots.profiles.map((profile, i) => {
+      let held = 0, alive = 0;
+      for (const g of games) {
+        const idx = g.cheerRosterIndex[i];
+        held += g.cheerHeld[idx]; alive += g.cheerAlive[idx];
+      }
+      return [profile.reactionMs, ratio(held, alive)];
+    })),
     throws: sum("throws"), totalStuns, stunsPerGame: round(totalStuns/n),
     maxStunsOnOnePlayer: Math.max(...games.map(g=>g.maxStuns)),
     stunsThenOutWithin3s: sum("stunsThenOut"), stunsThenOutPct: ratio(sum("stunsThenOut"), totalStuns),

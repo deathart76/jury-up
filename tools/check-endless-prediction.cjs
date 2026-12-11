@@ -89,6 +89,17 @@ async function main() {
     assert.ok(total.x < 0.35, kind + ' x 오차 ' + total.x);
     assert.ok(total.v < 1.2, kind + ' vx 오차 ' + total.v);
   }
+  // "힘내요" 버프 중: 코어와 같은 cheerSpeed를 쓰므로 버프가 없을 때와 같은 수준의 오차여야 한다(solar는 이동 물리에 영향이 없다).
+  {
+    const run3 = (cheer) => [101, 202, 303].map((seed) =>
+      run('solar', seed, (race) => { if (cheer) race.players[0].cheerUntil = 1e9; }));
+    const worst = (results) => results.reduce((a, r) => ({ x: Math.max(a.x, r.worstX), y: Math.max(a.y, r.worstY), n: a.n + r.samples }), { x: 0, y: 0, n: 0 });
+    const plain = worst(run3(false)), cheered = worst(run3(true));
+    report.cheer = { maxXError: +cheered.x.toFixed(4), maxYError: +cheered.y.toFixed(4), samples: cheered.n, withoutCheerMaxYError: +plain.y.toFixed(4) };
+    assert.ok(cheered.n > 200, 'cheer 표본 부족');
+    assert.ok(cheered.y < 0.05, 'cheer y 오차 ' + cheered.y);
+    assert.ok(cheered.x < 0.05, 'cheer x 오차 ' + cheered.x);
+  }
   console.log(JSON.stringify(report, null, 2));
   console.log('통과: 무한 모드 악천후 예측 오차 범위');
 }

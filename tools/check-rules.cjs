@@ -118,6 +118,128 @@ async function check() {
       assert.equal(trial.winner,'b','같은 높이를 먼저 기록한 참가자가 우승');
     } finally {trial.dispose();}
   }
-  console.log('통과: 시드 1,000개, 경로 단절 검출, 출발 간격, 밀쳐 낙하, 머리 점프, 쿨타임·보호, 결승 상승·측면 통과 무효, 같은 틱 착지 순서와 완전 동률, 즉시 승리, 시간 종료·전멸 동률');
+
+  // ---- "힘내요" 버프(§16): 3마리 이상 + 10초 연속 꼴찌 → 10초 유지, 받은 시점부터 60초 재부여 제한 ----
+  {
+    const R=game.RULES, T=sec=>Math.round(sec/game.DT);
+    const cheerRace=(seed,count,mode)=>{
+      const r=game.createRace(seed,Array.from({length:count},(_,i)=>({id:'p'+i,name:'p'+i,color:'#eeaac0'})),mode);
+      r.nextItem=r.nextHazard=r.nextMeteor=Infinity;
+      return r;
+    };
+    // 매 틱 높이를 고정한다(ys[i]가 p{i}의 높이, 작을수록 아래).
+    const run=(r,ticks,ys,log)=>{
+      for(let n=0;n<ticks;n++){
+        r.players.forEach((p,i)=>{if(p.alive)place(r,p,-6+i*3,ys[i],null);});
+        r.step({});
+        log?.();
+      }
+    };
+    const HI=[80,84,88,92], HI3=[80,84,88];
+    const grant=(r,i)=>r.players[i].cheerUntil>r.time;
+    // (a) 3마리 중 꼴찌 10초 → 부여(±1틱), 9.9초에는 미부여
+    const a=cheerRace(5,3);
+    try{
+      let first=null;
+      run(a,T(9.9),HI3);
+      assert.ok(!grant(a,0),'9.9초에는 미부여');
+      run(a,T(0.2),HI3,()=>{if(first===null&&grant(a,0))first=a.tick;});
+      assert.ok(first!==null&&Math.abs(first-T(10))<=1,'10초 부여 틱 '+first);
+      assert.equal(a.events.filter(e=>e.type==='cheer').length,1,'(e) 이벤트 1회');
+      assert.ok(!grant(a,1)&&!grant(a,2));
+      const given=first;
+      assert.ok(Math.abs(a.players[0].cheerUntil-(given*game.DT+R.cheerDuration))<1e-6);
+      run(a,T(3),[94,84,88]);
+      assert.ok(grant(a,0),'순위가 올라가도 유지');
+      a.out(a.players[2]);
+      run(a,T(2),[94,84,88]);
+      assert.ok(grant(a,0),'2마리가 되어도 유지');
+      let end=null;
+      run(a,T(6),[94,84,88],()=>{if(end===null&&!grant(a,0))end=a.tick;});
+      assert.ok(end!==null&&Math.abs(end-given-T(10))<=1,'부여 후 10초에 해제 '+(end-given));
+      assert.ok(JSON.stringify(a.snapshot()).includes('cheerUntil'),'스냅샷 직렬화');
+    }finally{a.dispose();}
+    // (b) 2마리에서는 미부여, (g) 연습(1인)은 없음
+    const b=cheerRace(5,2);
+    try{run(b,T(12),[80,84]);assert.ok(!grant(b,0)&&!b.events.some(e=>e.type==='cheer'));}finally{b.dispose();}
+    const g=cheerRace(5,1,'practice');
+    try{run(g,T(12),[80]);assert.ok(!grant(g,0)&&!g.events.some(e=>e.type==='cheer'));}finally{g.dispose();}
+    // 부여 후 60초 안에는 재부여 없음, 60초가 되는 틱에 즉시 재부여
+    const c=cheerRace(6,4);
+    try{
+      let t1=null,second=null,count=0,seen=0;
+      run(c,T(75),HI,()=>{
+        const n=c.events.filter(e=>e.type==='cheer'&&e.to==='p0'&&e.id>seen);
+        if(n.length){count++;seen=n[n.length-1].id;if(t1===null)t1=c.tick;else if(second===null)second=c.tick;}
+      });
+      assert.ok(Math.abs(t1-T(10))<=1);
+      assert.ok(second!==null&&Math.abs(second-t1-T(60))<=1,'재부여는 받은 시점+60초 '+(second-t1));
+      assert.equal(count,2);
+    }finally{c.dispose();}
+    // 한 번에 한 토끼만: A가 버프 중일 때 B가 꼴찌 10초를 채워도 미부여, A의 버프 종료 틱에 B 부여
+    const d=cheerRace(7,4);
+    try{
+      let given=null;
+      run(d,T(10),HI);
+      assert.ok(grant(d,0));
+      given=d.players[0].cheerUntil;
+      let bAt=null;
+      for(let n=0;n<T(12);n++){
+        run(d,1,[HI[0]+10,HI[0],HI[2],HI[3]]);
+        assert.ok(d.players.filter((p,i)=>grant(d,i)).length<=1,'동시 버프 금지');
+        if(bAt===null&&grant(d,1))bAt=d.tick;
+      }
+      assert.ok(bAt!==null&&Math.abs(bAt*game.DT-given)<1e-6,'B는 A의 버프 종료 틱에 받는다 '+bAt);
+      assert.equal(d.events.filter(e=>e.type==='cheer'&&e.to==='p1').length,1);
+    }finally{d.dispose();}
+    // 버프 중인 토끼가 탈락하면 그 틱부터 다른 토끼가 받을 수 있다
+    const o=cheerRace(8,4);
+    try{
+      run(o,T(10)+1,HI);
+      assert.ok(grant(o,0));
+      o.out(o.players[0]);
+      run(o,T(10)+1,[HI[0],HI[0]-10,HI[2],HI[3]]);
+      assert.ok(grant(o,1)&&!o.players[0].cheerUntil,'탈락 뒤 해제, 다른 토끼 부여');
+    }finally{o.dispose();}
+    // (f) 같은 시드·입력은 같은 결과
+    const replay=()=>{const r=cheerRace(9,4);try{run(r,T(25),HI);return JSON.stringify(r.snapshot().players.map(p=>[p.cheerUntil,p.lastTicks]));}finally{r.dispose();}};
+    assert.equal(replay(),replay());
+    // (c) 점프 정점 +2m: 기본·충전·도약 사탕
+    const apex=(cheer,mode)=>{
+      const r=cheerRace(11,3);
+      try{
+        r.players.slice(1).forEach((p,i)=>place(r,p,6+i*3,60,null));
+        // 철골·왕복문이 머리 위 15m 안에 없고 시험 시간 동안 무너지지 않는 층을 고른다(천장이 점프를 막으면 높이를 잴 수 없다).
+        const clear=l=>r.map.levels[l][0].collapseAt>T(40)*game.DT+4&&!(r.map.barriers||[]).some(b=>b.y>r.map.levels[l][0].y&&b.y<r.map.levels[l][0].y+15);
+        const level=[...r.map.levels.keys()].find(l=>l>=3&&clear(l));
+        const pad=r.map.levels[level][0], p=r.players[0];
+        if(mode!=='base')r.tick=T(40);
+        if(mode==='candy'){p.springUntil=1e9;p.springJump=14;}
+        if(cheer)p.cheerUntil=1e9;
+        place(r,p,game.platformX(pad,r.time,false),pad.y+R.halfHeight,pad.id);
+        if(mode==='charge')for(let n=0;n<T(.6);n++)r.step({});
+        const y0=p.y;
+        let top=y0;
+        r.step({p0:{jump:true}});
+        for(let n=0;n<T(2);n++){r.step({});top=Math.max(top,p.y);}
+        return top-y0;
+      }finally{r.dispose();}
+    };
+    for(const mode of ['base','charge','candy']){
+      const plain=apex(false,mode), cheered=apex(true,mode);
+      assert.ok(Math.abs(cheered-plain-R.cheerRise)<=.05,mode+' 점프 정점 차이 '+(cheered-plain)+' plain '+plain);
+    }
+    // (h) 태양풍은 버프를 지우지 않는다
+    const h=cheerRace(12,3,'endless');
+    try{
+      run(h,T(10)+1,HI3);
+      assert.ok(grant(h,0));
+      h.weather={kind:'solar',phase:'warning',startsAt:h.time+game.DT,endsAt:h.time+9,dir:1};
+      run(h,3,HI3);
+      assert.equal(h.weather?.phase,'active');
+      assert.ok(grant(h,0),'태양풍 뒤에도 버프 유지');
+    }finally{h.dispose();}
+  }
+  console.log('통과: 힘내요(부여·10초 유지·60초 제한·한 번에 한 토끼·재현·점프 +2m·태양풍), 시드 1,000개, 경로 단절 검출, 출발 간격, 밀쳐 낙하, 머리 점프, 쿨타임·보호, 결승 상승·측면 통과 무효, 같은 틱 착지 순서와 완전 동률, 즉시 승리, 시간 종료·전멸 동률');
 }
 check().catch(error => {console.error(error);process.exitCode=1;});
