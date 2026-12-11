@@ -263,7 +263,17 @@
   };
   function displayRoster(info) {
     room = info;
-    el('roomCode').textContent = room.code;
+    // 코드 가리기: 화면·낭독 속성에는 실제 숫자를 넣지 않는다. 복사는 room.code를 그대로 쓴다.
+    const hidden = room.hideCode === true;
+    el('roomCode').textContent = hidden ? '••••' : room.code;
+    if (hidden) {
+      el('roomCode').setAttribute('role', 'img');
+      el('roomCode').setAttribute('aria-label', '가려진 접속 코드');
+    } else {
+      el('roomCode').removeAttribute('role');
+      el('roomCode').removeAttribute('aria-label');
+    }
+    el('codeHint').classList.toggle('hidden', !hidden);
     el('capacity').textContent = room.players.length + ' / 8';
     el('roster').replaceChildren(
       ...room.players.map((p) => {
@@ -639,6 +649,7 @@
       isHost,
       p,
       code,
+      hideCode: isHost && el('hideCode').checked,
       onProgress(stage,message) {
         const status=el('connectProgress');
         if(status){status.dataset.stage=stage;status.textContent=message;}
@@ -703,6 +714,15 @@
   el('modeEndless').onclick = () => net?.setMode('endless');
   el('join').onclick = () => showJoin(false);
   el('spectate').onclick = () => showJoin(true);
+  // 입장 코드 가리기 선택 상태는 이 기기에 기억한다(저장소를 못 쓰면 이번 방문 동안만 유지).
+  try {
+    el('hideCode').checked = localStorage.getItem('cotton-hide-code') === '1';
+  } catch {}
+  el('hideCode').onchange = () => {
+    try {
+      localStorage.setItem('cotton-hide-code', el('hideCode').checked ? '1' : '0');
+    } catch {}
+  };
   el('create').onclick = () => {
     if (location.protocol === 'file:') return connect(true, null);
     const p = identity(true);
@@ -715,7 +735,9 @@
       await navigator.clipboard.writeText(room.code);
       el('roomNotice').textContent = '접속 코드를 복사했어요.';
     } catch {
-      el('roomNotice').textContent = '접속 코드 ' + room.code + '를 공유하세요.';
+      el('roomNotice').textContent = room.hideCode
+        ? '복사하지 못했어요. 가려진 코드는 방장에게 직접 물어봐 주세요.'
+        : '접속 코드 ' + room.code + '를 공유하세요.';
     }
   };
   function exit() {

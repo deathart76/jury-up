@@ -75,6 +75,7 @@
             <button id="create" class="primary"><i data-icon="plus"></i> 방 만들기</button>
             <button id="join" class="secondary"><i data-icon="key"></i> 코드로 참가</button>
           </div>
+          <label class="hide-code" for="hideCode"><input type="checkbox" id="hideCode" /> 입장 코드 가리기</label>
           <div class="play-links">
             <button id="practice" title="최대 2분 30초의 짧은 코스"><i data-icon="shoe"></i> 혼자 연습</button><span></span
             ><button id="endless" title="GOAL 없이 5분 동안 가장 높이 오르기"><i data-icon="mountain"></i> 무한 도전</button><span></span
@@ -96,6 +97,7 @@
           <div><small>접속 코드</small><strong id="roomCode"></strong></div>
           <button class="icon-button" id="copy" aria-label="접속 코드 복사"><i data-icon="copy"></i></button>
         </div>
+        <p class="muted code-hint hidden" id="codeHint">코드가 가려져 있어요. 복사해서 알려 주세요.</p>
         <div class="mode-pick" role="group" aria-label="경기 모드">
           <button type="button" id="modeRace" aria-pressed="true">레이스</button
           ><button type="button" id="modeEndless" aria-pressed="false">무한 모드</button>

@@ -47,6 +47,8 @@
       localId = null,
       latest = null,
       joined = false;
+    // 방장이 방을 만들 때 고른 "입장 코드 가리기". 켜진 방에서만 방 정보에 hideCode를 싣는다.
+    const hideCode = hooks.isHost && hooks.hideCode === true;
     // 방장이 대기실에서 고르는 경기 모드('race'|'endless'). 방 정보에 실려 모두에게 전해진다.
     let mode = 'race',
       rounds = 0;
@@ -150,7 +152,9 @@
       hooks.onError(msg+detail,retryable);
     }
     function info() {
-      return { code, players: roster.slice(), mode };
+      const room = { code, players: roster.slice(), mode };
+      if (hideCode) room.hideCode = true;
+      return room;
     }
     function lobby() {
       const room = info();

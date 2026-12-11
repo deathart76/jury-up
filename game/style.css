@@ -441,6 +441,26 @@ legend {
   width: 18px;
   height: 18px;
 }
+.hide-code {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: #756079;
+  cursor: pointer;
+}
+.hide-code input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #d86a98;
+}
+.code-hint {
+  margin: 8px 2px 0;
+  font-size: 14px;
+}
 .notice {
   font-size: 14px;
   line-height: 1.6;

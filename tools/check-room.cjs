@@ -294,6 +294,129 @@ async function checkKick({ browser, context, page, click, errors, url }) {
   assert.equal(errors.length, 0, errors.join('\n'));
   console.log('통과: 방장 내보내기');
 }
+// 입장 코드 가리기: 세 화면에서 실제 숫자가 어디에도 없고, 복사는 실제 코드를 넣으며, 꺼진 방은 기존과 같다.
+// 사용: node tools/check-room.cjs <결과 JSON> --hide-code [스크린샷 폴더]
+async function checkHideCode({ browser, errors, url }) {
+  const shotDir = process.argv.slice(3).find((v) => !v.startsWith('--'));
+  if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
+  const origin = new URL(url).origin;
+  const contexts = [];
+  async function open(label, viewport = { width: 450, height: 520 }) {
+    const ctx = await browser.newContext({ viewport });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    await ctx.route('**/*', (route) =>
+      new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
+    );
+    contexts.push(ctx);
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(28000);
+    p.on('console', (m) => {
+      if (m.type() === 'error') errors.push(label + ' ' + m.text());
+    });
+    p.on('pageerror', (e) => errors.push(label + ' ' + (e.stack || e.message)));
+    await p.goto(url);
+    return p;
+  }
+  const click = (p, selector) => p.locator(selector).evaluate((b) => b.click());
+  async function enter(p, name, watching, code, color) {
+    if (name) await p.fill('#nickname', name);
+    if (color) await click(p, 'button[aria-label="' + color + '"]');
+    await click(p, watching ? '#spectate' : '#join');
+    await p.fill('#code', code);
+    await click(p, '#codeForm button');
+    await p.waitForSelector('#room:not(.hidden)');
+  }
+  // 코드가 DOM 텍스트, 제목, 속성(title·aria-*·placeholder·value·data-*·alt)에 있는지 찾는다.
+  const leaks = (p, code) =>
+    p.evaluate((c) => {
+      const found = [];
+      if (document.title.includes(c)) found.push('document.title');
+      if (document.body.innerText.includes(c)) found.push('innerText');
+      if (document.body.textContent.includes(c)) found.push('textContent');
+      for (const e of document.querySelectorAll('*'))
+        for (const a of e.attributes)
+          if (/^(title|aria-.*|placeholder|value|alt|data-.*)$/.test(a.name) && a.value.includes(c))
+            found.push(e.tagName + '[' + a.name + ']');
+      return found;
+    }, code);
+  const clip = (p) => p.evaluate(() => navigator.clipboard.readText());
+  async function copyOf(p) {
+    await p.evaluate(() => navigator.clipboard.writeText(''));
+    await click(p, '#copy');
+    await p.waitForFunction(() => /복사했어요/.test(document.querySelector('#roomNotice').textContent));
+    return clip(p);
+  }
+
+  // (d) 선택 상태 기억: 기본 꺼짐, 켠 뒤 새로고침해도 유지, localStorage 키 확인
+  const host = await open('방장');
+  assert.equal(await host.isChecked('#hideCode'), false, '기본값은 꺼짐');
+  await host.check('#hideCode');
+  assert.equal(await host.evaluate(() => localStorage.getItem('cotton-hide-code')), '1');
+  await host.reload();
+  assert.equal(await host.isChecked('#hideCode'), true, '새로고침 뒤에도 선택이 유지된다');
+  if (shotDir) {
+    await host.screenshot({ path: path.join(shotDir, 'lobby-450.png') });
+    await host.setViewportSize({ width: 390, height: 844 });
+    await host.screenshot({ path: path.join(shotDir, 'lobby-390.png') });
+    await host.setViewportSize({ width: 1280, height: 800 });
+    await host.screenshot({ path: path.join(shotDir, 'lobby-1280.png') });
+    await host.setViewportSize({ width: 450, height: 520 });
+  }
+  console.log('(d) 옵션 기본 꺼짐, 켠 뒤 새로고침해도 유지');
+
+  // (a)(b) 켠 방: 세 화면 모두 숫자 없음, 복사는 실제 코드
+  await host.fill('#nickname', '구름별');
+  await click(host, '#create');
+  await host.waitForSelector('#room:not(.hidden)');
+  const code = await copyOf(host);
+  assert.match(code, /^\d{4}$/, '방장 복사값은 실제 4자리');
+  const A = await open('참가'), B = await open('관전');
+  await enter(A, '달토끼', false, code, '민트');
+  await enter(B, '', true, code);
+  for (const [label, p] of [['방장', host], ['참가', A], ['관전', B]]) {
+    await p.waitForFunction(() => document.querySelector('#capacity')?.textContent.startsWith('2'));
+    assert.equal(await p.textContent('#roomCode'), '••••', label + ' 화면은 ••••');
+    assert.equal(await p.getAttribute('#roomCode', 'aria-label'), '가려진 접속 코드');
+    assert.equal(await p.isVisible('#codeHint'), true, label + ' 안내 표시');
+    assert.deepEqual(await leaks(p, code), [], label + ' 화면에 실제 코드가 없어야 한다');
+  }
+  assert.equal(await copyOf(A), code, '참가자 복사값은 실제 코드');
+  assert.equal(await copyOf(B), code, '관전자 복사값도 실제 코드');
+  assert.equal(await copyOf(host), code);
+  console.log('(a)(b) 켠 방: 방장·참가·관전 DOM에 코드 없음, 복사 3곳 모두 실제 코드', '(코드 ' + code.slice(0, 1) + '***)');
+  if (shotDir) {
+    await host.screenshot({ path: path.join(shotDir, 'host-room.png') });
+    await A.screenshot({ path: path.join(shotDir, 'guest-room.png') });
+    await host.setViewportSize({ width: 390, height: 844 });
+    await host.screenshot({ path: path.join(shotDir, 'host-room-390.png') });
+    await host.setViewportSize({ width: 450, height: 520 });
+  }
+  // (e) 경기 중 화면에도 코드가 없다(경기·결과 화면에는 원래 코드를 표시하지 않는다)
+  await click(host, '#start');
+  await host.waitForFunction(() => window.trial?.tick > 5, null, { polling: 100, timeout: 120000 });
+  for (const [label, p] of [['방장', host], ['참가', A], ['관전', B]])
+    assert.deepEqual(await leaks(p, code), [], label + ' 경기 화면에 실제 코드가 없어야 한다');
+  console.log('(e) 경기 중 세 화면에 코드 없음');
+
+  // (c) 끈 방은 기존과 같다
+  const host2 = await open('방장2');
+  await host2.fill('#nickname', '구름별');
+  await click(host2, '#create');
+  await host2.waitForSelector('#room:not(.hidden)');
+  const code2 = await host2.textContent('#roomCode');
+  assert.match(code2, /^\d{4}$/, '끈 방은 숫자를 그대로 표시');
+  assert.equal(await host2.getAttribute('#roomCode', 'aria-label'), null);
+  assert.equal(await host2.isVisible('#codeHint'), false);
+  const A2 = await open('참가2');
+  await enter(A2, '달토끼', false, code2, '민트');
+  assert.equal(await A2.textContent('#roomCode'), code2);
+  assert.equal(await copyOf(A2), code2);
+  console.log('(c) 끈 방: 방장·참가자 화면에 숫자 그대로, 안내 없음');
+
+  for (const ctx of contexts) await ctx.close();
+  assert.equal(errors.length, 0, errors.join('\n'));
+  console.log('통과: 입장 코드 가리기');
+}
 async function run() {
   const basePath = '/jury-up/';
   const signal = await new Promise((resolve) =>
@@ -343,7 +466,8 @@ async function run() {
   const shieldCourse = process.argv.includes('--shield-course');
   const reusePush = process.argv.includes('--reuse-push'),
     exitOnly = process.argv.includes('--exit-only'),
-    kickOnly = process.argv.includes('--kick');
+    kickOnly = process.argv.includes('--kick'),
+    hideOnly = process.argv.includes('--hide-code');
   const report =
     process.argv[2] && fs.existsSync(process.argv[2])
       ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
@@ -447,7 +571,7 @@ async function run() {
           }
         }, 75);
       };
-    }, !exitOnly && !kickOnly);
+    }, !exitOnly && !kickOnly && !hideOnly);
     await context.route('**/*', (route) =>
       new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
     );
@@ -467,6 +591,10 @@ async function run() {
     }
     async function click(p, selector) {
       await p.locator(selector).evaluate((b) => b.click());
+    }
+    if (hideOnly) {
+      await checkHideCode({ browser, errors, url });
+      return;
     }
     if (kickOnly) {
       await checkKick({ browser, context, page, click, errors, url });
