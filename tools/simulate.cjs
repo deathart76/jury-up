@@ -36,8 +36,18 @@ function simulate(core, seed, mode) {
     const weathers = {};
     const maxSteps = Math.ceil(race.map.limit / core.DT) + 2;
     if (!Number.isFinite(maxSteps)) throw Error("고정 시간 간격을 확인하세요.");
+    let breakFalls = 0;
     for (let tick = 0; tick < maxSteps && race.phase === "racing"; tick++) {
+      // 유성 파손: 이번 틱에 부서진 발판의 구멍 위에 서 있던 토끼 수(파손으로 떨어진 횟수)를 센다.
+      const standing = new Map(race.players.filter(p => p.alive && p.grounded).map(p => [p.id, {pad: p.platformId, x: p.x}]));
+      const brokenBefore = race.breaks ? race.breaks.length : 0;
       race.step(controller.inputs(race));
+      for (let i = brokenBefore; race.breaks && i < race.breaks.length; i++) {
+        const pad = race.map.platforms[race.breaks[i].p];
+        for (const was of standing.values()) {
+          if (was.pad === pad.id && !core.padSupports(pad, was.x - core.platformX(pad, race.time, race.climax, race.shake))) breakFalls++;
+        }
+      }
       let firstNew = race.events.length;
       while (firstNew > 0 && race.events[firstNew - 1].id > lastEvent) firstNew--;
       for (let i = firstNew; i < race.events.length; i++) {
@@ -74,7 +84,7 @@ function simulate(core, seed, mode) {
     } : undefined;
     const outTimes = finishes.filter(p => p.outAt !== null).map(p => p.outAt);
     return {
-      seed, mapValid, duration: final.time, winner: final.winner, reason: final.reason,
+      seed, mapValid, breaks: race.breaks ? race.breaks.length : 0, breakFalls, duration: final.time, winner: final.winner, reason: final.reason,
       firstOut: outTimes.length ? Math.min(...outTimes) : null,
       finalStretchChange: !!finalStretch && final.winner != null && finalStretch.id !== final.winner,
       earlyOut, climax: climax || final.climax, midpointChange: !!first && !!final.winner && first.id !== final.winner,
@@ -129,6 +139,8 @@ function summarize(games, mode) {
     leader30SecondsBeforeFinishDifferentFromWinnerPct: ratio(sum("finalStretchChange"), n),
     midpointLeaderDifferentFromWinnerPct: ratio(sum("midpointChange"), n),
     winnerTookOrRetookLeadAfterMidpointPct: ratio(sum("regained"), n),
+    breaksPerGame: round(sum("breaks") / n), gamesWithBreaks: games.filter(g => g.breaks > 0).length,
+    breakFallsPerGame: round(sum("breakFalls") / n), gamesWithBreakFalls: games.filter(g => g.breakFalls > 0).length,
     throws: sum("throws"), totalStuns, stunsPerGame: round(totalStuns/n),
     maxStunsOnOnePlayer: Math.max(...games.map(g=>g.maxStuns)),
     stunsThenOutWithin3s: sum("stunsThenOut"), stunsThenOutPct: ratio(sum("stunsThenOut"), totalStuns),

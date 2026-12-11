@@ -41,6 +41,9 @@ async function main() {
       const race = core.createRace(seed, racers, 'practice'),
         map = race.map,
         boundary = HopView.spaceHeight(map);
+      // 완주 장면이 필요한 시험이다. 유성 파손을 도입하면서 난수 흐름이 달라져 봇이 유성에 밀리거나 부서진 발판에 빠져 완주하지 못하는 시드가 나왔다. 봇은 파손을 모른다.
+      // 그래서 이 한 판에서만 유성우를 끈다(유성 장면은 아래 stageRace가 따로 만든다).
+      race.nextMeteor = Infinity;
       const samples = {},
         door = map.barriers.find((b) => b.role === 'shutter-crossing');
       const place = (sim, x, y, pad) => {

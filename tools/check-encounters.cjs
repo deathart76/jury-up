@@ -442,6 +442,52 @@ function checkRam() {
   return {ramSeed,stompWindowSeconds:rounded(okTicks.length/30),stompLeadTicks:okTicks,standDisplacement:stand.displaced,attacks:attacks.length,rams:attacks.filter(a=>a==='windup').length};
 }
 
+// 유성우 기준 토끼의 순위 구간 비중과 비선두 보호 방울 비율을 표본으로 확인한다(시드 고정 다회 표본).
+// 무한: 선두/중간/후미 = showerLead/showerMid/나머지. 대전·연습: 선두 raceMeteorLead + 균등 몫(8명이면 0.65+0.35/8).
+function checkShowerLeadAndShield(mode) {
+  const rank = [];
+  const r = core.createRace(901, Array.from({length:8},(_,i)=>({id:'p'+i,name:'시험'+i,color:'#f6a4b8'})), mode);
+  try {
+    const tops = r.players.map((p,i) => (p.y = 100 + i*10, p.y));
+    const eligible = r.players;
+    const n = 4000, counts = {lead:0, mid:0, rest:0};
+    for (let k = 0; k < n; k++) {
+      r.hazards.length = 0;
+      r.meteorShower(eligible, core.RULES.showerCount);
+      const base = r.hazards[0].startY - core.RULES.showerRise;
+      const index = tops.findIndex(y => Math.abs(y - base) < 1e-6);
+      assert.ok(index >= 0);
+      counts[index === 7 ? 'lead' : index >= 3 ? 'mid' : 'rest']++;
+    }
+    const share = {lead: counts.lead/n, mid: counts.mid/n, rest: counts.rest/n};
+    const R = core.RULES;
+    if (mode === 'endless') {
+      assert.ok(Math.abs(share.lead - R.showerLead) < .03, '무한 유성우 선두 비중 ' + share.lead);
+      assert.ok(Math.abs(share.mid - R.showerMid) < .03, '무한 유성우 중간 비중 ' + share.mid);
+    } else {
+      assert.ok(Math.abs(share.lead - (R.raceMeteorLead + (1-R.raceMeteorLead)/8)) < .03, '대전 유성우 선두 비중(변경 없음) ' + share.lead);
+    }
+    // 보호 방울: 생존자가 한 명이면 대상은 늘 선두(방울 1-itemSpringChance), 여러 명이면 선두가 아닌 대상이 대부분이라 +itemOffLeadShield만큼 높다.
+    const shieldShare = live => {
+      for (const p of r.players) p.alive = false;
+      live.forEach(p => { p.alive = true; });
+      r.items.length = 0;
+      const m = 4000;
+      for (let k = 0; k < m; k++) { r.items.length = 0; r.spawn('item'); }
+      let shield = 0;
+      for (let k = 0; k < m; k++) { r.items.length = 0; r.spawn('item'); if (r.items[0].kind === 'shield') shield++; }
+      return shield / m;
+    };
+    const exponent = mode === 'endless' ? R.endlessItemExp : 1.8;
+    const offLead = 1 - (1 - Math.pow(7/8, 1/exponent)); // 8명 중 선두가 뽑힐 확률의 여집합
+    const solo = shieldShare([r.players[7]]);
+    const crowd = shieldShare(r.players);
+    assert.ok(Math.abs(solo - (1 - R.itemSpringChance)) < .03, '선두만 있을 때 방울 비율 ' + solo);
+    assert.ok(Math.abs(crowd - (1 - R.itemSpringChance + R.itemOffLeadShield * offLead)) < .03, '8명일 때 방울 비율 ' + crowd);
+    return {mode, meteorBaseShare: share, shieldShareLeadOnly: solo, shieldShareEightPlayers: crowd};
+  } finally { r.dispose(); }
+}
+
 (async()=>{
   await RAPIER.init();
   const cases=[],shower=[],showerCases=[];
@@ -456,7 +502,8 @@ function checkRam() {
   assert.notEqual(another[0].startX,(()=>{const {r}=showerArena('race',seed);try{return awaitShower(r)[0].startX;}finally{r.dispose();}})(),'다른 시드에서는 유성우 경로가 달라져야 합니다.');
   const stomp=checkStomp();
   const descend=checkDescend(), ram=checkRam();
-  const report={seed,lowerZoneSafe:true,deterministic:true,cases,shower,showerCases,stomp,descend,ram};
+  const distribution=['race','endless'].map(checkShowerLeadAndShield);
+  const report={seed,lowerZoneSafe:true,deterministic:true,cases,shower,showerCases,stomp,descend,ram,distribution};
   if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2)+'\n');
   console.log('연습·대전 UFO 탄 정지 피격·좌우 회피·보호 방울(예고 0.55초), 유성우(예고 0.7초·4개·같은 방향·x 무관·피격·회피·방울·1회 피격), 하층 부재, 시드 재현 통과',JSON.stringify({cases,showerCases}));
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -117,10 +117,10 @@
       "candyLabels": 1
     },
     "space-before": {
-      "time": 64.667,
+      "time": 62.467,
       "suits": 0,
       "trails": 1,
-      "meteorStars": 4,
+      "meteorStars": 0,
       "meteorPathDots": 0,
       "oldMeteorAimPieces": 0,
       "sunglassesPieces": 0,
@@ -131,10 +131,10 @@
       "candyLabels": 0
     },
     "space-after": {
-      "time": 64.7,
+      "time": 62.5,
       "suits": 1,
       "trails": 1,
-      "meteorStars": 4,
+      "meteorStars": 0,
       "meteorPathDots": 0,
       "oldMeteorAimPieces": 0,
       "sunglassesPieces": 0,
@@ -145,7 +145,7 @@
       "candyLabels": 0
     },
     "returned-to-cloud": {
-      "time": 65.467,
+      "time": 63.267,
       "suits": 1,
       "trails": 0,
       "meteorStars": 0,
@@ -159,10 +159,10 @@
       "candyLabels": 0
     },
     "mixed-suits": {
-      "time": 64.7,
+      "time": 62.5,
       "suits": 1,
       "trails": 2,
-      "meteorStars": 4,
+      "meteorStars": 0,
       "meteorPathDots": 0,
       "oldMeteorAimPieces": 0,
       "sunglassesPieces": 0,
@@ -299,21 +299,21 @@
       "candyLabels": 0
     },
     "boarding": {
-      "time": 117.6,
+      "time": 117.9,
       "suits": 1,
-      "trails": 0,
+      "trails": 1,
       "meteorStars": 0,
       "meteorPathDots": 0,
       "oldMeteorAimPieces": 0,
       "sunglassesPieces": 3,
       "shipDecks": 1,
       "orbitOpacity": 1,
-      "footHeight": 177.587,
-      "peak": 180.36,
+      "footHeight": 177.786,
+      "peak": 180.05,
       "candyLabels": 1
     },
     "summit": {
-      "time": 117.633,
+      "time": 117.933,
       "suits": 1,
       "trails": 0,
       "meteorStars": 0,
@@ -323,7 +323,7 @@
       "shipDecks": 1,
       "orbitOpacity": 1,
       "footHeight": 177.544,
-      "peak": 180.36,
+      "peak": 180.05,
       "candyLabels": 1
     },
     "next-round": {

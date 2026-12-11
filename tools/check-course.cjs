@@ -90,7 +90,7 @@ function checkShutterRace(seed,mode) {
           if(isClosed?dx<door.w/2-.2:dx>door.w/2+halfWidth+.5)break;
         }
         assert.ok(tick<120);
-        race.tick=tick;race.time=tick*core.DT;race.nextItem=Infinity;race.nextHazard=Infinity;
+        race.tick=tick;race.time=tick*core.DT;race.nextItem=Infinity;race.nextHazard=Infinity;race.nextMeteor=Infinity;
         const p=race.players[0],body=race.bodies.get(p.id);
         Object.assign(p,{x:door.routeX,y:from.y+halfHeight,vx:0,vy:0,grounded:true,platformId:from.id,contactTime:0});
         body.setTranslation({x:p.x,y:p.y},true);body.setLinvel({x:0,y:0},true);
@@ -175,8 +175,20 @@ function checkElevation(map) {
   }
 }
 
+// 관문 재접지 경로(reset)는 충전 상한·붕괴 시각에 따라 시드마다 있고 없다(연습 모드는 상한을 낮춘 뒤 시드 1에 없다).
+// 그래서 두 종류의 경로가 모두 있는 첫 시드를 골라 쓴다.
+function chargedWalkSeed(mode) {
+  for(let seed=1;seed<=50;seed++){
+    const route=[];
+    if(!core.validateMap(core.generateMap(seed,mode),route))continue;
+    if(route.some(e=>e.reset && Math.abs(e.takeoff-e.land)<.001) &&
+       route.some(e=>!e.reset && e.walkingTicks>=17 && e.contactTicks===e.walkingTicks && Math.abs(e.takeoff-e.land)<.001))return seed;
+  }
+  assert.fail('충전 이동과 관문 재접지 경로를 모두 가진 시드가 50개 안에 없다');
+}
+
 function checkChargedWalk(mode) {
-  const race=core.createRace(1,roster,mode);
+  const race=core.createRace(chargedWalkSeed(mode),roster,mode);
   try {
     const route=[];
     assert.ok(core.validateMap(race.map,route));
@@ -193,6 +205,7 @@ function checkChargedWalk(mode) {
       race.tick=first.launchTick-(first.contactTicks ?? first.walkingTicks);
       race.time=race.tick*core.DT;race.lowest=0;
       race.nextItem=Infinity;race.nextHazard=Infinity;
+      race.nextMeteor=Infinity; // 시각을 옮겨 시험하므로 그 시각에 걸린 유성우가 점프 도중 토끼를 밀어내지 않게 끈다
       Object.assign(p,{x:segment.startX,y:pad.y+halfHeight,vx:0,vy:0,grounded:true,platformId:pad.id,contactTime:0});
       body.setTranslation({x:p.x,y:p.y},true);body.setLinvel({x:0,y:0},true);
     }

@@ -46,6 +46,14 @@ function observeCore() {
         endsAt: (fx.warnAt ?? 2) + 3 + (fx.activeFor ?? 12),
       };
     }
+    // 유성 파손을 자주 일으킨다(시험 전용): 새 유성은 모두 출발 즉시부터 부술 수 있는 상태로 만든다. 유성우당 2곳 제한은 그대로다.
+    if (fx.breaks) {
+      const shower = race.meteorShower.bind(race);
+      race.meteorShower = (...a) => {
+        shower(...a);
+        for (const h of race.hazards) if (h.kind === 'meteor' && h.breakAt < 0) h.breakAt = 0;
+      };
+    }
     // 불량 토끼 마리 수를 채우는 높이로 모든 참가자를 올려 놓는다.
     if (fx.bosses) {
       const level = HopCore.RULES.bossFloors[fx.bosses - 1] + 2;
@@ -76,6 +84,7 @@ function observeWire() {
     const state = hooks.onState, start = hooks.onStart;
     hooks.onState = (s, ack) => {
       log(s);
+      if (window.__drop) return; // 시험 전용: 스냅샷 유실을 흉내 낸다
       return state(s, ack);
     };
     hooks.onStart = (info) => {
@@ -87,6 +96,12 @@ function observeWire() {
     wire.state = (s) => {
       log(s);
       return send(s);
+    };
+    const resync = wire.resync;
+    window.resyncs = 0;
+    wire.resync = (...args) => {
+      window.resyncs++;
+      return resync(...args);
     };
     return (window.wire = wire);
   };
@@ -350,6 +365,55 @@ async function main() {
     await ctx.close();
   }
 
+  // 유성 파손 동기화: 세 화면의 파손 목록이 같고, 참가자가 스냅샷을 몇 초 놓쳐도 전체 목록 재요청으로 복구된다.
+  async function checkBreaks() {
+    const fx = { limit: 90, bosses: 1, breaks: true, weather: 'rain', warnAt: 500 };
+    const host = await openPage(await newContext({ width: 1280, height: 800 }, fx), '방장');
+    const guest = await openPage(await newContext({ width: 1280, height: 800 }, fx), '참가');
+    const watch = await openPage(await newContext({ width: 1280, height: 800 }, fx), '관전');
+    const tabs = [host, guest, watch];
+    await host.fill('#nickname', '구름별');
+    await click(host, '#create');
+    await host.waitForSelector('#room:not(.hidden)');
+    const code = await host.textContent('#roomCode');
+    await guest.fill('#nickname', '달토끼');
+    await click(guest, 'button[aria-label="민트"]');
+    await join(guest, false, code);
+    await join(watch, true, code);
+    await click(host, '#modeEndless');
+    await click(host, '#start');
+    for (const p of tabs) await p.waitForSelector('#game:not(.hidden)');
+    const count = (p) => p.evaluate(() => window.mapRef?.breakCount || 0);
+    await until(host, () => (window.mapRef?.breakCount || 0) >= 1, null, 40000);
+    // 참가자 화면이 스냅샷을 못 받는 동안 방장이 새로 부수고, 그 파손이 최근 3초 창을 벗어난 뒤에 받기를 재개한다.
+    await guest.evaluate(() => { window.__drop = true; window.resyncs = 0; });
+    await host.waitForTimeout(400);
+    const before = await count(guest);
+    await until(host, (n) => (window.mapRef?.breakCount || 0) > n, before, 40000);
+    await host.waitForTimeout(3600);
+    const hostDuring = await count(host);
+    assert.ok(hostDuring > before, '유실 구간에 방장은 더 부쉈다 ' + JSON.stringify({ before, hostDuring }));
+    assert.equal(await count(guest), before, '유실 중인 참가자 화면은 그대로다');
+    await guest.evaluate(() => { window.__drop = false; });
+    await until(guest, () => window.resyncs >= 1 && window.mapRef.breakCount >= (window.lastState?.breakCount || 0) - 1, null, 15000);
+    const resyncs = await guest.evaluate(() => window.resyncs);
+    assert.ok(resyncs >= 1, '개수 불일치로 전체 목록을 다시 요청했다');
+    for (const p of tabs) await p.waitForSelector('#result:not(.hidden)', { timeout: 150000 });
+    // 종료 시점의 마지막 스냅샷까지 받은 뒤 세 화면의 구멍 목록이 방장과 같다.
+    const digest = (p) => p.evaluate(() => {
+      const m = window.mapRef;
+      return { count: m.breakCount || 0, holes: m.platforms.filter((q) => q.holes?.length).map((q) => q.id + ':' + JSON.stringify(q.holes)).join('|') };
+    });
+    const [h, g, w] = await Promise.all(tabs.map(digest));
+    assert.ok(h.count >= 3, '방장 파손 ' + h.count);
+    assert.equal(g.count, h.count, '참가자 파손 개수 일치');
+    assert.equal(w.count, h.count, '관전자 파손 개수 일치');
+    assert.equal(g.holes, h.holes, '참가자 구멍 목록 일치');
+    assert.equal(w.holes, h.holes, '관전자 구멍 목록 일치');
+    console.log('(i) 파손 목록 세 화면 일치·유실 복구 통과', JSON.stringify({ breaks: h.count, resyncs, lostWindowBreaks: hostDuring - before }));
+    for (const p of tabs) await p.context().close();
+  }
+
   // 모드 선택과 무한 도전 버튼, 로비 레이아웃(390px에서 줄바꿈 없이 들어가는지)
   async function checkLobbyShots() {
     for (const [name, viewport] of [['390', { width: 390, height: 844 }], ['1280', { width: 1280, height: 800 }]]) {
@@ -452,6 +516,7 @@ async function main() {
 
   try {
     if (!only || only === 'room') await checkRoom();
+    if (!only || only === 'room') await checkBreaks();
     if (!only || only === 'shots') {
       await checkLobbyShots();
       await checkSoloShots();

@@ -311,5 +311,27 @@
     "standDisplacement": 8.615,
     "attacks": 38,
     "rams": 9
-  }
+  },
+  "distribution": [
+    {
+      "mode": "race",
+      "meteorBaseShare": {
+        "lead": 0.69175,
+        "mid": 0.17125,
+        "rest": 0.137
+      },
+      "shieldShareLeadOnly": 0.3045,
+      "shieldShareEightPlayers": 0.39625
+    },
+    {
+      "mode": "endless",
+      "meteorBaseShare": {
+        "lead": 0.49375,
+        "mid": 0.299,
+        "rest": 0.20725
+      },
+      "shieldShareLeadOnly": 0.3045,
+      "shieldShareEightPlayers": 0.39425
+    }
+  ]
 }
