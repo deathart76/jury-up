@@ -26,14 +26,15 @@ function checkBelow(mode) {
   } finally {r.dispose();}
 }
 
+// 불량 토끼 탄(ufoBolt): 예고 0.55초 → 고정 목표로 비행. 정지 피격·회피·방울 차단을 실제 스텝으로 확인한다.
 function trial(mode,kind,response,gameSeed=seed) {
   const r=core.createRace(gameSeed,tester,mode);
   try {
-    const p=r.players[0], meteor=kind==='meteor', threshold=meteor?r.meteorY:r.bossY;
+    const p=r.players[0], threshold=r.bossY;
     const pad=r.map.platforms.find(s=>s.y>=threshold && s.w>=17);
     assert.ok(pad,'떨어짐과 횡밀림을 구분할 넓은 실제 발판이 필요합니다.');
     placeOn(r,p,pad);
-    if (!meteor) r.nextMeteor=Infinity; // UFO 공격을 유성의 선행 밀침에서 분리한다.
+    r.nextMeteor=Infinity; // UFO 공격을 유성우의 선행 밀침에서 분리한다.
     if (response==='shield') r.items.push({id:++r.serial,kind:'shield',x:p.x,y:p.y,pad:pad.id,until:6});
     const initialX=p.x;
     let warn,flight,hit,firstPatrol,lastPatrol,activeEnd,afterHitX,warningCount=0;
@@ -55,11 +56,9 @@ function trial(mode,kind,response,gameSeed=seed) {
         assert.deepEqual(JSON.parse(JSON.stringify(h)),h);
         warn={...h};
         if(response==='dodge') direction=Math.sign(h.targetX-h.startX)||1;
-        if(!meteor){
-          assert.equal(s.boss.action,'aim');
-          assert.equal(s.boss.targetId,p.id);
-          assert.equal(s.boss.fireAt,h.activeAt);
-        }
+        assert.equal(s.boss.action,'aim');
+        assert.equal(s.boss.targetId,p.id);
+        assert.equal(s.boss.fireAt,h.activeAt);
       }
       if(h && s.time<h.activeAt){
         warningCount++;
@@ -79,34 +78,154 @@ function trial(mode,kind,response,gameSeed=seed) {
       }
     }
     assert.ok(warn && flight && activeEnd,'실제 조준·비행·종료 상태를 모두 관찰해야 합니다.');
-    assert.ok(warningCount>=25);
-    assert.ok(Math.abs(warn.activeAt-warn.born-(meteor?1:.95))<1e-8);
-    if(meteor)assert.equal(r.boss,null);
-    else {
-      assert.ok(Math.abs(firstPatrol.x-lastPatrol.x)>1.5,'정식 발사 전 UFO가 실제 순찰해야 합니다.');
-      assert.equal(r.boss.action,'patrol');
-    }
+    assert.ok(warningCount>=15,'예고 0.55초 동안 스냅샷이 충분히 나와야 합니다. '+warningCount);
+    assert.ok(Math.abs(warn.activeAt-warn.born-core.RULES.boltAim)<1e-8);
+    assert.equal(core.RULES.boltAim,.55,'조준(예고) 시간은 0.55초');
+    assert.ok(Math.abs(firstPatrol.x-lastPatrol.x)>1.5,'정식 발사 전 UFO가 실제 순찰해야 합니다.');
+    assert.equal(r.boss.action,'patrol');
     if(response==='dodge'){
       assert.equal(hit,undefined,'조준을 보고 옆으로 이동하면 피해야 합니다.');
       assert.ok(Math.abs(afterHitX-initialX)>2);
       assert.equal(p.windUntil||0,0);
     }else if(response==='shield'){
       assert.equal(hit?.type,'shieldBlock');
-      assert.equal(p.shieldCharges,1,'같은 별 한 개는 방울 하나만 소비해야 합니다.');
+      assert.equal(p.shieldCharges,1,'같은 탄 한 발은 방울 하나만 소비해야 합니다.');
       assert.ok(p.shieldUntil>r.time);
       assert.equal(p.windUntil||0,0);
     }else{
       assert.equal(hit?.type,'hazard');
-      assert.equal(hit.from,meteor?null:'red-rabbit');
+      assert.equal(hit.from,'red-rabbit');
       assert.ok(Math.abs(afterHitX-initialX)>.35,'피격 뒤 실제 몸이 옆으로 밀려야 합니다.');
       assert.equal(p.stunUntil,0,'맵 투사체는 조작을 봉쇄하지 않습니다.');
     }
     return {mode,kind,response,seed:gameSeed,level:pad.level,surfaceY:rounded(pad.y),
       warningAt:rounded(warn.born),activeAt:rounded(warn.activeAt),origin:[rounded(warn.startX),rounded(warn.startY)],
       lockedTarget:[rounded(warn.targetX),rounded(warn.targetY)],firstFlight:[rounded(flight.x),rounded(flight.y)],
-      patrolTravelM:firstPatrol?rounded(Math.abs(lastPatrol.x-firstPatrol.x)):null,
+      patrolTravelM:rounded(Math.abs(lastPatrol.x-firstPatrol.x)),
       event:hit?.type||null,hitAt:hit?rounded(hit.t):null,displacementM:rounded(afterHitX-initialX)};
   }finally{r.dispose();}
+}
+
+// 유성우: 예고 0.7초, 같은 방향 사선 4개(대전·연습), 플레이어 x와 무관한 경로, 한 유성은 한 토끼를 한 번만 맞힌다.
+function showerArena(mode,gameSeed,x0=0) {
+  const r=core.createRace(gameSeed,tester,mode), p=r.players[0];
+  const pad=r.map.platforms.find(s=>s.y>=r.meteorY && s.w>=17);
+  assert.ok(pad,'넓은 실제 발판이 필요합니다.');
+  placeOn(r,p,pad);
+  if(x0)moveTo(r,p,x0,p.y);
+  r.nextItem=r.nextHazard=Infinity;
+  return {r,p,pad};
+}
+// 유성우 한 번이 생길 때까지 정지 상태로 돌린다. 생긴 틱의 스냅샷(예고 상태)을 돌려준다.
+function awaitShower(r) {
+  for(let n=0;n<120;n++){
+    r.step(idle);
+    const meteors=r.snapshot().hazards.filter(h=>h.kind==='meteor');
+    if(meteors.length)return meteors;
+  }
+  throw Error('유성우가 발생하지 않았습니다.');
+}
+// 기준 고도(플레이어 높이)를 지나는 유성 i의 중심 x(공중 시간 무관, 중심선 기준).
+const crossX=(m,y)=>m.startX+(y-m.startY)/m.vy*m.vx;
+
+function showerShape(mode) {
+  const {r,p}=showerArena(mode,seed);
+  try {
+    const meteors=awaitShower(r), base=p.y;
+    assert.equal(meteors.length,core.RULES.showerCount,'대전·연습 유성우는 4개');
+    assert.equal(meteors.length,4);
+    const first=Math.min(...meteors.map(m=>m.activeAt));
+    assert.ok(Math.abs(first-meteors[0].born-.7)<1e-8,'첫 유성은 0.7초 전부터 예고');
+    const times=meteors.map(m=>m.activeAt).sort((a,b)=>a-b);
+    times.slice(1).forEach((t,i)=>assert.ok(Math.abs(t-times[i]-.18)<1e-8,'0.18초 간격'));
+    const dir=Math.sign(meteors[0].vx);
+    for(const m of meteors){
+      assert.equal(m.phase,'warning');
+      assert.equal(Math.sign(m.vx),dir,'같은 방향의 사선');
+      assert.ok(Math.abs(Math.hypot(m.vx,m.vy)-9)<1e-9,'속도 약 9m/s');
+      const degrees=Math.atan2(-m.vy,Math.abs(m.vx))*180/Math.PI;
+      assert.ok(degrees>=60-1e-9 && degrees<=70+1e-9,'수평에서 60~70도: '+degrees);
+      assert.ok(Math.abs(m.startY-base-9)<1e-9,'시작 높이는 기준 고도 + 9m');
+      assert.ok(Math.abs(m.targetY-(base-12))<1e-9,'기준 고도 아래 12m에서 소멸');
+      assert.ok(m.targetX!==undefined && m.startX!==undefined,'경로(시작·끝 좌표)가 스냅샷에 있어야 합니다.');
+      assert.ok(m.until>m.activeAt && m.radius===.48);
+      assert.deepEqual(JSON.parse(JSON.stringify(m)),m);
+      assert.ok(!('hit' in m),'내부 집합은 스냅샷에 나가지 않습니다.');
+    }
+    // 시작 x(기준 고도 통과 지점)가 코스 폭 전체에 구간 분할로 퍼진다: 구간(폭 5.25m)마다 하나씩.
+    const crosses=meteors.map(m=>crossX(m,base)).sort((a,b)=>a-b);
+    crosses.forEach((x,i)=>{const lo=-10.5+i*5.25;assert.ok(x>=lo && x<=lo+5.25,`${i}번 구간 ${lo}~${lo+5.25}: ${x}`);});
+    return {mode,count:meteors.length,warningSeconds:rounded(first-meteors[0].born),directions:dir,crossXs:crosses.map(rounded),
+      angleDegrees:meteors.map(m=>rounded(Math.atan2(-m.vy,Math.abs(m.vx))*180/Math.PI)).slice(0,1)[0]};
+  } finally {r.dispose();}
+}
+
+// 같은 시드·같은 상태에서 플레이어 x만 달라도 유성우 경로는 같다(특정 토끼의 x를 겨누지 않는다).
+function showerIgnoresX(mode) {
+  const grab=x0=>{
+    const {r}=showerArena(mode,seed,x0);
+    try{return awaitShower(r).map(m=>[m.startX,m.startY,m.targetX,m.targetY,m.activeAt,m.vx,m.vy]);}finally{r.dispose();}
+  };
+  const a=grab(-7), b=grab(6.5);
+  assert.deepEqual(a,b,'유성우 경로는 플레이어 x와 무관해야 합니다.');
+  return true;
+}
+
+// 유성우 대응: stand(맞는다), dodge(걸어서 피한다), shield(방울이 한 번 막는다), once(같은 유성은 한 번만 맞힌다)
+function showerTrial(mode,response,gameSeed=seed) {
+  const {r,p,pad}=showerArena(mode,gameSeed);
+  try {
+    const meteors=awaitShower(r), y=p.y;
+    const cross=meteors.map(m=>crossX(m,y));
+    // 유성 하나만 지나는 자리(다른 유성 중심선과 3m 이상 떨어진 곳)와, 모든 유성에서 2.4m 이상 떨어진 안전한 자리를 고른다.
+    const limit=Math.min(8,pad.w/2-1);
+    const lone=cross.map((x,i)=>({x,i})).filter(({x,i})=>Math.abs(x)<=limit && cross.every((o,k)=>k===i || Math.abs(o-x)>=3));
+    assert.ok(lone.length,'단독으로 지나는 유성이 있어야 합니다.');
+    const hitX=lone[0].x, hitIndex=lone[0].i;
+    let safeX=null;
+    for(let x=-limit;x<=limit;x+=.05)if(cross.every(o=>Math.abs(o-x)>=2.4) && (safeX===null || Math.abs(x-hitX)<Math.abs(safeX-hitX)))safeX=x;
+    assert.ok(safeX!==null,'안전한 자리가 있어야 합니다.');
+    if(response==='shield'){
+      // 방울은 발판 한가운데에 놓이므로 먼저 그 자리에서 주운 뒤 유성이 지나갈 자리로 옮긴다(첫 유성은 0.7초 뒤에야 출발한다).
+      r.items.push({id:++r.serial,kind:'shield',x:p.x,y:p.y,pad:pad.id,until:6});
+      r.step(idle);
+      assert.equal(p.shieldCharges,2,'방울을 주워야 합니다.');
+    }
+    // 피하는 경우는 처음 그 자리에서 시작해 걸어서 안전한 자리로 옮긴다.
+    moveTo(r,p,hitX,y);
+    const meteorId=meteors[hitIndex].id;
+    let hits=0,blocks=0,seen=0,afterX=null,activeEnd=null,pushed=0;
+    for(let n=0;n<150;n++){
+      const goal=response==='dodge'?safeX:hitX;
+      const move=response==='dodge'&&Math.abs(goal-p.x-p.vx*.075)>.25?Math.sign(goal-p.x-p.vx*.075):0;
+      if(response==='once')moveTo(r,p,hitX,y); // 같은 자리에 붙들어 두고 한 유성이 몸을 스치는 동안 피격 횟수를 센다.
+      r.step({runner:{move}});
+      const s=r.snapshot();
+      for(const e of s.events)if(e.id>seen){seen=e.id;if(e.kind==='meteor' && e.to===p.id){if(e.type==='hazard')hits++;if(e.type==='shieldBlock')blocks++;}}
+      if(response==='stand' && hits && !pushed)pushed=p.vx;
+      const live=s.hazards.some(h=>h.kind==='meteor');
+      if(!live){activeEnd??=s.time;if(s.time>=activeEnd+.3){afterX=p.x;break;}}
+    }
+    assert.ok(activeEnd!==null,'유성우가 끝까지 지나가야 합니다.');
+    if(response==='dodge'){
+      assert.equal(hits+blocks,0,'예고 경로를 보고 옆으로 비키면 피해야 합니다.');
+      assert.ok(Math.abs(afterX-hitX)>=1,'실제로 옆으로 움직였어야 합니다.');
+    }else if(response==='shield'){
+      assert.equal(blocks,1,'방울이 막은 횟수');
+      assert.equal(hits,0);
+      assert.equal(p.shieldCharges,1,'유성 하나는 방울 하나만 소비해야 합니다.');
+      assert.equal(p.windUntil||0,0);
+    }else if(response==='once'){
+      assert.equal(hits,1,'같은 유성이 같은 토끼를 여러 번 맞히면 안 됩니다.');
+    }else{
+      assert.equal(hits,1);
+      assert.equal(Math.sign(pushed),Math.sign(meteors[0].vx),'유성 진행 방향의 수평 쪽으로 밀립니다.');
+      assert.ok(Math.abs(afterX-hitX)>.35,'피격 뒤 실제 몸이 옆으로 밀려야 합니다.');
+      assert.equal(p.stunUntil,0);
+    }
+    return {mode,response,seed:gameSeed,meteorId,hitX:rounded(hitX),safeX:rounded(safeX),hits,blocks,
+      displacementM:rounded(afterX-hitX),shieldCharges:p.shieldCharges};
+  } finally {r.dispose();}
 }
 
 // 불량 토끼 머리 스턴: 접촉·예고 탄 취소·면역·이벤트를 실제 스텝으로 확인한다.
@@ -199,7 +318,7 @@ function descendTry(xo) {
     r.boss.x=p.x;
     const y0=r.boss.y,y1=p.y;let stunned=false,peak=0,jumped=null;
     assert.equal(p.springUntil,0);
-    for(let n=0;n<28 && !stunned;n++){
+    for(let n=0;n<15 && !stunned;n++){ // 조준 0.55초(약 16.5틱) 안에 밟아야 한다
       assert.equal(r.boss.action,'aim');assert.equal(r.boss.y,y0);
       r.step({runner:{move:0,jump:n===0}});
       if(n===0)jumped=r.time;
@@ -325,17 +444,19 @@ function checkRam() {
 
 (async()=>{
   await RAPIER.init();
-  const cases=[];
+  const cases=[],shower=[],showerCases=[];
   for(const mode of ['race','practice']){
     checkBelow(mode);
-    for(const kind of ['meteor','ufoBolt'])for(const move of ['stand','dodge','shield'])cases.push(trial(mode,kind,move));
+    for(const move of ['stand','dodge','shield'])cases.push(trial(mode,'ufoBolt',move));
+    shower.push(showerShape(mode),showerIgnoresX(mode));
+    for(const move of ['stand','dodge','shield','once'])showerCases.push(showerTrial(mode,move));
   }
-  assert.deepEqual(cases[0],trial('race','meteor','stand'),'같은 시드·입력은 같은 유성 궤적과 피격 결과를 내야 합니다.');
-  const other=trial('race','meteor','stand',28);
-  assert.notEqual(other.origin[0],cases[0].origin[0],'다른 시드에서 유성의 진입 방향이 달라져야 합니다.');
+  assert.deepEqual(showerCases[0],showerTrial('race','stand'),'같은 시드·입력은 같은 유성우 궤적과 피격 결과를 내야 합니다.');
+  const other=showerShape('race'),another=(()=>{const {r}=showerArena('race',28);try{return awaitShower(r);}finally{r.dispose();}})();
+  assert.notEqual(another[0].startX,(()=>{const {r}=showerArena('race',seed);try{return awaitShower(r)[0].startX;}finally{r.dispose();}})(),'다른 시드에서는 유성우 경로가 달라져야 합니다.');
   const stomp=checkStomp();
   const descend=checkDescend(), ram=checkRam();
-  const report={seed,lowerZoneSafe:true,deterministic:true,cases,stomp,descend,ram};
+  const report={seed,lowerZoneSafe:true,deterministic:true,cases,shower,showerCases,stomp,descend,ram};
   if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2)+'\n');
-  console.log('연습·대전 유성/UFO 정지 피격·좌우 회피·보호 방울, 하층 부재, 시드 재현 통과',JSON.stringify(cases));
+  console.log('연습·대전 UFO 탄 정지 피격·좌우 회피·보호 방울(예고 0.55초), 유성우(예고 0.7초·4개·같은 방향·x 무관·피격·회피·방울·1회 피격), 하층 부재, 시드 재현 통과',JSON.stringify({cases,showerCases}));
 })().catch(error=>{console.error(error);process.exitCode=1;});

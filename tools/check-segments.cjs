@@ -78,6 +78,7 @@ function checkPlacement(seeds) {
   const floorsBy = { piece: 0, room: 0, rest: 0 }, unitsBy = { piece: 0, room: 0, rest: 0 };
   let consecutive = 0, hardTotal = 0, hardWithoutRest = 0, units = 0;
   const extendMs = [], retries = [], firstMs = [];
+  let seamRows = 0, seamViolations = 0;
   for (let seed = 1; seed <= seeds; seed++) {
     const t0 = performance.now();
     const map = core.generateMap(seed, 'endless');
@@ -90,6 +91,12 @@ function checkPlacement(seeds) {
     assert.equal(map.levels.length, 601, `시드 ${seed}: 600층 + 지면`);
     assert.equal(core.validateMap(map), true, `시드 ${seed}: 600층 경로 검사`);
     assert.ok(!map.platforms.some(p => p.kind === 'goal'));
+    // 이음매 규칙: 폭 seamNarrow 이하 발판에서 폭 seamNarrow 이하 발판으로 seamHigh 이상 오르는 접합이 없다(시드 675 정체 사례).
+    for (let l = 1; l < map.levels.length; l++) {
+      seamRows++;
+      const rise = map.levelYs[l] - map.levelYs[l - 1], narrow = row => row.some(p => p.w <= core.RULES.seamNarrow);
+      if (rise >= core.RULES.seamHigh && narrow(map.levels[l]) && narrow(map.levels[l - 1])) seamViolations++;
+    }
     map.platforms.forEach((p, i) => assert.equal(p.id, i, '발판 id는 목록 위치'));
     const list = map.units;
     for (let i = 0; i < list.length; i++) {
@@ -120,6 +127,7 @@ function checkPlacement(seeds) {
     retries.push(...map.units.length ? [map.retries] : []);
   }
   assert.equal(consecutive, 0, '같은 조각 연속 금지');
+  assert.equal(seamViolations, 0, '좁은 발판 → 좁은 발판 큰 단차 접합 금지');
   const pieceRatio = kindCount.piece / (kindCount.piece + kindCount.room);
   const bandRatios = gradeCount.map(g => { const n = g[0] + g[1] + g[2]; return g.map(v => rounded(v / n, 3)); });
   assert.ok(gradeCount[0][2] === 0, '0~80층에는 등급 3이 없다');
@@ -128,7 +136,7 @@ function checkPlacement(seeds) {
   assert.ok(hardWithoutRest / Math.max(1, hardTotal) < .03, '등급 3 뒤 쉼터/전망대');
   for (const p of core.PIECES) assert.ok(p.disabled || appear.get(p.name) > 0, `${p.name}이 한 번도 안 나옴`);
   return {
-    seeds, units, pieceShare: rounded(pieceRatio, 3), consecutive,
+    seeds, units, pieceShare: rounded(pieceRatio, 3), consecutive, seam: { rowsChecked: seamRows, violations: seamViolations },
     // 쉼터/전망대(강제 삽입)를 뺀 실현 비율. 조각 60%·room 40%는 뽑을 때의 확률이고, 남은 칸이 조각 최소 길이(4층)보다 짧으면 잘린 room이 들어가므로 실현 비율은 이보다 room 쪽으로 기운다.
     realized: { units: unitsBy, floors: floorsBy,
       pieceShareOfNonRestUnits: rounded(unitsBy.piece / (unitsBy.piece + unitsBy.room), 3),

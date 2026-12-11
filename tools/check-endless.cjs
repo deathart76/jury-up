@@ -200,30 +200,34 @@ function checkEscalation() {
       }
       if (floor < RULES.meteorFloor) { assert.equal(volley, null, `${floor}층에서는 유성이 없어야 합니다.`); continue; }
       assert.ok(volley, `${floor}층 유성`);
-      const count = Math.min(3, 1 + Math.floor(floor / 220));
-      assert.equal(volley.length, count, `${floor}층 유성 개수`);
+      const count = Math.min(RULES.showerCountMax, RULES.showerCount + Math.floor(floor / RULES.showerCountDiv));
+      assert.equal(count, Math.min(8, 4 + Math.floor(floor / 150)), '개수 식은 min(8, 4 + floor(F/150))');
+      assert.equal(volley.length, count, `${floor}층 유성우 개수`);
       assert.equal(new Set(volley.map(m => m.born)).size, 1);
-      assert.ok(volley.every(m => m.activeAt - m.born === 1), '예고 1초');
+      assert.ok(Math.abs(Math.min(...volley.map(m => m.activeAt - m.born)) - RULES.showerWarn) < 1e-9, '첫 유성은 0.7초 예고');
       const base = Math.max(2.4, 8.0 - floor / 70), wait = r.nextMeteor - volley[0].born;
       assert.ok(wait >= base - 1e-9 && wait <= base + 2 + 1e-9, `${floor}층 발생 간격 ${wait}`);
       meteorCases.push({ floor, count, baseInterval: rounded(base), observedWait: rounded(wait) });
     } finally { r.dispose(); }
   }
-  // 대상 분산: 3명이 있으면 겨누는 지점이 모두 다르다.
-  const { r: spread } = arena(12, 3, 600);
-  try {
-    spread.nextMeteor = 0;
-    let volley = null;
-    for (let i = 0; i < 100 && !volley; i++) {
-      spread.players.forEach((p, k) => placeAt(spread, p, 600, k * 5 - 5));
-      spread.step(idle);
-      spread.brains.forEach(b => { b.nextBolt = Infinity; });
-      const meteors = spread.hazards.filter(h => h.kind === 'meteor');
-      if (meteors.length) volley = meteors;
-    }
-    assert.equal(volley.length, 3);
-    assert.deepEqual(volley.map(m => rounded(m.targetX, 6)).sort((a, b) => a - b), [-5, 0, 5], '유성 3개는 서로 다른 대상을 겨눈다');
-  } finally { spread.dispose(); }
+  // 유성우는 특정 토끼의 x를 겨누지 않는다: 플레이어 위치를 바꿔도 같은 시드면 같은 경로이고, 시작 x는 코스 폭에 걸쳐 퍼진다.
+  const showerOf = (x0) => {
+    const { r } = arena(12, 3, 600);
+    try {
+      r.nextMeteor = 0;
+      for (let i = 0; i < 100; i++) {
+        r.players.forEach((p, k) => placeAt(r, p, 600 - k * 2, x0 + k * 2));
+        r.step(idle);
+        r.brains.forEach(b => { b.nextBolt = Infinity; });
+        const meteors = r.hazards.filter(h => h.kind === 'meteor');
+        if (meteors.length) return meteors.map(({ startX, startY, targetX, targetY, activeAt }) => [startX, startY, targetX, targetY, activeAt]);
+      }
+    } finally { r.dispose(); }
+    return null;
+  };
+  const left = showerOf(-6), right = showerOf(4);
+  assert.ok(left && left.length === 4 + Math.floor(600 / 150), '600층 유성우 개수');
+  assert.deepEqual(left, right, '유성우 경로는 플레이어 x와 무관해야 합니다.');
 
   const bossCases = [];
   const expected = [[119, 0], [120, 1], [249, 1], [250, 2], [379, 2], [380, 3], [1400, 3]];
@@ -270,7 +274,7 @@ function checkEscalation() {
     } finally { r.dispose(); }
   }
 
-  // 대상 분산: 1번은 선두, 2번은 2위를 겨눈다.
+  // 대상 분산: 1번은 순위 구간 가중으로 고른 한 명(공격 중에는 유지), 2번은 선두·1번의 대상을 뺀 가장 높은 토끼를 겨눈다.
   const { r: aim } = arena(15, 2, 400);
   let distinctPairs = 0;
   try {
@@ -283,8 +287,7 @@ function checkEscalation() {
       const [b0, b1] = aim.bosses;
       if (b0 && b1 && b0.targetId && b1.targetId) {
         assert.notEqual(b0.targetId, b1.targetId, '두 마리가 같은 대상을 겨누면 안 됩니다.');
-        assert.equal(b0.targetId, 'p0');
-        assert.equal(b1.targetId, 'p1');
+        assert.deepEqual([b0.targetId, b1.targetId].sort(), ['p0', 'p1']);
         distinctPairs++;
       }
     }

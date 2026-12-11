@@ -11,7 +11,7 @@ async function main() {
   if (process.env.CHROME_BIN) options.executablePath = process.env.CHROME_BIN;
   const browser = await chromium.launch(options);
   try {
-    const page = await browser.newPage({ viewport: { width: 1100, height: 740 } }),
+    const page = await browser.newPage({ viewport: { width: Number(process.env.DESKTOP_WIDTH || 1100), height: 740 } }),
       errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -124,6 +124,18 @@ async function main() {
           if (kind === 'ufoBolt' && state.time > .93 && state.boss?.action === 'patrol')
             samples['ufo-patrol'] ??= state;
           if (!hazard) continue;
+          if (kind === 'meteor') {
+            // 유성우: 예고(첫 유성 출발 전, 경로 점선만)와 낙하(화면 안을 지나는 유성이 있는 순간, 나머지는 아직 예고 점선)
+            if (state.hazards.every(h => h.kind !== 'meteor' || h.phase === 'warning') && state.time - hazard.born > .36)
+              samples['meteor-warning'] ??= state;
+            const player = state.players[0];
+            const falling = state.hazards.find(h => h.kind === 'meteor' && h.phase === 'flying' && Math.abs(h.x - player.x) < 7 && h.y < player.y + 4 && h.y > player.y - 3);
+            if (falling) samples['meteor-flight'] ??= state;
+            // 예고 점선과 낙하 중인 유성이 한 화면에 함께 있는 순간(첫 유성이 출발한 직후)
+            if (state.hazards.some(h => h.kind === 'meteor' && h.phase === 'flying') && state.hazards.some(h => h.kind === 'meteor' && h.phase === 'warning'))
+              samples['meteor-mixed'] ??= state;
+            continue;
+          }
           if (hazard.phase === 'warning' && state.time - hazard.born > .36)
             samples[kind + '-warning'] ??= state;
           if (hazard.phase === 'flying' && state.time - hazard.activeAt > .14)
@@ -195,26 +207,30 @@ async function main() {
         suitColor = new THREE.Color('#556b88'),
         trailColor = new THREE.Color('#e973a6');
       const original = THREE.InstancedMesh.prototype.setColorAt;
-      let suits=0, trails=0, stars=0, lenses=0, decks=0;
+      let suits=0, trails=0, stars=0, lenses=0, decks=0, pathDots=0, oldRings=0;
       const starColor=new THREE.Color('#ffe58a'),glassesColor=new THREE.Color('#292837'),deckColor=new THREE.Color('#fff0bd');
+      // 유성우 예고 점선의 색 3가지와, 예전 조준원·조준 점선에 쓰이던 색(더는 쓰이면 안 된다)
+      const dotColors=['#9b78bd','#f4a98a','#ffc857'].map(c=>new THREE.Color(c)),oldAim=['#b78eaf','#ffdc9d'].map(c=>new THREE.Color(c));
       THREE.InstancedMesh.prototype.setColorAt = function (index, color) {
         if (color.equals(suitColor)) suits++;
         if (color.equals(trailColor)) trails++;
         if (color.equals(starColor)) stars++;
         if (color.equals(glassesColor)) lenses++;
         if (color.equals(deckColor)) decks++;
+        if (dotColors.some(c => color.equals(c))) pathDots++;
+        if (oldAim.some(c => color.equals(c))) oldRings++;
         return original.call(this, index, color);
       };
       window.visualScene = (name) => {
         const snapshot = samples[name];
         view.setMap(name === 'next-round' ? nextMap : map);
-        suits=trails=stars=lenses=decks=0;
+        suits=trails=stars=lenses=decks=pathDots=oldRings=0;
         view.render(snapshot, { localId: probe.id, dt: 1 / 60 });
         return {
           time: +snapshot.time.toFixed(3),
           suits,
           trails,
-          meteorStars:stars, sunglassesPieces:lenses, shipDecks:decks,
+          meteorStars:stars, meteorPathDots:pathDots, oldMeteorAimPieces:oldRings, sunglassesPieces:lenses, shipDecks:decks,
           orbitOpacity: Number(stage.querySelector('.orbit-sky').style.opacity),
           footHeight: +(snapshot.players[0].y - height).toFixed(3),
           peak: snapshot.players[0].peak,
@@ -250,7 +266,7 @@ async function main() {
       'space-after',
       'returned-to-cloud',
       'mixed-suits',
-      'meteor-warning','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','ufo-windup','ufo-charge','ufo-stunned','boarding',
+      'meteor-warning','meteor-mixed','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','ufo-windup','ufo-charge','ufo-stunned','boarding',
       'summit',
       'next-round',
     ]) {
@@ -276,13 +292,17 @@ async function main() {
     assert.equal(evidence.finish, 'goal');
     assert.equal(evidence.boarded,true);
     assert.equal(scenes.summit.shipDecks,1);
-    assert.equal(scenes['meteor-flight'].meteorStars,1);
-    assert.equal(scenes['meteor-warning'].meteorStars,1);
+    // 유성우: 예고 장면에는 떨어지는 별이 없고 경로 점선만 있다. 예전 조준원·조준 점선(토끼 위)은 어느 장면에도 없다.
+    assert.equal(scenes['meteor-warning'].meteorStars,0);
+    assert.ok(scenes['meteor-warning'].meteorPathDots>=8,'예고 경로 점선이 보여야 한다.');
+    assert.ok(scenes['meteor-flight'].meteorStars>=1,'낙하 장면에는 별 무늬 유성이 보여야 한다.');
+    assert.ok(scenes['meteor-mixed'].meteorPathDots>=1,'첫 유성이 떠난 뒤에도 아직 출발하지 않은 유성의 점선이 남는다.');
+    for(const name of ['meteor-warning','meteor-flight','meteor-mixed'])assert.equal(scenes[name].oldMeteorAimPieces,0,'조준원·조준 점선이 없어야 한다.');
     assert.equal(scenes['ufo-patrol'].sunglassesPieces,3);
     assert.equal(scenes['ufoBolt-warning'].sunglassesPieces,3);
     for(const name of ['ufo-windup','ufo-charge','ufo-stunned'])assert.equal(scenes[name].sunglassesPieces,3);
     // 같은 실제 경기를 세로 화면의 조작 버튼·순위표와 함께 재생한다.
-    const mobileScenes=['meteor-warning','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','boarding','summit'];
+    const mobileScenes=['meteor-warning','meteor-mixed','meteor-flight','ufo-patrol','ufoBolt-warning','ufoBolt-flight','boarding','summit'];
     const states=await page.evaluate(names=>Object.fromEntries(names.map(name=>[name,visualState(name)])),mobileScenes);
     await page.close();
     const mobile=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
