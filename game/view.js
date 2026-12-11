@@ -576,12 +576,22 @@
       }
     }
 
+    // 유성우 예고: 각 유성의 예정 경로를 옅은 사선 점선으로만 보여 준다(조준원·특정 토끼를 향한 선 없음). 출발이 가까워지면 점이 밝아진다.
+    function showerPath(h,t,visible) {
+      const dx=h.targetX-h.startX,dy=h.targetY-h.startY,length=Math.hypot(dx,dy),count=Math.max(2,Math.ceil(length/.5));
+      const soon=h.activeAt-t<.25;
+      for(let i=0;i<count;i++){
+        const f=(i+.5)/count,x=h.startX+dx*f,y=h.startY+dy*f;
+        if(visible(x,y))piece('ink',soon?'#ffc857':i%3===0?'#f4a98a':'#9b78bd',x,y,-.48,.066,.066,.02);
+      }
+    }
+
     function warning(h,t,visible) {
-      const meteor=h.kind==='meteor', dx=h.targetX-h.startX,dy=h.targetY-h.startY;
+      if(h.kind==='meteor')return showerPath(h,t,visible);
+      const dx=h.targetX-h.startX,dy=h.targetY-h.startY;
       const length=Math.hypot(dx,dy),count=Math.min(28,Math.max(2,Math.ceil(length/.48)));
       const progress=clamp((t-h.born)/(h.activeAt-h.born),0,1);
-      const tint=meteor?'#b78eaf':'#d76778', bright=meteor?'#ffdc9d':'#ffc59d';
-      if(meteor && visible(h.x,h.y,h.radius))spaceProjectile(h,false);
+      const tint='#d76778', bright='#ffc59d';
       // 충돌체가 화면 위에 있어도 실제 사선과 조준점 중 화면에 들어온 부분은 보인다.
       for(let i=1;i<count;i++){
         const f=i/count,x=h.startX+dx*f,y=h.startY+dy*f;
