@@ -31,6 +31,8 @@
           <li><a href="#hazards">방해하는 것</a></li>
           <li><a href="#rabbits">다른 토끼와</a></li>
           <li><a href="#flow">한 판의 흐름</a></li>
+          <li><a href="#endless">무한 모드</a></li>
+          <li><a href="#rooms">방 만들기</a></li>
           <li><a href="#tips">처음이라면 이것만</a></li>
         </ul>
       </div>
@@ -114,7 +116,7 @@
               alt="초록 방울에 감싸진 보라색 토끼, 오른쪽 발판 위에는 같은 초록빛 방울 아이템이 떠 있다"
             />
             <h3>보호 방울</h3>
-            <p>돌풍·망치·유성·탄환 같은 공격을 막아 줘요. 5초가 지나거나 두 번 막으면 사라져요.</p>
+            <p>돌풍·망치·유성우·탄환 같은 공격을 막아 줘요. 5초가 지나거나 두 번 막으면 사라져요.</p>
             <p class="do">
               <strong>이렇게 하세요</strong>방울이 있어도 철골과 문에는 부딪히니, 그 아래에서는 빈틈으로 뛰세요.
             </p>
@@ -213,7 +215,7 @@
 
       <section class="guide-section" id="hazards" aria-labelledby="h-hazards">
         <h2 id="h-hazards"><span class="num" aria-hidden="true">4</span>방해하는 것</h2>
-        <p class="guide-lead">공격은 대부분 점선이나 조준 표시로 먼저 알려 줘요.</p>
+        <p class="guide-lead">공격은 대부분 점선이나 조준 표시로 먼저 알려 줘요. 유성우는 모든 모드에서 나와요.</p>
         <ul class="card-grid cols-2">
           <li class="card">
             <img
@@ -244,17 +246,32 @@
             </p>
           </li>
           <li class="card">
-            <img
-              src="assets/guide/meteor.png"
-              width="440"
-              height="420"
-              loading="lazy"
-              alt="별 하나가 그려진 둥근 유성이 위에 있고, 점선이 토끼 주변의 주황색 조준 원까지 이어진다"
-            />
-            <h3>유성 <span class="badge">코스 52% 지점부터</span></h3>
-            <p>별 무늬 둥근 유성이 점선으로 목표를 보여 준 뒤 그 자리로 떨어져요.</p>
+            <div class="figs two">
+              <figure>
+                <img
+                  src="assets/guide/shower-warning.png"
+                  width="363"
+                  height="340"
+                  loading="lazy"
+                  alt="발판 사이 하늘에 옅은 보라색과 주황색 점들이 같은 방향의 사선 여러 줄로 이어져 유성이 지나갈 길을 보여 주고 있다"
+                />
+                <figcaption>점선이 보이면 예고</figcaption>
+              </figure>
+              <figure>
+                <img
+                  src="assets/guide/shower-flight.png"
+                  width="363"
+                  height="340"
+                  loading="lazy"
+                  alt="별 하나가 그려진 둥근 유성 두 개가 꼬리를 끌며 같은 방향으로 비스듬히 떨어지고 있다"
+                />
+                <figcaption>같은 방향으로 줄지어 지나가요</figcaption>
+              </figure>
+            </div>
+            <h3>유성우 <span class="badge">코스 52% 지점부터</span></h3>
+            <p>별 무늬 유성 여러 개가 같은 방향의 사선으로 줄지어 지나가요. 지나가기 0.7초 전부터 가는 길이 점선으로 보여요.</p>
             <p class="do">
-              <strong>이렇게 하세요</strong>점선과 조준 원이 보이면 1초 안에 옆으로 비키거나 뛰세요.
+              <strong>이렇게 하세요</strong>특정 토끼를 노리지 않아요. 점선이 지나가는 길 밖으로 비키거나 뛰어서 피하세요.
             </p>
           </li>
           <li class="card">
@@ -266,9 +283,9 @@
               alt="선글라스를 낀 빨간 토끼가 작은 비행접시를 타고 내려와 아래쪽 토끼 주변에 주황색 조준 원이 그려져 있다"
             />
             <h3>불량 토끼 탄환 <span class="badge">코스 88% 지점부터</span></h3>
-            <p>선글라스를 낀 빨간 토끼가 비행접시로 내려와 약 1초 조준한 뒤 그 자리로 한 발 쏴요.</p>
+            <p>선글라스를 낀 빨간 토끼가 비행접시로 내려와 0.55초 조준한 뒤 그 자리로 한 발 쏴요.</p>
             <p class="do">
-              <strong>이렇게 하세요</strong>탄환은 조준한 자리로만 날아가요. 쏘기 전에 옆으로 움직이세요.
+              <strong>이렇게 하세요</strong>탄환은 조준한 자리로만 날아가요. 조준이 짧으니 조준 원이 보이면 바로 옆으로 움직이세요.
             </p>
           </li>
           <li class="card wide">
@@ -297,8 +314,8 @@
             <div class="text">
               <h3>불량 토끼 돌진</h3>
               <p>
-                공격 차례의 열에 세 번쯤은 탄환 대신 돌진해요. 반대편에서 가로 점선으로 0.8초 예고한 뒤 선두 높이를
-                가로질러요. 서 있으면 치여서 밀려요.
+                공격 차례의 열에 세 번쯤은 탄환 대신 돌진해요. 반대편에서 가로 점선으로 0.8초 예고한 뒤 노린 토끼(대전에서는
+                선두)의 높이를 가로질러요. 서 있으면 치여서 밀려요.
               </p>
               <p class="do">
                 <strong>이렇게 하세요</strong>점선이 보이면 미리 높이 뛰세요. 닿는 순간 떠 있으면 박치기가 되어 불량
@@ -373,7 +390,9 @@
 
       <section class="guide-section" id="flow" aria-labelledby="h-flow">
         <h2 id="h-flow"><span class="num" aria-hidden="true">6</span>한 판의 흐름</h2>
-        <p class="guide-lead">대전 기준이에요. 혼자 연습은 코스가 짧고 시간도 더 짧아요.</p>
+        <p class="guide-lead">
+          레이스(대전) 기준이에요. 혼자 연습은 코스가 짧고 시간도 더 짧고, 무한 모드는 아래 &#39;무한 모드&#39;에서 따로 설명해요.
+        </p>
         <ol class="timeline">
           <li>
             <div class="card">
@@ -406,8 +425,8 @@
           <li>
             <div class="card">
               <span class="when">코스 52% 지점</span>
-              <h3>유성 구간</h3>
-              <p>별 무늬 유성이 6.5~9.5초마다 떨어져요. 점선이 보이면 비키세요.</p>
+              <h3>유성우 구간</h3>
+              <p>별 무늬 유성이 6.5~9.5초마다 4개씩 사선으로 지나가요. 점선이 보이면 그 길 밖으로 비키세요.</p>
             </div>
           </li>
           <li>
@@ -450,8 +469,166 @@
         </ol>
       </section>
 
+      <section class="guide-section" id="endless" aria-labelledby="h-endless">
+        <h2 id="h-endless"><span class="num" aria-hidden="true">7</span>무한 모드</h2>
+        <p class="guide-lead">
+          GOAL 없이 5분 동안 가장 높이 오르는 토끼가 이겨요. 혼자는 로비의 &#39;무한 도전&#39;, 방에서는 방장이 대기실에서 고르면 돼요.
+        </p>
+        <ul class="card-grid cols-2">
+          <li class="card wide">
+            <img
+              src="assets/guide/endless-bosses.png"
+              width="640"
+              height="388"
+              loading="lazy"
+              alt="우주 배경 위쪽에 선글라스를 낀 불량 토끼 비행접시 세 대가 떠 있고, 왼쪽 위에 611.3m · 382층이라는 높이 표시가 보인다"
+            />
+            <div class="text">
+              <h3>무한 모드 규칙</h3>
+              <p>
+                코스가 계속 이어져서 GOAL이 없어요. 5분이 끝나거나 모두 탈락하면 가장 높이 오른 토끼가 이겨요. 발판은 레이스처럼
+                아래부터 무너져요.
+              </p>
+              <p>
+                100층부터 유성우가 나오고, 높이 오를수록 더 잦아지고 개수도 4개에서 최대 8개까지 늘어요. 불량 토끼는 120층, 250층,
+                380층에서 한 마리씩 늘어 최대 세 마리가 되고, 공격 간격도 점점 짧아져요.
+              </p>
+              <p class="do">
+                <strong>이렇게 하세요</strong>화면 왼쪽 위의 높이·층수와 순위표로 내 자리를 확인하고, 쉬지 말고 위로 올라가세요.
+              </p>
+            </div>
+          </li>
+          <li class="card wide">
+            <div class="glyph-box">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 9 9l4 6 3-4 5 9z" /></svg>
+            </div>
+            <div class="text">
+              <h3>악천후 <span class="badge">45초부터</span></h3>
+              <p>
+                돌풍·비·태양풍·지진이 한 번에 하나씩 찾아와요. 화면 위에 &#39;곧 돌풍 3초&#39; 같은 배너가 3초 동안 먼저 알려 줘요.
+                처음에는 맑은 시간이 길지만 갈수록 짧아지고, 같은 악천후가 연달아 오지는 않아요.
+              </p>
+              <p class="do"><strong>이렇게 하세요</strong>배너가 뜨면 서 있는 발판과 가진 아이템부터 확인하세요.</p>
+            </div>
+          </li>
+          <li class="card">
+            <img
+              src="assets/guide/weather-gale.png"
+              width="640"
+              height="388"
+              loading="lazy"
+              alt="하늘색 가로 줄무늬가 화면을 스치고 위쪽에 돌풍 12초라는 배너가 떠 있다"
+            />
+            <h3>돌풍 <span class="badge">12초 동안</span></h3>
+            <p>4초마다 방향이 바뀌는 센 바람이 모든 토끼를 옆으로 밀어요. 공중에서 더 세게 밀려요.</p>
+            <p class="do"><strong>이렇게 하세요</strong>발판 가장자리에서는 점프를 아끼고, 바람 방향이 바뀌는 때를 보세요.</p>
+          </li>
+          <li class="card">
+            <img
+              src="assets/guide/weather-rain.png"
+              width="640"
+              height="388"
+              loading="lazy"
+              alt="푸른 빗줄기가 사선으로 내리고 위쪽에 비 11초라는 배너가 떠 있다"
+            />
+            <h3>비 <span class="badge">12초 동안</span></h3>
+            <p>발판이 미끄러워요. 방향키를 떼도 한참 미끄러지고, 반대로 가려 하면 방향이 느리게 바뀌어요.</p>
+            <p class="do"><strong>이렇게 하세요</strong>가장자리에 닿기 전에 미리 방향키를 떼세요.</p>
+          </li>
+          <li class="card">
+            <img
+              src="assets/guide/weather-solar.png"
+              width="640"
+              height="388"
+              loading="lazy"
+              alt="화면 가장자리가 주황빛으로 물들고 위쪽에 태양풍 11초라는 배너가 떠 있다"
+            />
+            <h3>태양풍 <span class="badge">8초 동안</span></h3>
+            <p>
+              시작되는 순간 보호 방울, 적용 중인 도약 사탕 효과, 바닥에 놓인 아이템이 모두 사라져요. 8초 동안은 보호 방울 아이템을
+              주울 수 없어요.
+            </p>
+            <p class="do">
+              <strong>이렇게 하세요</strong>예고 3초 안에 가진 방울과 사탕을 써 버리고, 태양풍이 끝난 뒤 다시 주우세요.
+            </p>
+          </li>
+          <li class="card">
+            <img
+              src="assets/guide/weather-quake.png"
+              width="640"
+              height="388"
+              loading="lazy"
+              alt="발판 사이에 도약 사탕이 떠 있고 위쪽에 지진 11초라는 배너가 떠 있다"
+            />
+            <h3>지진 <span class="badge">12초 동안</span></h3>
+            <p>발판이 좌우로 흔들려요. 출발 발판과 철골, 문은 흔들리지 않아요.</p>
+            <p class="do"><strong>이렇게 하세요</strong>착지하기 직전에 발판의 위치를 한 번 더 보고 뛰세요.</p>
+          </li>
+          <li class="card wide">
+            <img
+              src="assets/guide/endless-result.png"
+              width="390"
+              height="270"
+              loading="lazy"
+              alt="전원 탈락 · 최고 높이라는 제목 아래 최고 611.3m, 382층까지 올랐어요, 신기록이라고 적힌 결과 창"
+            />
+            <div class="text">
+              <h3>높이 기록</h3>
+              <p>
+                끝나면 높이(m)와 층수가 나와요. 내 최고 기록은 이 기기에 저장되고, 새로 넘으면 &#39;신기록!&#39;이 떠요. 로비의 무한 도전
+                아래에서도 볼 수 있어요.
+              </p>
+              <p class="do"><strong>이렇게 하세요</strong>다른 기기에서 한 기록은 따로 저장되니, 같은 기기로 도전하세요.</p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="guide-section" id="rooms" aria-labelledby="h-rooms">
+        <h2 id="h-rooms"><span class="num" aria-hidden="true">8</span>방 만들기</h2>
+        <p class="guide-lead">친구와 할 때 방장이 쓰는 기능이에요.</p>
+        <ul class="card-grid cols-3">
+          <li class="card">
+            <img
+              src="assets/guide/room-mode.png"
+              width="588"
+              height="290"
+              loading="lazy"
+              alt="대기실의 접속 코드 아래에 레이스와 무한 모드 선택 버튼이 있고 무한 모드가 눌려 있다"
+            />
+            <h3>모드 선택</h3>
+            <p>방장이 대기실에서 레이스와 무한 모드 중에 골라요. 참가자 화면에도 고른 모드가 보여요.</p>
+            <p class="do"><strong>이렇게 하세요</strong>시작 버튼의 글자가 고른 모드로 바뀌었는지 보고 시작하세요.</p>
+          </li>
+          <li class="card">
+            <img
+              src="assets/guide/room-hidecode.png"
+              width="363"
+              height="210"
+              loading="lazy"
+              alt="접속 코드 자리에 숫자 대신 검은 점 네 개가 보이고 코드가 가려져 있어요라는 안내가 붙어 있다"
+            />
+            <h3>입장 코드 가리기</h3>
+            <p>방 만들기 아래의 &#39;입장 코드 가리기&#39;를 켜면 대기실의 코드가 점으로 가려져요. 복사 버튼은 그대로 써요.</p>
+            <p class="do"><strong>이렇게 하세요</strong>화면을 보여 주는 중이라면 켜고, 복사해서 코드를 보내세요.</p>
+          </li>
+          <li class="card">
+            <img
+              src="assets/guide/room-kick.png"
+              width="442"
+              height="300"
+              loading="lazy"
+              alt="대기실 명단에서 방장을 뺀 참가자 두 명 오른쪽에 내보내기 버튼이 하나씩 있다"
+            />
+            <h3>내보내기</h3>
+            <p>방장은 대기실 명단이나 경기 중 순위표의 내보내기 버튼으로 참가자를 내보낼 수 있어요. 내보낸 기기는 그 방에 다시 들어올 수 없어요.</p>
+            <p class="do"><strong>이렇게 하세요</strong>확인 창에서 승인하면 바로 적용돼요. 경기 중이면 그 토끼는 탈락해요.</p>
+          </li>
+        </ul>
+      </section>
+
       <section class="guide-section" id="tips" aria-labelledby="h-tips">
-        <h2 id="h-tips"><span class="num" aria-hidden="true">7</span>처음이라면 이것만</h2>
+        <h2 id="h-tips"><span class="num" aria-hidden="true">9</span>처음이라면 이것만</h2>
         <ol class="card-grid tip-list">
           <li class="card">
             <h3>흔들리는 발판에 오래 서 있지 않기</h3>
@@ -459,7 +636,7 @@
           </li>
           <li class="card">
             <h3>점선이 보이면 비키거나 뛰기</h3>
-            <p>유성, 불량 토끼의 탄환과 돌진은 모두 먼저 점선이나 조준 표시를 보여 줘요.</p>
+            <p>유성우, 불량 토끼의 탄환과 돌진은 모두 먼저 점선이나 조준 표시를 보여 줘요.</p>
           </li>
           <li class="card">
             <h3>떨어져도 끝이 아니에요</h3>
