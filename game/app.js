@@ -22,6 +22,7 @@
     accumulator = 0,
     hudAt = -1,
     lastEvent = 0,
+    spaceNoticed = false,
     jumpTap = false,
     throwTap = false,
     net = null,
@@ -174,6 +175,7 @@
     last = accumulator = 0;
     hudAt = -1;
     lastEvent = 0;
+    spaceNoticed = false;
     finalTime = 0;
     resetControls();
     networkInputs.clear();
@@ -340,12 +342,7 @@
                   : e.type === 'solarStrip' && e.removed
                     ? '태양풍으로 보호 방울 ' + e.removed + '개가 터졌어요'
                     : '';
-      if (line) {
-        const entry = document.createElement('p');
-        entry.textContent = line;
-        el('feed').prepend(entry);
-        while (el('feed').children.length > 4) el('feed').lastChild.remove();
-      }
+      if (line) feedLine(line);
       const cue = { throw: 'throw', stun: 'stun', bossStun: 'stun', out: 'out', climax: 'climax', win: 'win', pickup: 'item', shieldBlock: 'item' }[
         e.type
       ];
@@ -371,6 +368,13 @@
     textAt(el('weatherName'), (warning ? '곧 ' : '') + WEATHER[w.kind]);
     textAt(el('weatherTime'), Math.max(0, Math.ceil((warning ? w.startsAt : w.endsAt) - s.time)) + '초');
   }
+  // 소식 창 맨 위에 한 줄을 추가한다(최대 4줄).
+  function feedLine(text) {
+    const entry = document.createElement('p');
+    entry.textContent = text;
+    el('feed').prepend(entry);
+    while (el('feed').children.length > 4) el('feed').lastChild.remove();
+  }
   function updateHUD(s) {
     handleEvents(s);
     const mine = s.players.find((p) => p.id === self),
@@ -380,6 +384,11 @@
     drawStandings(s, players);
     const subject = mine?.alive ? mine : players.get(view?.focusId);
     drawEndlessHUD(s, subject);
+    // 우주 구역 안내: 보고 있는 토끼가 처음 경계를 넘을 때 한 번만 알려 준다(판마다).
+    if (!spaceNoticed && s.phase === 'racing' && subject && subject.peak >= HopView.spaceHeight(map)) {
+      spaceNoticed = true;
+      feedLine('우주 구역! 우주에 있는 동안 점프가 높아지고 천천히 떨어져요');
+    }
     const boosted = s.phase === 'racing' && subject?.alive && subject.springUntil > s.time;
     const boostLabel = boosted
       ? (subject === mine ? '' : subject.name + ' · ') + '도약 사탕 ×' + (subject.springStacks || 1) + ' · 남은 ' +

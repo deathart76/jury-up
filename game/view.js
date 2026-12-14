@@ -67,7 +67,9 @@
     for (let n=level; n>=lowest; n--) {
       const drop = feet - map.levelYs[n];
       if (drop>4.5) break;
-      const arrival = (p.vy + Math.sqrt(p.vy*p.vy+2*rules.gravity*drop)) / rules.gravity;
+      // 우주(경계 이상)에서는 내려올 때 중력이 줄어든다.
+      const g = rules.gravity * global.HopCore.gravityScale(global.HopCore.inSpace(map,feet), p.vy);
+      const arrival = (p.vy + Math.sqrt(p.vy*p.vy+2*g*drop)) / g;
       const footX = p.x + p.vx*Math.min(arrival,.45);
       if (map.levels[n].some(platform=>platform.collapseAt>state.time+arrival &&
           Math.abs(footX-global.HopCore.platformX(platform,state.time+arrival,state.climax,state.weather))<platform.w/2+.2)) return false;
@@ -511,6 +513,15 @@
       if(charge > 0) {
         piece('ring','#ffd79b',x,y-.37,.01,.23+.12*charge,.175,.19,0,1.13);
         piece('gem','#ffeaab',x+.37,y-.16+.17*Math.sin(t*7),.08,.047,.09*charge,.035);
+      }
+      if(!out && global.HopCore.inSpace(map, p.y-global.HopCore.RULES.halfHeight)) {
+        // 우주 물리 적용 중(현재 우주에 있을 때만): 올라갈 때 발밑의 작은 분사, 내려올 때 느리게 퍼지는 고리, 서 있을 때 천천히 떠오르는 먼지.
+        if(p.vy>2) for(const side of [-1,1])piece('gem','#bfeeff',x+side*.13,y-.52-.1*Math.abs(Math.sin(t*22+side)),.1,.05,.13,.03);
+        else if(p.vy<-1.5) piece('ring','#bfe6ff',x,y-.45,.01,.25+.05*Math.sin(t*3),.16,.19,0,1.02);
+        else if(p.grounded) for(const side of [-1,1]) {
+          const drift=(t*.7+(side>0?.5:0))%1;
+          piece('ball','#dce8ee',x+side*(.36+.22*drift),y-.4+.34*drift,.08,.07*(1-drift),.05*(1-drift),.04*(1-drift));
+        }
       }
       if(p.springUntil>t && !out) {
         // 도약 사탕의 분홍 V자 날개를 두 발에 붙인다. 공중에서는 발밑에 포장지 빛이 남는다.

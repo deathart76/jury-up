@@ -42,20 +42,23 @@
     }
     p.vx = horizontal(p.vx - wind - gale, command.move, stunned, weather?.kind === 'rain') + wind + gale;
     if (p.grounded && command.jump && !stunned) {
-      p.vy = HopCore.cheerSpeed(
-        (t < p.springUntil ? p.springJump : RULES.jump) + HopCore.chargeBonus(t, (p.contactTime || 0) + DT, map.mode),
-        t < (p.cheerUntil || 0)
-      );
+      // 코어 step()과 같은 계산식: 이륙 발판이 우주 경계 이상이면 발사 속도 가산
+      p.vy = HopCore.launchSpeed({
+        spring: t < p.springUntil, springJump: p.springJump, time: t, contactTime: (p.contactTime || 0) + DT, mode: map.mode,
+        space: HopCore.inSpace(map, p.y - RULES.halfHeight), cheer: t < (p.cheerUntil || 0),
+      });
       p.grounded = false;
     }
     const oldX = p.x, oldY = p.y;
+    // 현재 우주에 있고 내려오는 중이면 중력이 줄어든다(코어는 Rapier 중력 배율로 같은 값을 적용).
+    const gravity = RULES.gravity * HopCore.gravityScale(HopCore.inSpace(map, p.y - RULES.halfHeight), p.vy);
     let x = p.x + p.vx * DT,
-      y = p.y + p.vy * DT - RULES.gravity * DT * DT * 0.6;
+      y = p.y + p.vy * DT - gravity * DT * DT * 0.6;
     const support = p.grounded ? map.platforms[p.platformId] : null;
     if (support && support.collapseAt > t)
       x += platformX(support, t, s.climax, s.weather) - platformX(support, t - DT, s.climax, s.weather);
     p.platformId = null;
-    p.vy -= RULES.gravity * DT;
+    p.vy -= gravity * DT;
     p.grounded = false;
     for (const q of s.players) {
       if (q.id === p.id || !q.alive) continue;
@@ -86,7 +89,7 @@
         const pad=map.levels[l].find(o=>{
           if(o.collapseAt<=t)return false;
           if(o.kind==='goal'){
-            fraction=HopCore.goalLandingFraction(o,oldX,oldY,p.x,y);
+            fraction=HopCore.goalLandingFraction(o,oldX,oldY,p.x,y,gravity/RULES.gravity);
             return Number.isFinite(fraction);
           }
           return HopCore.padSupports(o,p.x-platformX(o,t,s.climax,s.weather)); // 유성에 부서진 구멍은 받치지 않는다
@@ -103,6 +106,9 @@
     }
     p.contactTime = p.grounded ? (p.contactTime || 0) + DT : 0;
     p.y = y;
+    // 코어와 같이 최고 높이(외형·우주 장비 기준)를 소수 둘째 자리로 갱신한다.
+    const height = Math.round(Math.max(0, y - RULES.halfHeight) * 100) / 100;
+    if (height > (p.peak || 0)) p.peak = height;
     p.at = t;
   }
   function receive(s, ack, map, id) {
