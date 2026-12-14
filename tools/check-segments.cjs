@@ -94,7 +94,9 @@ function checkPlacement(seeds) {
     // 이음매 규칙: 폭 seamNarrow 이하 발판에서 폭 seamNarrow 이하 발판으로 seamHigh 이상 오르는 접합이 없다(시드 675 정체 사례).
     for (let l = 1; l < map.levels.length; l++) {
       seamRows++;
-      const rise = map.levelYs[l] - map.levelYs[l - 1], narrow = row => row.some(p => p.w <= core.RULES.seamNarrow);
+      // 우주 경계 위(이륙 층 높이 ≥ spaceY)의 간격은 spaceRiseScale배로 넓어져 있으니 확대 전 값으로 되돌려 규칙을 본다.
+      const scale = map.levelYs[l - 1] >= map.spaceY - 1e-6 ? core.RULES.spaceRiseScale : 1;
+      const rise = (map.levelYs[l] - map.levelYs[l - 1]) / scale, narrow = row => row.some(p => p.w <= core.RULES.seamNarrow);
       if (rise >= core.RULES.seamHigh && narrow(map.levels[l]) && narrow(map.levels[l - 1])) seamViolations++;
     }
     map.platforms.forEach((p, i) => assert.equal(p.id, i, '발판 id는 목록 위치'));

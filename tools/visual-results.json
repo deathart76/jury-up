@@ -1,8 +1,8 @@
 {
-  "browser": "151.0.7922.34",
+  "browser": "145.0.7632.6",
   "seed": 27,
   "boundary": 115.40360000000001,
-  "goalY": 177.544,
+  "goalY": 189.721,
   "doorLevel": 14,
   "landingClearanceMeters": 0.5,
   "practiceBot": "연습 토끼 2",
@@ -103,18 +103,18 @@
       "candyLabels": 0
     },
     "cloud-mid": {
-      "time": 43.367,
+      "time": 47.233,
       "suits": 0,
-      "trails": 0,
+      "trails": 1,
       "meteorStars": 0,
       "meteorPathDots": 0,
       "oldMeteorAimPieces": 0,
       "sunglassesPieces": 0,
       "shipDecks": 0,
       "orbitOpacity": 0,
-      "footHeight": 83.548,
-      "peak": 83.55,
-      "candyLabels": 1
+      "footHeight": 89.368,
+      "peak": 89.37,
+      "candyLabels": 0
     },
     "space-before": {
       "time": 62.467,
@@ -145,16 +145,16 @@
       "candyLabels": 0
     },
     "returned-to-cloud": {
-      "time": 63.267,
+      "time": 63.3,
       "suits": 1,
       "trails": 0,
       "meteorStars": 0,
-      "meteorPathDots": 94,
+      "meteorPathDots": 90,
       "oldMeteorAimPieces": 0,
       "sunglassesPieces": 0,
       "shipDecks": 0,
       "orbitOpacity": 0,
-      "footHeight": 108.384,
+      "footHeight": 108.013,
       "peak": 115.54,
       "candyLabels": 0
     },
@@ -224,8 +224,8 @@
       "sunglassesPieces": 3,
       "shipDecks": 0,
       "orbitOpacity": 1,
-      "footHeight": 153.864,
-      "peak": 153.864,
+      "footHeight": 161.306,
+      "peak": 161.31,
       "candyLabels": 0
     },
     "ufoBolt-warning": {
@@ -238,8 +238,8 @@
       "sunglassesPieces": 3,
       "shipDecks": 0,
       "orbitOpacity": 1,
-      "footHeight": 153.864,
-      "peak": 153.864,
+      "footHeight": 161.306,
+      "peak": 161.31,
       "candyLabels": 0
     },
     "ufoBolt-flight": {
@@ -252,8 +252,8 @@
       "sunglassesPieces": 3,
       "shipDecks": 0,
       "orbitOpacity": 1,
-      "footHeight": 153.864,
-      "peak": 153.864,
+      "footHeight": 161.306,
+      "peak": 161.31,
       "candyLabels": 0
     },
     "ufo-windup": {
@@ -266,8 +266,8 @@
       "sunglassesPieces": 3,
       "shipDecks": 0,
       "orbitOpacity": 1,
-      "footHeight": 153.864,
-      "peak": 153.864,
+      "footHeight": 161.306,
+      "peak": 161.31,
       "candyLabels": 0
     },
     "ufo-charge": {
@@ -280,8 +280,8 @@
       "sunglassesPieces": 3,
       "shipDecks": 0,
       "orbitOpacity": 1,
-      "footHeight": 153.864,
-      "peak": 153.864,
+      "footHeight": 161.306,
+      "peak": 161.31,
       "candyLabels": 0
     },
     "ufo-stunned": {
@@ -294,12 +294,12 @@
       "sunglassesPieces": 3,
       "shipDecks": 0,
       "orbitOpacity": 1,
-      "footHeight": 153.864,
-      "peak": 153.864,
+      "footHeight": 161.306,
+      "peak": 161.31,
       "candyLabels": 0
     },
     "boarding": {
-      "time": 117.9,
+      "time": 117.7,
       "suits": 1,
       "trails": 1,
       "meteorStars": 0,
@@ -308,12 +308,12 @@
       "sunglassesPieces": 3,
       "shipDecks": 1,
       "orbitOpacity": 1,
-      "footHeight": 177.786,
-      "peak": 180.05,
+      "footHeight": 189.838,
+      "peak": 190.67,
       "candyLabels": 1
     },
     "summit": {
-      "time": 117.933,
+      "time": 117.733,
       "suits": 1,
       "trails": 0,
       "meteorStars": 0,
@@ -322,8 +322,8 @@
       "sunglassesPieces": 3,
       "shipDecks": 1,
       "orbitOpacity": 1,
-      "footHeight": 177.544,
-      "peak": 180.05,
+      "footHeight": 189.721,
+      "peak": 190.67,
       "candyLabels": 1
     },
     "next-round": {

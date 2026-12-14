@@ -193,7 +193,9 @@ function checkChargedWalk(mode) {
     const route=[];
     assert.ok(core.validateMap(race.map,route));
     for(const edge of route){
-      const actual=core.RULES.jump+core.chargeBonus(edge.launchTick*core.DT,edge.contactTicks*core.DT,mode);
+      // 이륙 발판이 우주 경계 이상이면 기본 발사 속도에 우주 가산이 붙는다.
+      const space=core.inSpace(race.map,race.map.platforms[edge.from].y)?core.RULES.spaceJumpBonus:0;
+      const actual=core.RULES.jump+space+core.chargeBonus(edge.launchTick*core.DT,edge.contactTicks*core.DT,mode);
       assert.ok(Math.abs(actual-edge.velocity)<1e-8 && edge.contactTicks>=edge.walkingTicks);
     }
     const edge=route.find(e=>!e.reset && e.walkingTicks>=17 && e.contactTicks===e.walkingTicks &&
