@@ -58,6 +58,10 @@
     rainBrake: 0.35, rainTurn: 0.7,
     // "힘내요" 버프: 살아 있는 토끼가 cheerMinAlive 마리 이상일 때 cheerDelay초 연속 꼴찌면 cheerDuration초 동안 모든 점프 정점이 cheerRise m 높아지고, 받은 시점부터 cheerCooldown초 동안은 다시 받지 못한다.
     cheerDelay: 10, cheerRise: 2, cheerDuration: 10, cheerCooldown: 60, cheerMinAlive: 3,
+    // 우주 묶음(대전·연습·무한): 토끼가 우주 경계(map.spaceY) 위에 있는 동안만 적용한다(착용 여부가 아니라 현재 위치 기준, 아래로 내려오면 일반 물리).
+    // 발사 속도는 이륙하는 발판(발 높이)이 경계 이상일 때 spaceJumpBonus m/s 늘고, 중력은 매 틱 현재 발 높이가 경계 이상이고 내려오는 중(vy<0)일 때만 spaceFallGravity배다.
+    // 이륙 층이 경계 이상인 층간 간격은 spaceRiseScale배(경계를 처음 넘는 한 층은 그대로). 대전·연습의 경계는 확대 전 코스 높이의 spaceRatio배다.
+    spaceJumpBonus: 1.0, spaceFallGravity: 0.85, spaceRiseScale: 1.2, spaceRatio: 0.65,
     quakeAmp: 0.35, quakePeriod: 0.9, quakeFade: 0.3
   });
   const { dt, halfHeight, halfWidth } = RULES;
@@ -67,12 +71,16 @@
 
   function random(seed) {
     let state = seed >>> 0;
-    return () => {
+    const next = () => {
       state = (state + 0x6d2b79f5) >>> 0;
       let n = Math.imul(state ^ state >>> 15, state | 1);
       n ^= n + Math.imul(n ^ n >>> 7, n | 61);
       return ((n ^ n >>> 14) >>> 0) / 4294967296;
     };
+    // 내부 상태 저장·복원(무한 모드 우주 경계 구간의 재시도가 경계 아래 맵을 바꾸지 않게 난수 위치를 맞추는 데 쓴다).
+    next.state = () => state;
+    next.restore = value => { state = value >>> 0; };
+    return next;
   }
 
   // 지진(quake) 악천후의 발판 흔들림. 예고·종료 구간에서는 0이고 시작·끝 0.3초는 서서히 커지고 줄어든다.
@@ -344,13 +352,20 @@
     if(route)route.length=0;
 
     // 접지 틱마다 실제로 낼 수 있는 속도만 열거한다. 완충 이후에는 같은 속도가 유지된다.
-    const launches=[{velocity:normal,minimumTicks:1}];
-    const full=normal+chargeBonus(36,2,map.mode);
-    for(let ticks=1;launches.at(-1).velocity<full;ticks++){
-      const velocity=normal+chargeBonus(36,ticks*dt,map.mode);
-      if(velocity!==launches.at(-1).velocity)launches.push({velocity,minimumTicks:ticks});
-    }
-    if(resume?.basicOnly)launches.length=1; // 조각 단독 검사용: 충전 점프 없이 기본 점프만으로 통과하는지 본다.
+    // 우주 장비를 착용한 토끼(우주 경계 이상의 층에서 이륙)는 기본 발사 속도가 spaceJumpBonus만큼 높다. 층 i에서 이륙하는 토끼는 levelYs[i]가 경계 이상일 때만 착용 상태로 본다.
+    const spaceY=resume?.plain ? Infinity : map.spaceY ?? Infinity; // 이 값 이상의 발 높이에서는 우주 물리(발사 +bonus, 하강 중력 배율)가 적용된다
+    const makeLaunches=base=>{
+      const list=[{velocity:base,minimumTicks:1}];
+      const full=base+chargeBonus(36,2,map.mode);
+      for(let ticks=1;list.at(-1).velocity<full;ticks++){
+        const velocity=base+chargeBonus(36,ticks*dt,map.mode);
+        if(velocity!==list.at(-1).velocity)list.push({velocity,minimumTicks:ticks});
+      }
+      if(resume?.basicOnly)list.length=1; // 조각 단독 검사용: 충전 점프 없이 기본 점프만으로 통과하는지 본다.
+      return list;
+    };
+    const launchSets={plain:makeLaunches(normal),suit:makeLaunches(normal+RULES.spaceJumpBonus)};
+    let launchBase=normal, fall=gravity; // 지금 검사 중인 층의 기본 발사 속도와 내려올 때의 중력(우주 층에서만 달라진다)
     function columns(from,to) {
       const occupied=[];
       for(let l=Math.max(0,levelAtY(map,from));l<=levelAtY(map,to);l++){
@@ -362,18 +377,39 @@
       }
       return occupied.sort((a,b)=>a[0]-b[0]);
     }
+    // 정점이 우주 경계 위로 올라가는 점프의 착지 틱: Rapier의 한 틱(3개 하위 단계, 속도 갱신 뒤 위치 이동)을 그대로 따라 한다.
+    // 중력은 틱 시작 시점의 높이·속도로 정한다(코어 step과 같다). 반환은 높이가 catch 이하가 되는 첫 틱.
+    function simulateFlightTicks(low,velocity,catchHeight) {
+      let y=0,vy=velocity;
+      for(let tick=1;tick<400;tick++){
+        const g=gravity*gravityScale(low+y>=spaceY-1e-6,vy), sub=dt/3;
+        for(let k=0;k<3;k++){vy-=g*sub;y+=vy*sub;}
+        if(vy<0 && y<=catchHeight)return tick;
+      }
+      return 400;
+    }
+    // 정점(절대 높이 apex)에서 catch 높이까지 내려오는 시간. 경계(spaceY) 이상 구간은 spaceFallGravity배 중력, 그 아래는 일반 중력이다.
+    function descentSeconds(apex,catchAbs) {
+      const gSpace=gravity*RULES.spaceFallGravity, loss=gSpace*dt/6;
+      const upper=apex-Math.max(catchAbs,spaceY-1e-6);
+      if(upper<=0)return (Math.sqrt((gravity*dt/6)**2+2*gravity*(apex-catchAbs))-gravity*dt/6)/gravity;
+      const t1=(Math.sqrt(loss**2+2*gSpace*upper)-loss)/gSpace;
+      if(catchAbs>=spaceY-1e-6)return t1;
+      const v1=Math.sqrt(2*gSpace*upper), lower=spaceY-1e-6-catchAbs;
+      return t1+(Math.sqrt(v1**2+2*gravity*lower)-v1)/gravity;
+    }
     function fallAfterBump(effective,ceiling,landing) {
       const up=(effective-Math.sqrt(effective**2-2*gravity*ceiling))/gravity;
-      const loss=gravity*dt/6;
-      const down=(Math.sqrt(loss**2+2*gravity*(ceiling-landing-.018))-loss)/gravity;
+      const loss=fall*dt/6;
+      const down=(Math.sqrt(loss**2+2*fall*(ceiling-landing-.018))-loss)/fall;
       return Math.ceil(up/dt)+Math.ceil(down/dt);
     }
     function departure(arrived,distance,minimumTicks,velocity) {
       const walkingTicks=Math.ceil(travelSeconds(distance)/dt)+1;
       let contactTicks=Math.max(walkingTicks,minimumTicks);
-      if(velocity>normal)contactTicks=Math.max(contactTicks,Math.floor(35/dt)+1-arrived);
+      if(velocity>launchBase)contactTicks=Math.max(contactTicks,Math.floor(35/dt)+1-arrived);
       const launchTick=arrived+contactTicks;
-      const actual=normal+chargeBonus(launchTick*dt,contactTicks*dt,map.mode);
+      const actual=launchBase+chargeBonus(launchTick*dt,contactTicks*dt,map.mode);
       return Math.abs(actual-velocity)<1e-8 ? {walkingTicks,contactTicks,launchTick,velocity:actual} : null;
     }
     function resetUnderBeam(prev,x0,takeoff,arrived) {
@@ -389,7 +425,7 @@
       if(!closest)return null;
       const walkingTicks=Math.ceil(travelSeconds(Math.abs(x0-resetX))/dt)+1;
       const launchTick=arrived+walkingTicks;
-      const velocity=normal+chargeBonus(launchTick*dt,walkingTicks*dt,map.mode);
+      const velocity=launchBase+chargeBonus(launchTick*dt,walkingTicks*dt,map.mode);
       const effective=velocity-gravity*dt/6;
       const height=closest.y-closest.h/2-2*halfHeight-prev.y;
       if(height<=.018 || velocity**2/(2*gravity)<=height+.1)return null;
@@ -399,7 +435,10 @@
     }
     for(let i=resume?.from||0;i<map.levels.length-1;i++){
       const prevRow=map.levels[i],low=map.levelYs[i];
-      for(const {velocity,minimumTicks} of launches){
+      const suited=low>=spaceY-1e-6;
+      launchBase=suited?normal+RULES.spaceJumpBonus:normal;
+      fall=suited?gravity*RULES.spaceFallGravity:gravity;
+      for(const {velocity,minimumTicks} of suited?launchSets.suit:launchSets.plain){
         // Rapier는 한 물리 틱을 세 하위 단계로 적분한다. 그 정점 아래에서 가장 높은 층만 착지 후보로 삼는다.
         const effective=velocity-gravity*dt/6, peak=effective**2/(2*gravity);
         const j=levelAtY(map,low+peak+.035);
@@ -407,8 +446,10 @@
         const nextRow=map.levels[j],rise=map.levelYs[j]-low;
         if(rise+.12>=peak)continue;
         const catchHeight=rise+(nextRow[0].kind==='goal'?0:.018);
-        const flight=(effective+Math.sqrt(effective**2-2*gravity*catchHeight))/gravity;
-        const flightTicks=Math.ceil(flight/dt);
+        // 정점이 우주 경계 위로 올라가면 오를 때(중력 그대로)와 내려올 때(경계 위에서만 spaceFallGravity배)를 나누어 계산한다. 경계 아래만 오가는 점프의 식은 그대로다.
+        const flight=low+peak<spaceY-1e-6 ? (effective+Math.sqrt(effective**2-2*gravity*catchHeight))/gravity :
+          effective/gravity+descentSeconds(low+peak,low+catchHeight);
+        const flightTicks=low+peak<spaceY-1e-6 ? Math.ceil(flight/dt) : simulateFlightTicks(low,velocity,catchHeight);
         const staging=nextRow.length===1 && nextRow[0].w>=18;
         const clearance=staging ? map.levelYs[j]+2*halfHeight+.06 : low+peak+2*halfHeight+.015;
         const occupied=columns(low,clearance);
@@ -489,7 +530,9 @@
     [[2.6,1.02,5.0,0],[5.2,1.23,3.3,0],[7.5,1.88,2.6,-5.3],[4.5,2.06,3.0,0],[1.1,1.53,4.4,5.9]]
   ];
 
-  function makeTerrain(seed,mode,rng,attempt) {
+  // opts: flat(우주 규칙 이전 코스), out(결과 기록용 객체: 층 루프가 끝난 난수 위치 loopEnd), spaceY·reseedAfter·reseed·loopEnd(경계 구간 재시도용: 경계는 고정하고 reseedAfter층 다음부터 난수열을 바꾼다)
+  function makeTerrain(seed,mode,rng,attempt,opts={}) {
+    const flat=Boolean(opts.flat), original=rng;
     const {floors,limit}=COURSES[mode];
     const platforms=[], levels=[], levelYs=[], barriers=[], gates=gatePlan(floors,mode,rng);
     const mirror=rng()<0.5?-1:1;
@@ -498,7 +541,10 @@
       [-4.05,1.16,3.05,'perch'],[-0.15,1.99,3.1,'perch'],[3.7,1.4,3.7,'terrace']
     ];
     let room=[],cursor=0,entrance=0,direction=1,lastX=0,y=0,previousRise=0;
+    const rises=[]; // 층별 확대 전 간격(우주 구역 간격 확대를 뒤에서 한 번에 적용하기 위해 모아 둔다)
+    let switched=false;
     for(let level=0;level<=floors;level++){
+      if(opts.reseed && !switched && level>opts.reseedAfter){switched=true;rng=opts.reseed();cursor=room.length;}
       const row=[];levels.push(row);
       const progress=Math.min(1,level/floors), end=level===floors;
       const collapseAt=end?limit+20:mode==='practice'?55+level*RULES.practiceCollapseStep:RULES.raceCollapseStart+Math.min(level,56)*RULES.raceCollapseStep+Math.max(0,level-56)*RULES.raceCollapseLateStep;
@@ -537,7 +583,7 @@
       }
       // 보통 홉 한 번에 위쪽 두 선반을 동시에 가로지르지 않도록, 낮은 단차 뒤에는 긴 단차를 놓는다.
       if(level>1)rise=Math.max(rise,2.52-previousRise);
-      previousRise=rise;
+      previousRise=rise;rises.push(rise);
       y=Math.round((y+rise)*1000)/1000;levelYs.push(y);
       if(!gates.has(level-1))lastX=pads[0].x;
       for(const pad of pads){
@@ -547,7 +593,18 @@
         platforms.push(p);row.push(p);
       }
     }
-    const map={mode,limit,retries:attempt,seed:seed>>>0,width:18,goalY:y,levelYs,meterRows:indexHeights(levelYs),platforms,levels,barriers};
+    // 우주 구역: 경계는 간격 확대 전 코스 높이의 spaceRatio배로 고정한다(확대로 경계가 바뀌는 순환 정의를 피한다). 경계 층 이상의 층에서 위로 오르는 간격만 spaceRiseScale배다.
+    // 경계 층까지 오르는 간격과 그 아래는 y 계산이 위 루프와 같아 맵이 그대로다. 난수는 쓰지 않는다.
+    const spaceY=opts.spaceY ?? y*RULES.spaceRatio;
+    if(opts.out)opts.out.loopEnd=original.state();
+    if(opts.reseed){rng=original;original.restore(opts.loopEnd);} // 철골 문 위상은 재시도 전과 같은 난수 위치에서 이어 뽑는다
+    for(let level=1;level<=floors;level++){
+      const next=Math.round((levelYs[level-1]+rises[level]*(!flat && levelYs[level-1]>=spaceY-1e-6?RULES.spaceRiseScale:1))*1000)/1000;
+      levelYs[level]=next;
+      for(const p of levels[level])p.y=next;
+    }
+    y=levelYs[floors];
+    const map={mode,limit,retries:attempt,seed:seed>>>0,width:18,goalY:y,levelYs,meterRows:indexHeights(levelYs),platforms,levels,barriers,spaceY};
     for(const [level,gate] of gates)buildGate(map,gate,level,rng);
     addShutterCrossings(map,gates);
     map.barrierRows=groupBarriers(map);
@@ -673,7 +730,7 @@
   }
 
   // 구간 한 개(lo..끝 층)의 행을 map.levels에 채운다. 실패해도 호출 쪽이 길이를 되돌린다.
-  function fillSegment(map,rng,index,state) {
+  function fillSegment(map,rng,index,state,opts={}) {
     const lo=map.levels.length, hi=SEGMENT.first+SEGMENT.step*index;
     const gates=planSegmentGates(lo,hi,index,rng), crossings=planCrossings(gates,state.lastCrossing);
     const special=new Map(), stops=[hi];
@@ -686,6 +743,7 @@
     const mirror=index===0 ? (rng()<0.5?-1:1) : 1;
     let y=lo?map.levelYs[lo-1]:0, previousRise=lo>1?y-map.levelYs[lo-2]:0, lastX=lo?map.levels[lo-1][0].x:0;
     const queue=[], units=[];
+    let switched=false;
     let lastName=map.units.at(-1)?.name ?? null, sinceRest=0, restEvery=3+(rng()<.5?1:0), afterHard=false;
     function choose(level,span,cursor) {
       // 등급 3 조각은 뒤에 쉼터/전망대(2층 이상)가 올 자리를 남겨야 한다(끝까지 차지하거나 2층 이상 남김).
@@ -725,6 +783,8 @@
     for(let level=lo;level<=hi;level++){
       const row=[];map.levels.push(row);
       const progress=Math.min(1,level/ENDLESS_DIFFICULTY_FLOORS), sp=special.get(level), end=level===hi;
+      // 우주 경계 구간의 재시도: 경계 층 다음 층부터 새 난수열로 갈아탄다(그 아래 층은 기본 시도와 같은 난수열). 이미 만든 조각 대기열은 버린다.
+      if(opts.reseed && !switched && y>=map.spaceY-1e-6){switched=true;rng=opts.reseed();queue.length=0;}
       let rise,pads;
       if(index===0 && level<opening.length){
         const [offset,step,w,role]=opening[level];
@@ -748,6 +808,7 @@
           (special.get(level-1)?.afterGate || map.levels[level-1].some(p=>p.w<=RULES.seamNarrow)))rise=RULES.seamRise;
       // 보통 홉 한 번에 위쪽 두 선반을 동시에 가로지르지 않도록, 낮은 단차 뒤에는 긴 단차를 놓는다.
       if(level>1)rise=Math.max(rise,2.52-previousRise);
+      if(!opts.flat && y>=map.spaceY-1e-6)rise*=RULES.spaceRiseScale; // 우주 구역: 경계 층 이상에서 위로 오르는 간격이 넓어진다(조각·묶음·이어 붙이기 모두 같은 규칙)
       previousRise=rise;
       y=Math.round((y+rise)*1000)/1000;map.levelYs.push(y);
       lastX=sp && !sp.gate && !end ? sp.lastX : pads[0].x;
@@ -791,22 +852,43 @@
     const state=endlessState.get(map);
     if(!state)throw Error('무한 모드 맵만 이어 붙일 수 있습니다.');
     const index=state.count, lo=map.levels.length, lengths=[map.levelYs.length,map.platforms.length,map.barriers.length];
+    const spaceStart=lo>0 && map.levelYs[lo-1]>=map.spaceY-1e-6; // 첫 간격부터 우주 구역인 구간인가
+    const restore=()=>{map.levels.length=lengths[0];map.levelYs.length=lengths[0];map.platforms.length=lengths[1];map.barriers.length=lengths[2];};
     for(let attempt=0;attempt<=SEGMENT.retries;attempt++){
-      const rng=segmentRng(attempt===SEGMENT.retries?1:map.seed,index,attempt);
-      const plan=fillSegment(map,rng,index,state);
+      const seedOf=attempt===SEGMENT.retries?1:map.seed;
+      const rng=segmentRng(seedOf,index,attempt);
+      // 경계 아래에서 시작하는 구간은 우주 규칙 이전과 똑같이(간격 확대·우주 물리 없이) 먼저 만들어 검사한다. 이 결과가 경계 아래 맵을 정한다.
+      const plan=fillSegment(map,rng,index,state,{flat:!spaceStart});
+      const flatEnd=rng.state();
       finishSegment(map,rng,lo,plan,state.crossings);
       map.meterRows=indexHeights(map.levelYs);
-      const resume={from:state.resume?.from||0,rows:state.resume?.rows,out:null};
-      if(validateMap(map,null,resume)){
+      let resume={from:state.resume?.from||0,rows:state.resume?.rows,out:null,plain:!spaceStart};
+      let ok=validateMap(map,null,resume), used=plan;
+      if(ok && !spaceStart && map.levelYs.at(-1)>=map.spaceY-1e-6){
+        // 경계를 넘는 구간: 같은 시도(경계 아래 층 동일)에 우주 규칙을 적용해 다시 만든다. 검사에 실패하면 경계 다음 층부터 난수열을 바꿔 다시 시도한다.
+        ok=false;
+        for(let variant=0;variant<=SEGMENT.retries && !ok;variant++){
+          restore();
+          const r=segmentRng(seedOf,index,attempt);
+          const reseed=variant?()=>segmentRng(seedOf,index,1000+variant):undefined;
+          const p2=fillSegment(map,r,index,state,{reseed});
+          r.restore(flatEnd); // 철골 문의 위상 등은 우주 규칙 이전과 같은 난수 위치에서 이어 뽑는다
+          finishSegment(map,r,lo,p2,state.crossings);
+          map.meterRows=indexHeights(map.levelYs);
+          resume={from:state.resume?.from||0,rows:state.resume?.rows,out:null};
+          ok=validateMap(map,null,resume);
+          used=p2;
+        }
+      }
+      if(ok){
         map.goalY=map.levelYs.at(-1);
         map.barrierRows=groupBarriers(map);
-        map.units.push(...plan.units);
+        map.units.push(...used.units);
         state.count++;state.resume=resume.out;state.retries.push(attempt);
-        if(plan.crossings.length){state.lastCrossing=plan.crossings.at(-1).level;state.crossings+=plan.crossings.length;}
+        if(used.crossings.length){state.lastCrossing=used.crossings.at(-1).level;state.crossings+=used.crossings.length;}
         return map.levels.length-1;
       }
-      map.levels.length=lengths[0];map.levelYs.length=lengths[0];
-      map.platforms.length=lengths[1];map.barriers.length=lengths[2];
+      restore();
     }
     map.meterRows=indexHeights(map.levelYs);
     throw Error('무한 모드 구간의 통과 경로를 검사하지 못했습니다.');
@@ -836,8 +918,18 @@
     let rng=random(seed);
     for(let attempt=0;attempt<=16;attempt++){
       if(attempt===16)rng=random(1);
-      const map=makeTerrain(seed,mode,rng,attempt);
-      if(validateMap(map))return map;
+      // 우주 규칙 이전과 같은 코스(간격 확대·우주 물리 없음)가 먼저 통과해야 시도 번호가 정해진다 — 경계 아래 코스는 그 시도의 것과 같다.
+      const start=rng.state(), out={};
+      const flatMap=makeTerrain(seed,mode,rng,attempt,{flat:true,out});
+      if(!validateMap(flatMap,null,{plain:true}))continue;
+      const end=rng.state(), boundary=flatMap.levelYs.findIndex(v=>v>=flatMap.spaceY-1e-6);
+      // 우주 규칙을 적용한 코스가 통과하지 못하면 경계 층 다음부터 난수열을 바꿔 다시 만든다(경계 아래 코스는 그대로).
+      for(let variant=0;variant<=16;variant++){
+        rng.restore(start);
+        const map=makeTerrain(seed,mode,rng,attempt,variant ? {spaceY:flatMap.spaceY,reseedAfter:boundary,loopEnd:out.loopEnd,reseed:()=>segmentRng(seed,attempt,1000+variant)} : {});
+        if(validateMap(map))return map;
+      }
+      rng.restore(end);
     }
     throw Error('기본 코스의 통과 경로를 검사하지 못했습니다.');
   }
@@ -876,15 +968,33 @@
     return active ? Math.sqrt(v*v + 2*RULES.gravity*RULES.cheerRise) : v;
   }
 
+  // 우주 물리 적용 판정의 단일 기준: 발 높이(feet)가 우주 경계(map.spaceY) 이상이다. 장비(외형)는 한 번 착용하면 유지되지만 물리는 현재 위치로만 정한다.
+  // 방장 step·참가자 예측·경로 검사가 같은 기준(오차 1e-6)을 쓴다. 경계가 없는 맵(검사용 가짜 맵 등)은 항상 false.
+  function inSpace(map, feet) {
+    return map?.spaceY != null && feet >= map.spaceY - 1e-6;
+  }
+
+  // 발사 속도: (기본 점프 또는 도약 사탕 속도) + 우주 가산(이륙 발판이 경계 이상) → 충전 → 힘내요 순이다. 방장 step과 참가자 예측이 함께 쓴다.
+  // o = {spring(사탕 중이면 true), springJump, time, contactTime, mode, space(이륙 위치가 우주인가), cheer}
+  function launchSpeed(o) {
+    const base = (o.spring ? o.springJump : RULES.jump) + (o.space ? RULES.spaceJumpBonus : 0);
+    return cheerSpeed(base + chargeBonus(o.time, o.contactTime, o.mode), o.cheer);
+  }
+
+  // 이번 틱의 수직 중력 배율: 현재 우주에 있고 내려오는 중(vy<0)일 때만 spaceFallGravity, 아니면 1. 방장은 Rapier 중력 배율로, 예측은 직접 적분에 쓴다.
+  function gravityScale(space, vy) {
+    return space && vy < 0 ? RULES.spaceFallGravity : 1;
+  }
+
   // 토끼의 발이 갑판 윗면을 하강 통과한 시점에 수평으로도 디뎌야 한다.
-  function goalLandingFraction(pad,x0,y0,x1,y1) {
+  function goalLandingFraction(pad,x0,y0,x1,y1,scale=1) {
     const top=pad.y+halfHeight;
     if(y1>=y0 || y0<top || y1>top)return Infinity;
     let before=y0;
     for(let i=1;i<=physicsSubsteps;i++){
       const t=i/physicsSubsteps;
       // 틱 양 끝점 사이에서 중력을 적용한 Rapier 하위 단계의 위치를 복원한다.
-      const after=y0+(y1-y0)*t+RULES.gravity*dt*dt*t*(1-t)/2;
+      const after=y0+(y1-y0)*t+RULES.gravity*scale*dt*dt*t*(1-t)/2; // scale: 그 틱의 중력 배율(우주 낙하 0.85)
       if(after<=top && before>=top && before>after){
         const fraction=(i-1+(before-top)/(before-after))/physicsSubsteps;
         const x=x0+(x1-x0)*fraction;
@@ -1463,6 +1573,7 @@
       this.time = ++this.tick * dt;
       if (this.endless) { this.growMap(); this.updateWeather(); }
       const weatherKind = this.endless ? this.activeWeather() : null;
+      const gravityScales = new Map(); // 이번 틱에 각 토끼에게 적용한 중력 배율(갑판 착지 위치 복원에 쓴다)
       while (this.lowest < this.lastLevel && this.map.levels[this.lowest][0].collapseAt <= this.time) this.lowest++;
       this.collapseY = this.map.levels[this.lowest][0].y;
       for (const p of this.players) {
@@ -1484,13 +1595,17 @@
         if (galeV) vx += galeV;
         let vy = p.vy;
         if (p.grounded && input.jump && !stunned) {
-          vy = this.time < p.springUntil ? p.springJump : RULES.jump;
-          vy += chargeBonus(this.time,p.contactTime,this.map.mode);
-          vy = cheerSpeed(vy, this.time < p.cheerUntil); // 기본·충전·도약 사탕을 모두 더한 뒤 마지막에 적용
+          // 기본(또는 도약 사탕) + 우주 장비 가산 → 충전 → 힘내요 순서(launchSpeed)
+          vy = launchSpeed({spring:this.time < p.springUntil, springJump:p.springJump, time:this.time, contactTime:p.contactTime,
+            mode:this.map.mode, space:inSpace(this.map,p.y-halfHeight), cheer:this.time < p.cheerUntil});
           p.contactTime = 0;
           p.grounded = false; p.platformId = null;
         }
-        this.bodies.get(p.id).setLinvel({x:vx,y:vy},true);
+        const body = this.bodies.get(p.id);
+        const scale = gravityScale(inSpace(this.map,p.y-halfHeight), vy);
+        gravityScales.set(p.id, scale);
+        body.setGravityScale(scale, true); // 현재 우주에 있고 내려올 때만 중력이 줄어든다
+        body.setLinvel({x:vx,y:vy},true);
       }
       this.world.step();
       let goal = null, first = Infinity;
@@ -1515,7 +1630,7 @@
             for (const pad of this.map.levels[level]) {
               if(this.time>=pad.collapseAt)continue;
               if(pad.kind==='goal'){
-                const fraction=goalLandingFraction(pad,oldX,oldY,p.x,p.y);
+                const fraction=goalLandingFraction(pad,oldX,oldY,p.x,p.y,gravityScales.get(p.id));
                 if(!Number.isFinite(fraction))continue;
                 p.x=oldX+(p.x-oldX)*fraction;
                 // 분율까지 같으면 앞서 입장한 참가자의 기록을 유지한다.
@@ -1584,7 +1699,7 @@
     dispose() { if (this.world) this.world.free(); this.world = null; }
   }
 
-  const api = {DT: dt, RULES,random,generateMap,extendMap,ensureMap,PIECES,ROOMS:rooms,pieceRows,validateMap,levelAtY,goalLandingFraction,platformX,solidSegments,padSupports,breakPad,tryBreak,mapWithBreaks,applyBreaks,barrierX,clipBarriers,horizontal,chargeBonus,cheerSpeed,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
+  const api = {DT: dt, RULES,random,generateMap,extendMap,ensureMap,PIECES,ROOMS:rooms,pieceRows,validateMap,levelAtY,goalLandingFraction,platformX,solidSegments,padSupports,breakPad,tryBreak,mapWithBreaks,applyBreaks,barrierX,clipBarriers,horizontal,chargeBonus,cheerSpeed,inSpace,launchSpeed,gravityScale,sideLimit,createRace:(seed,roster,mode)=>new Race(seed,roster,mode)};
   root.HopCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
