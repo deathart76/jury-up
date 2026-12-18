@@ -766,33 +766,156 @@ dialog::backdrop {
 #feed p {
   margin: 6px 0;
 }
+/* 게임 화면 위에 덧씌우는 가상 조작 패드(터치 기기 전용). */
 #touch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 12px 0;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
-#touch button {
+#game:not(.touch-ui) #touch {
+  display: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.stick-zone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  pointer-events: auto;
   touch-action: none;
-  border: 1px solid #dfced8;
-  border-radius: 13px;
-  height: 46px;
-  min-width: 64px;
-  background: #fff4fa;
-  color: #78485e;
 }
-#touch .direction {
+.stick-base {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  border: 2px solid #c84e7aa6;
+  background: #fff4fa73;
+  opacity: 0.45;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.stick-base::before {
+  content: '◀  ▶';
+  position: absolute;
+  font-size: 11px;
+  color: #a93a65;
+  letter-spacing: 0;
+  white-space: pre;
+  opacity: 0.8;
+}
+.stick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #c84e7ad9;
+  border: 2px solid #fff;
+}
+#touch.stick-active .stick-base {
+  opacity: 0.85;
+}
+#touch.stick-active .stick-base::before {
+  content: none;
+}
+.pad {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
   display: flex;
-  gap: 8px;
-}
-#touch .jump {
-  padding: 0 23px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #c84e7a73;
   color: #fff;
-  background: #c84e7a;
+  font-size: 13px;
+  font-weight: 850;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px #5b1d37;
+  pointer-events: auto;
+  touch-action: none;
+  opacity: 0.45;
+  transition: transform 0.08s, opacity 0.08s, background 0.08s;
+}
+.pad .icon {
+  width: 24px;
+  height: 24px;
+}
+.pad-jump {
+  width: 80px;
+  height: 80px;
+}
+/* 던지기는 탈락 후에만 나타나 점프 버튼 자리를 쓴다. */
+.pad-throw {
+  width: 76px;
+  height: 76px;
+  font-size: 11px;
+  background: #7d5bb273;
+  padding: 4px;
+}
+.pad-throw .icon {
+  width: 20px;
+  height: 20px;
+}
+.pad.pressed,
+.pad:active:not(:disabled) {
+  opacity: 0.9;
+  transform: scale(0.9);
+  background: #a93a65d9;
+}
+.pad-throw:active:not(:disabled) {
+  background: #5d3d91d9;
+}
+.pad:disabled {
+  opacity: 0.3;
+}
+/* 터치 기기에서는 가상 패드와 겹치는 왼쪽 아래 상태 표시를 위로 올린다. */
+#game.touch-ui #springStatus,
+#game.touch-ui #cheerStatus {
+  bottom: auto;
+  top: 40px;
+}
+#game.touch-ui #springStatus:not(:empty) + #cheerStatus {
+  top: 82px;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* 가로 화면에서 조작 패드가 첫 화면 안에 들어오도록 게임 화면 높이를 맞춘다. */
+  #game.touch-ui .viewport {
+    height: clamp(175px, calc(100dvh - 160px), 63dvh);
+  }
+  .stick-base {
+    width: 92px;
+    height: 92px;
+  }
+  .stick-knob {
+    width: 40px;
+    height: 40px;
+  }
+  .pad-jump {
+    width: 76px;
+    height: 76px;
+  }
 }
 .game-footer {
   justify-content: space-between;
@@ -1117,12 +1240,6 @@ dialog::backdrop {
   }
   #feed p:not(:first-child) {
     display: none;
-  }
-  #touch {
-    margin: 7px 0;
-  }
-  #touch button {
-    height: 45px;
   }
   .race-head h1 {
     font-size: 16px;

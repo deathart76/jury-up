@@ -107,19 +107,57 @@ async function main() {
     await page.waitForFunction(()=>window.observedRace?.tick>=2 && document.querySelector('#scene canvas') && document.querySelectorAll('#rank li').length===1);
     const practice = await layout();
     const cdp = await ctx.newCDPSession(page);
-    const points = await page.evaluate(()=>['right','jump'].map((name,i)=>{
-      const rect=document.querySelector('[data-control="'+name+'"]').getBoundingClientRect();
-      if(rect.width===0)throw Error('터치 검사 전 경기 종료 · '+observedRace.time.toFixed(1)+'초');
-      return {x:rect.x+rect.width/2,y:rect.y+rect.height/2,id:i+1};
-    }));
-    // 두 실제 터치 포인터를 동시에 눌러 움직이면서 점프하는 동작을 검증한다.
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
-    try { await page.waitForFunction(()=>inputTravel.dx>.25 && inputTravel.dy>.35,undefined,{polling:75,timeout:18000}); }
-    catch(error) {
-      const detail=await page.evaluate(()=>({time:observedRace.time,phase:observedRace.phase,travel:inputTravel}));
-      throw Error('동시 터치 후 이동·점프를 확인하지 못했습니다. '+JSON.stringify(detail),{cause:error});
-    }
-    finally { await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); }
+    const rectOf = selector => page.evaluate(selector=>{
+      const r=document.querySelector(selector).getBoundingClientRect();
+      if(r.width===0)throw Error('조작 요소가 보이지 않습니다: '+selector+' · '+observedRace.time.toFixed(1)+'초');
+      return {x:r.x,y:r.y,width:r.width,height:r.height};
+    },selector);
+    const pos = () => page.evaluate(()=>({x:observedRace.players[0].x,y:observedRace.players[0].y}));
+    const controlLayout = () => page.evaluate(()=>{
+      const inside=selector=>{
+        const b=document.querySelector(selector).getBoundingClientRect();
+        return b.width>0 && b.height>0 && b.left>=-.5 && b.right<=innerWidth+.5 && b.top>=-.5 && b.bottom<=innerHeight+.5;
+      };
+      const viewport=document.querySelector('.viewport').getBoundingClientRect(), jump=document.querySelector('[data-control="jump"]').getBoundingClientRect();
+      return {width:innerWidth,height:innerHeight,stickZone:inside('#stickZone'),stickBase:inside('#stickBase'),jump:inside('[data-control="jump"]'),
+        jumpInsideViewport:jump.left>=viewport.left && jump.right<=viewport.right && jump.top>=viewport.top && jump.bottom<=viewport.bottom,
+        scrollWidth:document.documentElement.scrollWidth,hint:document.querySelector('#controlHint').textContent};
+    });
+    // (d) 세로·가로 화면에서 조이스틱 구역·받침·점프 버튼이 화면과 게임 화면 안에 있는지 본다.
+    const portraitControls = await controlLayout();
+    await page.setViewportSize({width:844,height:390});
+    await page.waitForTimeout(400);
+    const landscapeControls = await controlLayout();
+    await capture('mobile-landscape-controls');
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForTimeout(400);
+    await capture('mobile-portrait-controls');
+    const touch = (type,touchPoints) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+    const zone = await rectOf('#stickZone'), jumpRect = await rectOf('[data-control="jump"]');
+    const start = {x:zone.x+zone.width*.35,y:zone.y+zone.height*.55,id:1};
+    const jumpPoint = {x:jumpRect.x+jumpRect.width/2,y:jumpRect.y+jumpRect.height/2,id:2};
+    // (a) 조이스틱 구역을 누르고 오른쪽으로 끌면 토끼가 오른쪽으로 이동한다.
+    const before = await pos();
+    await touch('touchStart',[start]);
+    await touch('touchMove',[{...start,x:start.x+55}]);
+    try { await page.waitForFunction(x=>observedRace.players[0].x-x>.5,before.x,{polling:75,timeout:12000}); }
+    catch(error) { throw Error('조이스틱 드래그 후 오른쪽 이동을 확인하지 못했습니다. '+JSON.stringify(await pos()),{cause:error}); }
+    const stickActive = await page.evaluate(()=>({active:document.querySelector('#touch').classList.contains('stick-active'),knob:document.querySelector('#stickKnob').style.transform}));
+    await capture('mobile-stick-drag');
+    // (b) 끌던 손을 떼면 멈추고 받침이 기본 위치로 돌아온다.
+    await touch('touchEnd',[]);
+    await page.waitForTimeout(700);
+    const stopA = await pos();
+    await page.waitForTimeout(600);
+    const stopB = await pos(), drift = Math.abs(stopB.x-stopA.x);
+    const released = await page.evaluate(()=>({active:document.querySelector('#touch').classList.contains('stick-active'),knob:document.querySelector('#stickKnob').style.transform,baseLeft:document.querySelector('#stickBase').style.left}));
+    // (c) 조이스틱을 누른 채 점프 버튼을 함께 누르면 점프한다(동시 터치).
+    const before2 = await pos();
+    await touch('touchStart',[start,jumpPoint]);
+    await touch('touchMove',[{...start,x:start.x+55},jumpPoint]);
+    try { await page.waitForFunction(y=>observedRace.players[0].y-y>.35,before2.y,{polling:50,timeout:12000}); }
+    catch(error) { throw Error('조이스틱과 점프 동시 터치 후 점프를 확인하지 못했습니다. '+JSON.stringify(await pos()),{cause:error}); }
+    finally { await touch('touchEnd',[]); }
     const {dx:moveX,dy:jumpedHeight} = await page.evaluate(()=>inputTravel);
     const course = await page.evaluate(()=>window.mobileCourse);
     await capture('mobile-practice');
@@ -147,6 +185,14 @@ async function main() {
     const spectator = await layout();
     await capture('mobile-eight-rabbits');
     await ctx.close();
+    // 마우스·키보드만 있는 데스크톱에서는 가상 패드를 숨기고 키보드 안내를 유지한다.
+    const mouseOnly=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1});
+    const plain=new URL(url);plain.search='';
+    await mouseOnly.goto(plain.toString());
+    await mouseOnly.locator('#practice').click();
+    await mouseOnly.waitForSelector('#scene canvas');
+    const desktopPadHidden=await mouseOnly.evaluate(()=>({touchVisible:document.querySelector('#touch').getBoundingClientRect().width>0,hint:document.querySelector('#controlHint').textContent}));
+    await mouseOnly.close();
     const desktop=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1});
     desktop.on('pageerror',e=>errors.push(e.message));
     desktop.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
@@ -178,11 +224,15 @@ async function main() {
       await capture(style==='long'?'desktop-long-names':'desktop-winner-layout',desktop);
     }
     const result = {browser:await browser.version(), mobileEmulation:true, course, practice, eightPlayerLayoutFixture:fullPlayer, eightBotSpectator:spectator,desktop1280ResultNames:desktopResults,
-      touchMovedMeters:Number(moveX.toFixed(3)),touchJumpMeters:Number(jumpedHeight.toFixed(3)), playedCues, consoleErrors:errors};
+      touchMovedMeters:Number(moveX.toFixed(3)),touchJumpMeters:Number(jumpedHeight.toFixed(3)),portraitControls,landscapeControls,stickActive,released,releaseDriftMeters:Number(drift.toFixed(3)),desktopPadHidden, playedCues, consoleErrors:errors};
     const output = JSON.stringify(result,null,2)+'\n';
     if(process.argv[2])writeFileSync(process.argv[2],output);
     console.log(output);
-    if([practice,fullPlayer,spectator].some(v=>v.scrollWidth!==390||!v.canvasVisible||!v.allRanksVisible)||
+    if(!portraitControls.stickZone||!portraitControls.stickBase||!portraitControls.jump||!portraitControls.jumpInsideViewport||
+       !landscapeControls.stickZone||!landscapeControls.stickBase||!landscapeControls.jump||!landscapeControls.jumpInsideViewport||
+       !stickActive.active||released.active||released.knob||released.baseLeft||drift>.15||
+       desktopPadHidden.touchVisible||!desktopPadHidden.hint.includes('Space')||!portraitControls.hint.includes('조이스틱')||
+       [practice,fullPlayer,spectator].some(v=>v.scrollWidth!==390||!v.canvasVisible||!v.allRanksVisible)||
        !practice.touchButtonsVisible||!fullPlayer.touchButtonsVisible||spectator.touchButtonsVisible||
        practice.course.mode!=='practice'||practice.course.limit!==150||practice.remainingSeconds>150||
        spectator.course.mode!=='race'||spectator.course.limit!==300||spectator.remainingSeconds>300||errors.length||

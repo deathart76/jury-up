@@ -139,6 +139,19 @@
             <i data-icon="flag"></i>
             <div id="mapDots"></div>
           </div>
+          <div id="touch">
+            <div class="stick-zone" id="stickZone" data-control="stick" aria-hidden="true">
+              <div class="stick-base" id="stickBase"><div class="stick-knob" id="stickKnob"></div></div>
+            </div>
+            <div class="direction sr-only" role="group" aria-label="이동">
+              <button type="button" data-sr-move="left" aria-label="왼쪽"></button
+              ><button type="button" data-sr-move="right" aria-label="오른쪽"></button>
+            </div>
+            <button class="pad pad-jump jump" data-control="jump" aria-label="점프"><i data-icon="up"></i><span>점프</span></button
+            ><button id="throw" class="pad pad-throw hidden">
+              <i data-icon="spark"></i><span id="throwText">던지기</span>
+            </button>
+          </div>
           <div id="result" class="result hidden" role="status">
             <div>
               <img id="winnerRibbon" src="assets/winner.svg" alt="" />
@@ -160,16 +173,6 @@
           <ol id="rank"></ol>
           <div id="feed" aria-label="레이스 소식"></div>
         </aside>
-      </div>
-      <div id="touch">
-        <div class="direction">
-          <button data-control="left" aria-label="왼쪽"><i data-icon="left"></i></button
-          ><button data-control="right" aria-label="오른쪽"><i data-icon="right"></i></button>
-        </div>
-        <button class="jump" data-control="jump"><i data-icon="up"></i> 점프</button
-        ><button id="throw" class="jump hidden">
-          <i data-icon="spark"></i> <span id="throwText">던지기</span>
-        </button>
       </div>
       <div class="game-footer">
         <span id="controlHint">← → 이동 · Space 점프</span><button id="exitRace">레이스 나가기</button>

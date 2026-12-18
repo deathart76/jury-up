@@ -8,6 +8,10 @@
   );
   const keys = new Set(),
     pointers = new Map();
+  // 가상 조이스틱 상태: 손가락 하나(id)와 현재 방향(dir: -1|0|1)만 기억한다.
+  const stick = { id: null, dir: 0, cx: 0, cy: 0 };
+  const STICK_DEAD = 12,
+    STICK_RADIUS = 28;
   let race = null,
     bots = null,
     view = null,
@@ -25,6 +29,7 @@
     spaceNoticed = false,
     jumpTap = false,
     throwTap = false,
+    touchSeen = false,
     net = null,
     room = null,
     finalTime = 0;
@@ -155,6 +160,17 @@
     keys.clear();
     pointers.clear();
     jumpTap = throwTap = false;
+    stickUi(false);
+    for (const b of document.querySelectorAll('.pad.pressed')) b.classList.remove('pressed');
+  }
+  // 조이스틱 받침·손잡이를 기본 위치(왼쪽 아래)로 되돌리거나 활성 상태로 만든다.
+  function stickUi(active) {
+    stick.id = active ? stick.id : null;
+    stick.dir = 0;
+    el('touch').classList.toggle('stick-active', active);
+    const base = el('stickBase');
+    if (!active) base.style.left = base.style.top = base.style.bottom = '';
+    el('stickKnob').style.transform = '';
   }
   function stop(keepView = false) {
     clearInterval(backgroundClock);
@@ -243,13 +259,21 @@
     resetControls();
     transmit();
   });
-  for (const b of document.querySelectorAll('[data-control]')) {
+  for (const b of document.querySelectorAll('[data-control="jump"],[data-sr-move]')) {
+    const value = b.dataset.srMove || 'jump';
     b.onpointerdown = (e) => {
       if (!allowed()) return;
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, b.dataset.control);
-      if (b.dataset.control === 'jump') jumpTap = true;
+      pointers.set(e.pointerId, value);
+      b.classList.add('pressed');
+      if (value === 'jump') {
+        jumpTap = true;
+        // 진동을 지원하지 않는 기기에서는 조용히 건너뛴다.
+        try {
+          navigator.vibrate?.(10);
+        } catch {}
+      }
       transmit();
     };
     b.onpointerup =
@@ -257,9 +281,81 @@
       b.onlostpointercapture =
         (e) => {
           pointers.delete(e.pointerId);
+          b.classList.remove('pressed');
           transmit();
         };
+    // 스크린리더 등 보조 기술이 누르면 포인터 없이 click만 오므로 짧게 한 번 움직인다.
+    if (b.dataset.srMove)
+      b.onclick = (e) => {
+        if (e.detail !== 0 || !allowed()) return;
+        keys.add(value);
+        transmit();
+        setTimeout(() => {
+          keys.delete(value);
+          transmit();
+        }, 220);
+      };
   }
+  // 터치 기기 판별: 거친 포인터이거나 터치 입력이 한 번이라도 들어오면 가상 패드를 켠다.
+  const coarse = matchMedia('(pointer: coarse)');
+  const touchHint = '왼쪽 조이스틱으로 이동 · 오른쪽 버튼으로 점프';
+  function syncTouchUi() {
+    const on = coarse.matches || touchSeen;
+    el('game').classList.toggle('touch-ui', on);
+    if (!el('touch').classList.contains('hidden'))
+      el('controlHint').textContent = on ? touchHint : '← → 이동 · Space 점프';
+  }
+  coarse.addEventListener?.('change', syncTouchUi);
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType !== 'touch' || touchSeen) return;
+      touchSeen = true;
+      syncTouchUi();
+    },
+    true,
+  );
+  el('touch').addEventListener('contextmenu', (e) => e.preventDefault());
+  function releaseStick(e) {
+    if (stick.id === null || e.pointerId !== stick.id) return;
+    pointers.delete(stick.id);
+    stickUi(false);
+    transmit();
+  }
+  const zone = el('stickZone');
+  zone.onpointerdown = (e) => {
+    if (!allowed() || stick.id !== null) return;
+    e.preventDefault();
+    zone.setPointerCapture(e.pointerId);
+    const box = zone.getBoundingClientRect(),
+      half = el('stickBase').offsetWidth / 2;
+    // 받침이 구역 밖으로 나가지 않게 중심을 보정한다.
+    const x = Math.min(Math.max(e.clientX - box.left, half), box.width - half),
+      y = Math.min(Math.max(e.clientY - box.top, half), box.height - half);
+    stick.id = e.pointerId;
+    stick.dir = 0;
+    stick.cx = box.left + x;
+    stick.cy = box.top + y;
+    const base = el('stickBase');
+    base.style.left = x - half + 'px';
+    base.style.top = y - half + 'px';
+    base.style.bottom = 'auto';
+    el('touch').classList.add('stick-active');
+    zone.onpointermove(e);
+  };
+  zone.onpointermove = (e) => {
+    if (e.pointerId !== stick.id) return;
+    const dx = e.clientX - stick.cx;
+    // 세로 변위는 무시하고 가로로만 손잡이를 받침 반경 안에서 움직인다.
+    el('stickKnob').style.transform = 'translateX(' + Math.max(-STICK_RADIUS, Math.min(STICK_RADIUS, dx)) + 'px)';
+    const dir = Math.abs(dx) <= STICK_DEAD ? 0 : dx < 0 ? -1 : 1;
+    if (dir === stick.dir) return;
+    stick.dir = dir;
+    if (dir) pointers.set(stick.id, dir < 0 ? 'left' : 'right');
+    else pointers.delete(stick.id);
+    transmit();
+  };
+  zone.onpointerup = zone.onpointercancel = zone.onlostpointercapture = releaseStick;
   el('throw').onclick = () => {
     if (allowed()) {
       throwTap = true;
@@ -421,6 +517,11 @@
       const out = !mine.alive;
       show(el('throw'), out);
       show(document.querySelector('.direction'), !out);
+      show(el('stickZone'), !out);
+      if (out && stick.id !== null) {
+        pointers.delete(stick.id);
+        stickUi(false);
+      }
       show(document.querySelector('.jump[data-control]'), !out);
       const wait = Math.max(0, mine.throwAt - s.time);
       el('throw').disabled = wait > 0 || s.phase === 'finished';
@@ -580,6 +681,7 @@
     show(el('result'), false);
     el('feed').replaceChildren();
     show(el('touch'), !!id);
+    syncTouchUi();
     el('modeName').textContent =
       gameMode === 'endless'
         ? mode === 'practice' ? '무한 도전' : { spectator: '관전', host: '방장', guest: '플레이어' }[mode] + ' · 무한 모드'
@@ -594,7 +696,9 @@
     show(el('weatherBanner'), false);
     el('mapDots').classList.remove('no-space');
     el('cameraTag').textContent = mode === 'spectator' || mode === 'demo' ? '자동 관전' : '내 토끼';
-    el('controlHint').textContent = id ? '← → 이동 · Space 점프' : '선두와 위험한 토끼를 번갈아 보여줘요.';
+    el('controlHint').textContent = id
+      ? coarse.matches || touchSeen ? touchHint : '← → 이동 · Space 점프'
+      : '선두와 위험한 토끼를 번갈아 보여줘요.';
     if (!(await ready)) {
       if (generation === round)
         home('물리 엔진을 불러오지 못했어요. vendor 폴더를 확인하고 다시 열어 주세요.');
