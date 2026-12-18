@@ -165,7 +165,7 @@
             </div>
           </div>
         </div>
-        <aside class="score">
+        <aside class="score" id="score">
           <div class="section-title">
             <i data-icon="trophy"></i>
             <h2>실시간 순위</h2>
@@ -175,7 +175,9 @@
         </aside>
       </div>
       <div class="game-footer">
-        <span id="controlHint">← → 이동 · Space 점프</span><button id="exitRace">레이스 나가기</button>
+        <span id="controlHint">← → 이동 · Space 점프</span
+        ><button id="fsBtn" class="hud-btn hidden" aria-label="전체화면" title="전체화면">⛶</button
+        ><button id="exitRace"><i data-icon="close"></i><span>레이스 나가기</span></button>
       </div>
     </main>
     <dialog id="dialog">

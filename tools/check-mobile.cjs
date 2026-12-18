@@ -60,6 +60,32 @@ async function main() {
       mkdirSync(process.env.CAPTURE_DIR,{recursive:true});
       await source.screenshot({path:join(process.env.CAPTURE_DIR,name+'.png')});
     }
+    // 순위 칩이 접혀 있으면 눌러 펼친다(전체 순위 검사용).
+    async function openRank() {
+      if(!await page.locator('#score.open').count())await page.locator('#score').tap();
+      await page.waitForSelector('#score.open');
+    }
+    // 전체화면 HUD: 게임 화면 채움, 스크롤 없음, 요소가 화면 안에서 서로 겹치지 않는지 본다.
+    async function hud() {
+      return page.evaluate(()=>{
+        const box=selector=>{const n=document.querySelector(selector);if(!n)return null;const b=n.getBoundingClientRect();return b.width>0&&b.height>0?b:null;};
+        const names=['.race-clock','#score','#exitRace','#audio','#stickBase','[data-control="jump"]'];
+        if(box('#fsBtn'))names.push('#fsBtn');
+        const rects=Object.fromEntries(names.map(n=>[n,box(n)]));
+        const inside=b=>!!b&&b.left>=-.5&&b.right<=innerWidth+.5&&b.top>=-.5&&b.bottom<=innerHeight+.5;
+        const overlaps=[];
+        for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
+          const a=rects[names[i]],b=rects[names[j]];
+          if(a&&b&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)overlaps.push(names[i]+' x '+names[j]);
+        }
+        const v=document.querySelector('.viewport').getBoundingClientRect(), root=document.scrollingElement;
+        return {width:innerWidth,height:innerHeight,fillX:v.width/innerWidth,fillY:v.height/innerHeight,
+          noScroll:root.scrollWidth<=innerWidth&&root.scrollHeight<=innerHeight,
+          missing:names.filter(n=>!rects[n]),outside:names.filter(n=>rects[n]&&!inside(rects[n])),overlaps,
+          fullscreenButton:!!box('#fsBtn'),bodyPosition:getComputedStyle(document.body).position};
+      });
+    }
+    const hudOk=h=>h.fillX>=.98&&h.fillY>=.98&&h.noScroll&&!h.missing.length&&!h.outside.length&&!h.overlaps.length;
     async function layout() {
       return page.evaluate(()=>{
         const fits = node => {
@@ -124,14 +150,22 @@ async function main() {
         scrollWidth:document.documentElement.scrollWidth,hint:document.querySelector('#controlHint').textContent};
     });
     // (d) 세로·가로 화면에서 조이스틱 구역·받침·점프 버튼이 화면과 게임 화면 안에 있는지 본다.
+    const portraitHud = await hud();
     const portraitControls = await controlLayout();
     await page.setViewportSize({width:844,height:390});
     await page.waitForTimeout(400);
+    const landscapeHud = await hud();
     const landscapeControls = await controlLayout();
     await capture('mobile-landscape-controls');
+    await capture('mobile-landscape-practice');
     await page.setViewportSize({width:390,height:844});
     await page.waitForTimeout(400);
     await capture('mobile-portrait-controls');
+    await capture('mobile-portrait-practice');
+    await page.locator('#score').tap();
+    await page.waitForSelector('#score.open');
+    await capture('mobile-portrait-rank-open');
+    await page.locator('#score').tap();
     const touch = (type,touchPoints) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
     const zone = await rectOf('#stickZone'), jumpRect = await rectOf('[data-control="jump"]');
     const start = {x:zone.x+zone.width*.35,y:zone.y+zone.height*.55,id:1};
@@ -159,6 +193,26 @@ async function main() {
     catch(error) { throw Error('조이스틱과 점프 동시 터치 후 점프를 확인하지 못했습니다. '+JSON.stringify(await pos()),{cause:error}); }
     finally { await touch('touchEnd',[]); }
     const {dx:moveX,dy:jumpedHeight} = await page.evaluate(()=>inputTravel);
+    // (e) 나가기는 한 번 더 눌러야 하고, 로비로 돌아오면 스크롤 잠금이 풀린다.
+    await page.locator('#exitRace').tap();
+    const firstTapStayed = await page.locator('#game').isVisible();
+    await page.locator('#exitRace').tap();
+    await page.waitForSelector('#game',{state:'hidden'});
+    const lobbyScroll = await page.evaluate(()=>{
+      const root=document.scrollingElement, cs=getComputedStyle(document.body);
+      window.scrollTo(0,60);
+      return {bodyPosition:cs.position,overflow:getComputedStyle(document.documentElement).overflow,scrolled:window.scrollY>0||root.scrollHeight<=innerHeight};
+    });
+    await page.evaluate(()=>window.scrollTo(0,0));
+    // 무한 도전 세로 화면: 높이·층수 HUD가 다른 HUD와 겹치는지 보기 위한 검사와 스크린샷.
+    await page.locator('#endless').tap();
+    await page.waitForFunction(()=>!document.querySelector('#altitude').classList.contains('hidden')&&document.querySelector('#scene canvas'),undefined,{timeout:20000});
+    await page.waitForTimeout(800);
+    const endlessHud = await hud();
+    await capture('mobile-portrait-endless');
+    await page.locator('#exitRace').tap();
+    await page.locator('#exitRace').tap();
+    await page.waitForSelector('#game',{state:'hidden'});
     const course = await page.evaluate(()=>window.mobileCourse);
     await capture('mobile-practice');
     const playedCues=await page.evaluate(()=>[...new Set(playedCues)].sort());
@@ -171,6 +225,7 @@ async function main() {
     },longNames);
     await page.locator('#practice').tap();
     await page.waitForFunction(()=>document.querySelectorAll('#rank li').length===8);
+    await openRank();
     const fullPlayer = await layout();
     fullPlayer.names=await inspectNames(page);
     fullPlayer.avatarLabels=await page.locator('#scene span').evaluateAll((labels,names)=>
@@ -182,6 +237,7 @@ async function main() {
     url.searchParams.set('seed',String(seed));
     await page.goto(url.toString());
     await page.waitForFunction(()=>document.querySelectorAll('#rank li').length===8);
+    await openRank();
     const spectator = await layout();
     await capture('mobile-eight-rabbits');
     await ctx.close();
@@ -224,11 +280,12 @@ async function main() {
       await capture(style==='long'?'desktop-long-names':'desktop-winner-layout',desktop);
     }
     const result = {browser:await browser.version(), mobileEmulation:true, course, practice, eightPlayerLayoutFixture:fullPlayer, eightBotSpectator:spectator,desktop1280ResultNames:desktopResults,
-      touchMovedMeters:Number(moveX.toFixed(3)),touchJumpMeters:Number(jumpedHeight.toFixed(3)),portraitControls,landscapeControls,stickActive,released,releaseDriftMeters:Number(drift.toFixed(3)),desktopPadHidden, playedCues, consoleErrors:errors};
+      touchMovedMeters:Number(moveX.toFixed(3)),touchJumpMeters:Number(jumpedHeight.toFixed(3)),portraitControls,landscapeControls,portraitHud,landscapeHud,endlessHud,firstTapStayed,lobbyScroll,stickActive,released,releaseDriftMeters:Number(drift.toFixed(3)),desktopPadHidden, playedCues, consoleErrors:errors};
     const output = JSON.stringify(result,null,2)+'\n';
     if(process.argv[2])writeFileSync(process.argv[2],output);
     console.log(output);
-    if(!portraitControls.stickZone||!portraitControls.stickBase||!portraitControls.jump||!portraitControls.jumpInsideViewport||
+    if(!hudOk(portraitHud)||!hudOk(landscapeHud)||!hudOk(endlessHud)||!firstTapStayed||lobbyScroll.bodyPosition==='fixed'||lobbyScroll.overflow==='hidden'||!lobbyScroll.scrolled||
+       !portraitControls.stickZone||!portraitControls.stickBase||!portraitControls.jump||!portraitControls.jumpInsideViewport||
        !landscapeControls.stickZone||!landscapeControls.stickBase||!landscapeControls.jump||!landscapeControls.jumpInsideViewport||
        !stickActive.active||released.active||released.knob||released.baseLeft||drift>.15||
        desktopPadHidden.touchVisible||!desktopPadHidden.hint.includes('Space')||!portraitControls.hint.includes('조이스틱')||

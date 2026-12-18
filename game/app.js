@@ -119,6 +119,7 @@
       textAt(row.detail, status);
       row.detail.classList.toggle('risk', risk);
       row.li.classList.toggle('out', !p.alive);
+      row.li.classList.toggle('me', id === self);
       row.li.dataset.alive = p.alive;
       row.li.dataset.stunned = stunned;
       if (list.children[i] !== row.li) list.insertBefore(row.li, list.children[i] || null);
@@ -210,6 +211,9 @@
     if (net) net.close();
     net = room = null;
     el('dialog').close();
+    disarmExit();
+    // 전체화면이 로비·대기실을 가리지 않게 풀어 준다.
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     panel('home');
     el('notice').textContent =
       message ||
@@ -304,7 +308,38 @@
     el('game').classList.toggle('touch-ui', on);
     if (!el('touch').classList.contains('hidden'))
       el('controlHint').textContent = on ? touchHint : '← → 이동 · Space 점프';
+    // 순위 칩은 터치 전체화면에서만 눌러 펼치는 버튼으로 동작한다.
+    const score = el('score');
+    if (on) {
+      score.setAttribute('role', 'button');
+      score.tabIndex = 0;
+      score.setAttribute('aria-expanded', String(score.classList.contains('open')));
+      score.setAttribute('aria-label', '순위 펼치기·접기');
+    } else {
+      for (const name of ['role', 'tabindex', 'aria-expanded', 'aria-label']) score.removeAttribute(name);
+      score.classList.remove('open');
+    }
   }
+  function toggleScore() {
+    const score = el('score');
+    score.setAttribute('aria-expanded', String(score.classList.toggle('open')));
+  }
+  el('score').addEventListener('click', (e) => {
+    if (!el('game').classList.contains('touch-ui') || e.target.closest('button')) return;
+    toggleScore();
+  });
+  el('score').addEventListener('keydown', (e) => {
+    if (!el('game').classList.contains('touch-ui') || e.target !== el('score')) return;
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    toggleScore();
+  });
+  // 브라우저 전체화면은 지원하는 기기에서만 버튼을 보이고, 사용자 동작으로만 들어간다.
+  if (document.documentElement.requestFullscreen) show(el('fsBtn'), true);
+  el('fsBtn').onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  };
   coarse.addEventListener?.('change', syncTouchUi);
   window.addEventListener(
     'pointerdown',
@@ -681,6 +716,9 @@
     show(el('result'), false);
     el('feed').replaceChildren();
     show(el('touch'), !!id);
+    disarmExit();
+    el('score').classList.remove('open');
+    el('score').setAttribute('aria-expanded', 'false');
     syncTouchUi();
     el('modeName').textContent =
       gameMode === 'endless'
@@ -877,7 +915,22 @@
     }
     home();
   }
-  el('exitRace').onclick = exit;
+  // 터치 전체화면에서는 실수로 누르지 않게 3초 안에 한 번 더 눌러야 나간다.
+  let exitArmed = 0;
+  function disarmExit() {
+    clearTimeout(exitArmed);
+    exitArmed = 0;
+    el('exitRace').classList.remove('armed');
+  }
+  el('exitRace').onclick = () => {
+    if (!el('game').classList.contains('touch-ui') || exitArmed) {
+      disarmExit();
+      exit();
+      return;
+    }
+    el('exitRace').classList.add('armed');
+    exitArmed = setTimeout(disarmExit, 3000);
+  };
   document.querySelector('.brand').onclick = (e) => {
     e.preventDefault();
     exit();

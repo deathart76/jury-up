@@ -890,20 +890,7 @@ dialog::backdrop {
 .pad:disabled {
   opacity: 0.3;
 }
-/* 터치 기기에서는 가상 패드와 겹치는 왼쪽 아래 상태 표시를 위로 올린다. */
-#game.touch-ui #springStatus,
-#game.touch-ui #cheerStatus {
-  bottom: auto;
-  top: 40px;
-}
-#game.touch-ui #springStatus:not(:empty) + #cheerStatus {
-  top: 82px;
-}
 @media (max-height: 500px) and (orientation: landscape) {
-  /* 가로 화면에서 조작 패드가 첫 화면 안에 들어오도록 게임 화면 높이를 맞춘다. */
-  #game.touch-ui .viewport {
-    height: clamp(175px, calc(100dvh - 160px), 63dvh);
-  }
   .stick-base {
     width: 92px;
     height: 92px;
@@ -1520,4 +1507,285 @@ dialog::backdrop {
   .endless-board li {
     font-size: 12px;
   }
+}
+
+/* ===== 터치 기기 전체화면 플레이 (#game.touch-ui, 경기 화면이 보일 때만) ===== */
+html:has(#game.touch-ui:not(.hidden)),
+body:has(#game.touch-ui:not(.hidden)) {
+  overflow: hidden;
+  overscroll-behavior: none;
+  height: 100%;
+}
+body:has(#game.touch-ui:not(.hidden)) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+}
+/* 머리글은 숨기고 소리 버튼만 HUD로 쓴다. */
+body:has(#game.touch-ui:not(.hidden)) .top {
+  position: static;
+  height: 0;
+  border: 0;
+  background: none;
+}
+body:has(#game.touch-ui:not(.hidden)) .topbar,
+body:has(#game.touch-ui:not(.hidden)) .top-actions {
+  display: contents;
+}
+body:has(#game.touch-ui:not(.hidden)) .brand,
+body:has(#game.touch-ui:not(.hidden)) #help,
+body:has(#game.touch-ui:not(.hidden)) .divider {
+  display: none;
+}
+body:has(#game.touch-ui:not(.hidden)) #audio {
+  right: calc(56px + env(safe-area-inset-right));
+}
+#game:not(.touch-ui) #fsBtn,
+#game:not(.touch-ui) #exitRace i,
+#game.touch-ui #exitRace span {
+  display: none;
+}
+#game.touch-ui:not(.hidden) {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  z-index: 1;
+}
+#game.touch-ui .arena {
+  display: block;
+  height: 100%;
+}
+#game.touch-ui .viewport {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+}
+/* 위 왼쪽: 모드와 남은 시간 */
+#game.touch-ui .race-head {
+  position: absolute;
+  z-index: 2;
+  top: calc(10px + env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  margin: 0;
+  gap: 8px;
+  pointer-events: none;
+}
+#game.touch-ui .race-head h1 {
+  display: none;
+}
+#game.touch-ui .mode-tag {
+  background: #fee8f0d9;
+}
+#game.touch-ui .race-clock {
+  margin: 0;
+  padding: 3px 11px;
+  border-radius: 99px;
+  background: #fff9fcd9;
+  color: #7a3558;
+  font-size: 22px;
+  font-weight: 900;
+}
+/* 위 오른쪽: 작은 아이콘 버튼 */
+body:has(#game.touch-ui:not(.hidden)) #audio,
+#game.touch-ui .hud-btn,
+#game.touch-ui #exitRace {
+  position: fixed;
+  z-index: 3;
+  top: calc(8px + env(safe-area-inset-top));
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #e2bacb;
+  background: #fff9fce6;
+  color: #7a3558;
+  font-size: 18px;
+  text-decoration: none;
+}
+#game.touch-ui #exitRace {
+  right: calc(10px + env(safe-area-inset-right));
+}
+#game.touch-ui #fsBtn {
+  right: calc(102px + env(safe-area-inset-right));
+}
+#game.touch-ui #exitRace.armed {
+  background: #c84e7a;
+  color: #fff;
+}
+#game.touch-ui #exitRace.armed::after {
+  content: '한 번 더 누르면 나가요';
+  position: absolute;
+  top: 46px;
+  right: 0;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: #c84e7a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* 아래 안내 줄은 숨기고, 패드가 없는 관전 화면에서만 위쪽 가운데 줄에 안내를 남긴다. */
+#game.touch-ui .game-footer {
+  display: contents;
+}
+#game.touch-ui #controlHint {
+  display: none;
+}
+#game.touch-ui:has(#touch.hidden) #controlHint {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  top: calc(56px + env(safe-area-inset-top));
+  right: 54px;
+  max-width: calc(100% - 230px);
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: #fff9fcd9;
+  color: #7a3558;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}
+/* 왼쪽 열: 내 토끼 표시, 높이, 순위 칩 */
+#game.touch-ui .camera-tag {
+  top: calc(56px + env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+}
+#game.touch-ui .altitude {
+  top: calc(84px + env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+}
+#game.touch-ui .score {
+  position: fixed;
+  z-index: 2;
+  top: calc(114px + env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  width: 156px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  border: 1px solid #e2bacb;
+  background: #fffafce6;
+}
+#game.touch-ui .score.open {
+  width: min(250px, 62vw);
+  max-height: calc(100dvh - 190px);
+  overflow: auto;
+}
+#game.touch-ui .score .section-title {
+  display: none;
+}
+#game.touch-ui .score.open .section-title {
+  display: flex;
+}
+#game.touch-ui .score #rank {
+  margin: 0;
+  font-size: 11px;
+}
+#game.touch-ui .score #rank {
+  display: block;
+}
+#game.touch-ui .score #rank li {
+  padding: 1px 0;
+  grid-template-columns: 12px 10px minmax(0, 1fr) auto;
+  gap: 0 5px;
+  font-size: 11px;
+}
+#game.touch-ui .score #rank small {
+  grid-column: auto;
+  justify-self: end;
+  font-size: 10px;
+}
+#game.touch-ui .score:not(.open) #rank li:nth-child(n + 4):not(.me),
+#game.touch-ui .score:not(.open) #rank .kick,
+#game.touch-ui .score:not(.open) #rank small {
+  display: none;
+}
+#game.touch-ui .score:not(.open) #rank li {
+  grid-template-columns: 15px 12px minmax(0, 1fr);
+}
+#game.touch-ui .score:not(.open) #rank li.me span.name {
+  font-weight: 850;
+}
+#game.touch-ui #rank span.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#game.touch-ui .score.open #rank span.name {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* 오른쪽 열: 높이 막대. 가운데 오른쪽 줄: 위험·악천후·소식 */
+#game.touch-ui .minimap {
+  top: calc(56px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+}
+#game.touch-ui #danger,
+#game.touch-ui .weather-banner,
+#game.touch-ui #feed {
+  position: absolute;
+  left: auto;
+  right: calc(54px + env(safe-area-inset-right));
+  transform: none;
+  max-width: calc(100% - 230px);
+  white-space: normal;
+  text-align: right;
+}
+#game.touch-ui #danger {
+  top: calc(56px + env(safe-area-inset-top));
+}
+#game.touch-ui .weather-banner {
+  top: calc(86px + env(safe-area-inset-top));
+  white-space: nowrap;
+}
+#game.touch-ui .score #feed {
+  position: fixed;
+  z-index: 2;
+  top: calc(122px + env(safe-area-inset-top));
+  pointer-events: none;
+}
+#game.touch-ui #feed p {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: #fff9fce6;
+  color: #7a3558;
+  font-size: 12px;
+  font-weight: 700;
+  animation: feed-fade 4.5s forwards;
+}
+#game.touch-ui #feed p:not(:first-child) {
+  display: none;
+}
+@keyframes feed-fade {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* 아래 가운데: 패드 사이 빈 곳에 도약 사탕·힘내요 상태 */
+#game.touch-ui #springStatus,
+#game.touch-ui #cheerStatus {
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(170px, calc(100% - 250px));
+  white-space: normal;
+}
+#game.touch-ui #springStatus:not(:empty) + #cheerStatus {
+  top: auto;
+  bottom: calc(76px + env(safe-area-inset-bottom));
 }
