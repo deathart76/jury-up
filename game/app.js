@@ -263,6 +263,46 @@
     resetControls();
     transmit();
   });
+  // 입력이 눌린 채 남는 사고를 막는 방어책: 터치가 모두 떨어졌거나 화면 상태가 바뀌면 입력을 전부 비우고 알린다.
+  function releaseAll() {
+    resetControls();
+    transmit();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseAll();
+  });
+  window.addEventListener('pagehide', releaseAll);
+  window.addEventListener('orientationchange', releaseAll);
+  document.addEventListener('fullscreenchange', releaseAll);
+  // 화면에 닿은 손가락이 하나도 없으면 포인터 이벤트를 놓쳤더라도 터치 입력을 비운다.
+  function releaseTouches() {
+    if (!pointers.size && stick.id === null) return;
+    pointers.clear();
+    stickUi(false);
+    for (const b of document.querySelectorAll('.pad.pressed')) b.classList.remove('pressed');
+    transmit();
+  }
+  for (const type of ['touchend', 'touchcancel'])
+    window.addEventListener(
+      type,
+      (e) => {
+        if (e.touches.length === 0) releaseTouches();
+      },
+      true,
+    );
+  // 요소의 포인터 이벤트를 놓쳐도 window까지 올라온 pointerup/cancel로 해당 포인터를 정리한다.
+  for (const type of ['pointerup', 'pointercancel'])
+    window.addEventListener(
+      type,
+      (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.delete(e.pointerId);
+        if (e.pointerId === stick.id) stickUi(false);
+        for (const b of document.querySelectorAll('.pad.pressed')) b.classList.remove('pressed');
+        transmit();
+      },
+      true,
+    );
   for (const b of document.querySelectorAll('[data-control="jump"],[data-sr-move]')) {
     const value = b.dataset.srMove || 'jump';
     b.onpointerdown = (e) => {
@@ -553,6 +593,12 @@
       show(el('throw'), out);
       show(document.querySelector('.direction'), !out);
       show(el('stickZone'), !out);
+      if (out) {
+        // 점프 버튼이 숨겨지면 브라우저가 pointerup을 주지 않을 수 있어 눌림을 직접 해제한다.
+        for (const [id, v] of pointers) if (v === 'jump') pointers.delete(id);
+        el('jumpBtn')?.classList.remove('pressed');
+        jumpTap = false;
+      }
       if (out && stick.id !== null) {
         pointers.delete(stick.id);
         stickUi(false);
@@ -627,7 +673,14 @@
     const budgetEnd = performance.now() + 8;
     while (race.tick < tick && race.phase === 'racing') {
       const controls = bots ? bots.inputs(race) : {};
-      for (const [id, v] of networkInputs) controls[id] = v;
+      // 참가자 입력이 0.6초 넘게 끊기면(백그라운드·연결 문제) 마지막 점프·이동 유지를 풀어 입력이 눌린 채 남지 않게 한다.
+      for (const [id, v] of networkInputs) {
+        if ((v.heldJump || v.move) && performance.now() - v.at > 600) {
+          v.heldJump = v.jump = v.jumpEdge = false;
+          v.move = 0;
+        }
+        controls[id] = v;
+      }
       const local = race.players.find((p) => p.id === self);
       const grounded = local?.grounded;
       if (local) controls[self] = input();
@@ -839,6 +892,7 @@
         const old = networkInputs.get(id);
         const jumpEdge = !!old?.jumpEdge || (v.jump && !old?.heldJump);
         networkInputs.set(id, {
+          at: performance.now(),
           move: v.move,
           jump: v.jump || jumpEdge,
           jumpEdge,
