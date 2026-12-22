@@ -214,6 +214,8 @@ node tools/check-visuals.cjs tools/visual-results.json
 
 `check-room`은 첫 인자를 결과 JSON 경로로 쓰므로 `--kick`·`--hide-code`·`--exit-only` 같은 플래그를 첫 인자로 주지 마세요. 그 이름의 파일이 만들어지고 검사가 실패합니다. `--kick`은 방장의 참가자 내보내기와 같은 기기의 재입장 차단을, `--hide-code`는 세 화면에서 코드가 가려지고 복사는 실제 코드를 넣는지를 확인하며, 스크린샷 폴더는 선택 인자입니다. `check-endless-room`은 무한 모드 방 경기를 시간을 당긴 테스트 전용 훅으로 검사하고 `--shots <폴더>`로 장면을 저장하며 `--only room|shots`로 한쪽만 실행합니다.
 
+`core`·`game`·`vendor`의 스크립트나 스타일시트를 고쳤으면 커밋하기 전에 `node tools/stamp-version.cjs`를 실행합니다. `index.html`과 `guide.html`이 부르는 주소에 파일 내용의 해시(`?v=…`)를 붙여, 배포 뒤 브라우저가 보관해 둔 이전 파일을 쓰지 않게 합니다. `--check`를 붙이면 고치지 않고 맞는지만 검사합니다.
+
 공개 배포를 확인하려면 전체 커밋 SHA와 공개 주소를 지정해 `node tools/check-pages.cjs --live https://deathart76.github.io/jury-up/ <커밋_SHA>`를 실행합니다. 공개로 제공되는 게임 파일과 Git 커밋의 바이트를 비교한 뒤 Chrome에서 연습과 터치 점프를 확인합니다.
 
 ## 브라우저 실측과 미검증 항목
