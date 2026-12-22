@@ -201,8 +201,10 @@ function checkEscalation() {
       if (floor < RULES.meteorFloor) { assert.equal(volley, null, `${floor}층에서는 유성이 없어야 합니다.`); continue; }
       assert.ok(volley, `${floor}층 유성`);
       const count = Math.min(RULES.showerCountMax, RULES.showerCount + Math.floor(floor / RULES.showerCountDiv));
-      assert.equal(count, Math.min(8, 4 + Math.floor(floor / 150)), '개수 식은 min(8, 4 + floor(F/150))');
-      assert.equal(volley.length, count, `${floor}층 유성우 개수`);
+      assert.equal(count, Math.min(8, 6 + Math.floor(floor / 150)), '줄 수 식은 min(8, 6 + floor(F/150))');
+      const lanes = [...new Set(volley.map(m => m.lane))].map(lane => volley.filter(m => m.lane === lane).length);
+      assert.equal(lanes.length, count, `${floor}층 유성우 줄 수`);
+      assert.ok(lanes.every(n => n >= 1 && n <= RULES.showerTrainMax), '한 줄에 1~3개');
       assert.equal(new Set(volley.map(m => m.born)).size, 1);
       assert.ok(Math.abs(Math.min(...volley.map(m => m.activeAt - m.born)) - RULES.showerWarn) < 1e-9, '첫 유성은 0.7초 예고');
       const base = Math.max(2.4, 8.0 - floor / 70), wait = r.nextMeteor - volley[0].born;
@@ -220,13 +222,13 @@ function checkEscalation() {
         r.step(idle);
         r.brains.forEach(b => { b.nextBolt = Infinity; });
         const meteors = r.hazards.filter(h => h.kind === 'meteor');
-        if (meteors.length) return meteors.map(({ startX, startY, targetX, targetY, activeAt }) => [startX, startY, targetX, targetY, activeAt]);
+        if (meteors.length) return meteors.map(({ lane, startX, startY, targetX, targetY, activeAt }) => [lane, startX, startY, targetX, targetY, activeAt]);
       }
     } finally { r.dispose(); }
     return null;
   };
   const left = showerOf(-6), right = showerOf(4);
-  assert.ok(left && left.length === 4 + Math.floor(600 / 150), '600층 유성우 개수');
+  assert.ok(left && new Set(left.map(m => m[0])).size === Math.min(8, 6 + Math.floor(600 / 150)), '600층 유성우 줄 수');
   assert.deepEqual(left, right, '유성우 경로는 플레이어 x와 무관해야 합니다.');
 
   const bossCases = [];

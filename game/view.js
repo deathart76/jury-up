@@ -188,7 +188,7 @@
     const cordMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: global.HopEasterEgg.NET_OPACITY, depthWrite: false });
     batch('cord', new T.CylinderGeometry(1, 1, 1, 9), cordMat, 48);
     batch('hull',shipHull(T),mat,14);
-    batch('meteorStar',meteorStar(T),unlit,24);
+    batch('meteorStar',meteorStar(T),unlit,48);
     renderer.compile(scene,camera);
     const tint = new T.Color();
     let depthOffset = 0;
@@ -911,7 +911,13 @@
         if(b.action==='windup' && b.windupUntil>0)ramWarning(b,t,visible);
         if(visible(b.x,b.y,1.1))saucer(b,t);
       }
+      const lanes=new Set(); // 같은 경로를 잇달아 지나는 유성은 점선을 한 번만 그린다.
       for(const h of s.hazards) {
+        if(h.kind==='meteor' && h.phase==='warning'){
+          const lane=h.shower+':'+h.lane;
+          if(lanes.has(lane))continue;
+          lanes.add(lane);
+        }
         if(h.kind==='meteor' || h.kind==='ufoBolt'){
           depthOffset=.98;
           if(h.phase==='warning')warning(h,t,visible);

@@ -15,9 +15,11 @@
     hazardArm: 0.65, gustSize: 1.6, gustReachX: 1.16, gustReachY: 0.92,
     // 불량 토끼 조준(탄 예고) 시간. 하강 조준·돌진(bossRamWindup)·스턴 규칙은 그대로다.
     boltAim: 0.55,
-    // 유성우(모든 모드): 여러 개가 같은 방향의 사선으로 showerGap 간격으로 지나간다. 첫 유성은 showerWarn초 뒤에 출발한다.
+    // 유성우(모든 모드): 여러 줄이 같은 방향의 사선으로 showerGap 간격으로 지나간다. 첫 유성은 showerWarn초 뒤에 출발한다.
+    // 한 줄에는 유성 1~showerTrainMax개가 showerTrainGap초 간격으로 같은 경로를 잇달아 지난다. 발판을 부술 수 있는 것은 줄의 첫 유성뿐이다.
+    // 간격을 두어야 첫 유성을 우연히 지나친 토끼도 다음 유성에 걸린다(바짝 붙이면 이미 맞은 토끼만 더 맞는다).
     // 시작 x는 기준 고도를 가로지르는 지점이 코스 폭(±showerSpread)에 고르게 퍼지도록 정한다. 기준 고도 위 showerRise~아래 showerFall까지 날고 사라진다.
-    showerWarn: 0.7, showerGap: 0.18, showerSpeed: 9, showerRise: 9, showerFall: 12, showerRadius: 0.48,
+    showerWarn: 0.7, showerGap: 0.18, showerSpeed: 14, showerTrainMax: 3, showerTrainGap: 0.45, showerRise: 9, showerFall: 12, showerRadius: 0.48,
     showerAngleMin: 60, showerAngleMax: 70, showerSpread: 10.5,
     // 유성의 발판 파손(모든 모드): 유성 하나가 breakChance 확률로 발판을 지나다 한 곳을 부순다. 닿은 x가 가장자리에서 breakEdgeReach 이내면 가장자리가 깎이고
     // (그 가장자리부터 닿은 지점 +breakChipExtra까지, 최대 breakChipMax) 안쪽이면 폭 breakHole의 구멍이 난다.
@@ -25,7 +27,7 @@
     // breakRecent는 스냅샷에 싣는 최근 파손 구간(초), breakSkipWidth 이상의 넓은 발판은 구조물(갑판·마감·준비 발판)이라 부수지 않는다.
     breakChance: 0.15, breakHole: 1.0, breakEdgeReach: 0.9, breakChipExtra: 0.4, breakChipMax: 1.0,
     breakKeep: 0.6, breakMinTotal: 2.3, breakMinPiece: 1.2, breakPerPad: 2, breakPerShower: 2, breakRecent: 3, breakSkipWidth: 9.5,
-    showerCount: 4, showerCountDiv: 150, showerCountMax: 8, // 개수: 대전·연습 showerCount, 무한은 min(showerCountMax, showerCount + floor(선두 층 / showerCountDiv))
+    showerCount: 6, showerCountDiv: 150, showerCountMax: 8, // 줄 수: 대전·연습 showerCount, 무한은 min(showerCountMax, showerCount + floor(선두 층 / showerCountDiv))
     // 무한 모드 유성우 기준 토끼의 순위 구간 가중(선두/중간/나머지 = showerLead/showerMid/나머지). 이전에는 attackLead·attackMid(0.40·0.35 → 선두 40/중간 35/후미 25)를 같이 썼다.
     // 선두 +10%p, 중간·후미는 현재 비율(35:25)대로 덜어 50/29/21. 불량 토끼 조준(attackLead/attackMid)은 그대로다. 대전·연습은 raceMeteorLead가 이미 0.65라 그대로 둔다.
     showerLead: 0.50, showerMid: 0.29,
@@ -1170,14 +1172,15 @@
       return list[Math.min(list.length-1, Math.floor(r2*list.length))];
     }
 
-    // 유성우 한 번. 같은 방향의 사선으로 count개가 showerGap 간격으로 지나가며 특정 토끼의 x를 겨누지 않는다.
-    // 난수는 상태와 무관하게 항상 같은 횟수(2+2+showerCountMax*2)를 뽑는다: 기준 토끼 2, 방향·각도 2, 흔들림·순서 각 showerCountMax.
+    // 유성우 한 번. 같은 방향의 사선으로 count줄이 showerGap 간격으로 지나가며 특정 토끼의 x를 겨누지 않는다.
+    // 난수는 상태와 무관하게 항상 같은 횟수(2+2+showerCountMax*5)를 뽑는다: 기준 토끼 2, 방향·각도 2, 흔들림·순서·파손 여부·파손 지점·줄의 유성 수 각 showerCountMax.
     // 기준 고도는 eligible 중 한 토끼의 높이다(무한: showerLead/showerMid 순위 구간 가중, 대전·연습: raceMeteorLead 확률로 선두 아니면 균등).
     meteorShower(eligible, count) {
       const rand = () => this.encounterRng(), slots = RULES.showerCountMax;
       const r1 = rand(), r2 = rand(), dirR = rand(), angleR = rand();
       const jitter = Array.from({length:slots}, rand), key = Array.from({length:slots}, rand);
       const fate = Array.from({length:slots}, rand), where = Array.from({length:slots}, rand); // 파손: 이 유성이 부술지 · 비행 경로의 어느 지점부터 부술지
+      const train = Array.from({length:slots}, rand); // 이 줄에 잇달아 떨어질 유성 수
       const shower = ++this.showerSeq;
       const front = eligible.reduce((best,p) => p.y>best.y ? p : best);
       const base = (this.endless ? this.bandPick(eligible,r1,r2,RULES.showerLead,RULES.showerMid)
@@ -1192,11 +1195,14 @@
       const order = Array.from({length:count}, (_, i) => i).sort((a,b) => key[a]-key[b]);
       order.forEach((index, k) => {
         const cross = -RULES.showerSpread + (index + .5 + (jitter[index]-.5)*.8) * slot, startX = cross - shift;
-        const activeAt = this.time + RULES.showerWarn + k*RULES.showerGap;
-        this.hazards.push({id:++this.serial,kind:'meteor',x:startX,y:base+RULES.showerRise,startX,startY:base+RULES.showerRise,
-          targetX:startX+dir*cos*length,targetY:base-RULES.showerFall,vx:dir*speed*cos,vy:-speed*sin,radius:RULES.showerRadius,
-          born:this.time,activeAt,until:activeAt+length/speed,phase:'warning',hit:new Set(),
-          shower,breakAt:fate[index] < RULES.breakChance ? where[index] : -1,length});
+        const size = 1 + Math.floor(train[index]*RULES.showerTrainMax);
+        for (let n = 0; n < size; n++) {
+          const activeAt = this.time + RULES.showerWarn + k*RULES.showerGap + n*RULES.showerTrainGap;
+          this.hazards.push({id:++this.serial,kind:'meteor',lane:index,x:startX,y:base+RULES.showerRise,startX,startY:base+RULES.showerRise,
+            targetX:startX+dir*cos*length,targetY:base-RULES.showerFall,vx:dir*speed*cos,vy:-speed*sin,radius:RULES.showerRadius,
+            born:this.time,activeAt,until:activeAt+length/speed,phase:'warning',hit:new Set(),
+            shower,breakAt:n === 0 && fate[index] < RULES.breakChance ? where[index] : -1,length});
+        }
       });
     }
 

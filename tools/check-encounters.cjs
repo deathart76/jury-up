@@ -106,7 +106,7 @@ function trial(mode,kind,response,gameSeed=seed) {
   }finally{r.dispose();}
 }
 
-// 유성우: 예고 0.7초, 같은 방향 사선 4개(대전·연습), 플레이어 x와 무관한 경로, 한 유성은 한 토끼를 한 번만 맞힌다.
+// 유성우: 예고 0.7초, 같은 방향 사선 6줄(대전·연습)·줄마다 1~3개, 플레이어 x와 무관한 경로, 한 유성은 한 토끼를 한 번만 맞힌다.
 function showerArena(mode,gameSeed,x0=0) {
   const r=core.createRace(gameSeed,tester,mode), p=r.players[0];
   const pad=r.map.platforms.find(s=>s.y>=r.meteorY && s.w>=17);
@@ -132,17 +132,27 @@ function showerShape(mode) {
   const {r,p}=showerArena(mode,seed);
   try {
     const meteors=awaitShower(r), base=p.y;
-    assert.equal(meteors.length,core.RULES.showerCount,'대전·연습 유성우는 4개');
-    assert.equal(meteors.length,4);
+    const lanes=[...new Set(meteors.map(m=>m.lane))].map(lane=>meteors.filter(m=>m.lane===lane).sort((a,b)=>a.activeAt-b.activeAt));
+    const heads=lanes.map(lane=>lane[0]);
+    assert.equal(lanes.length,core.RULES.showerCount,'대전·연습 유성우는 6줄');
+    assert.equal(lanes.length,6);
+    for(const lane of lanes){
+      assert.ok(lane.length>=1 && lane.length<=3,'한 줄에 1~3개');
+      lane.forEach((m,n)=>{
+        assert.ok(Math.abs(m.activeAt-lane[0].activeAt-n*.45)<1e-8,'같은 줄은 0.45초 간격');
+        assert.deepEqual([m.startX,m.startY,m.targetX,m.targetY],[lane[0].startX,lane[0].startY,lane[0].targetX,lane[0].targetY],'같은 줄은 같은 경로');
+        if(n)assert.equal(m.breakAt,-1,'발판은 줄의 첫 유성만 부순다');
+      });
+    }
     const first=Math.min(...meteors.map(m=>m.activeAt));
     assert.ok(Math.abs(first-meteors[0].born-.7)<1e-8,'첫 유성은 0.7초 전부터 예고');
-    const times=meteors.map(m=>m.activeAt).sort((a,b)=>a-b);
+    const times=heads.map(m=>m.activeAt).sort((a,b)=>a-b);
     times.slice(1).forEach((t,i)=>assert.ok(Math.abs(t-times[i]-.18)<1e-8,'0.18초 간격'));
     const dir=Math.sign(meteors[0].vx);
     for(const m of meteors){
       assert.equal(m.phase,'warning');
       assert.equal(Math.sign(m.vx),dir,'같은 방향의 사선');
-      assert.ok(Math.abs(Math.hypot(m.vx,m.vy)-9)<1e-9,'속도 약 9m/s');
+      assert.ok(Math.abs(Math.hypot(m.vx,m.vy)-14)<1e-9,'속도 14m/s');
       const degrees=Math.atan2(-m.vy,Math.abs(m.vx))*180/Math.PI;
       assert.ok(degrees>=60-1e-9 && degrees<=70+1e-9,'수평에서 60~70도: '+degrees);
       assert.ok(Math.abs(m.startY-base-9)<1e-9,'시작 높이는 기준 고도 + 9m');
@@ -152,10 +162,10 @@ function showerShape(mode) {
       assert.deepEqual(JSON.parse(JSON.stringify(m)),m);
       assert.ok(!('hit' in m),'내부 집합은 스냅샷에 나가지 않습니다.');
     }
-    // 시작 x(기준 고도 통과 지점)가 코스 폭 전체에 구간 분할로 퍼진다: 구간(폭 5.25m)마다 하나씩.
-    const crosses=meteors.map(m=>crossX(m,base)).sort((a,b)=>a-b);
-    crosses.forEach((x,i)=>{const lo=-10.5+i*5.25;assert.ok(x>=lo && x<=lo+5.25,`${i}번 구간 ${lo}~${lo+5.25}: ${x}`);});
-    return {mode,count:meteors.length,warningSeconds:rounded(first-meteors[0].born),directions:dir,crossXs:crosses.map(rounded),
+    // 시작 x(기준 고도 통과 지점)가 코스 폭 전체에 구간 분할로 퍼진다: 구간(폭 3.5m)마다 하나씩.
+    const crosses=heads.map(m=>crossX(m,base)).sort((a,b)=>a-b);
+    crosses.forEach((x,i)=>{const lo=-10.5+i*3.5;assert.ok(x>=lo-1e-9 && x<=lo+3.5+1e-9,`${i}번 구간 ${lo}~${lo+3.5}: ${x}`);});
+    return {mode,lanes:lanes.length,count:meteors.length,trains:lanes.map(lane=>lane.length),warningSeconds:rounded(first-meteors[0].born),directions:dir,crossXs:crosses.map(rounded),
       angleDegrees:meteors.map(m=>rounded(Math.atan2(-m.vy,Math.abs(m.vx))*180/Math.PI)).slice(0,1)[0]};
   } finally {r.dispose();}
 }
@@ -177,13 +187,14 @@ function showerTrial(mode,response,gameSeed=seed) {
   try {
     const meteors=awaitShower(r), y=p.y;
     const cross=meteors.map(m=>crossX(m,y));
-    // 유성 하나만 지나는 자리(다른 유성 중심선과 3m 이상 떨어진 곳)와, 모든 유성에서 2.4m 이상 떨어진 안전한 자리를 고른다.
+    // 한 줄만 지나는 자리(다른 줄의 중심선과 2.4m 이상 떨어진 곳)와, 모든 유성에서 1.4m 이상 떨어진(몸이 닿는 거리는 약 1.1m) 안전한 자리를 고른다.
     const limit=Math.min(8,pad.w/2-1);
-    const lone=cross.map((x,i)=>({x,i})).filter(({x,i})=>Math.abs(x)<=limit && cross.every((o,k)=>k===i || Math.abs(o-x)>=3));
-    assert.ok(lone.length,'단독으로 지나는 유성이 있어야 합니다.');
+    const lone=cross.map((x,i)=>({x,i})).filter(({x,i})=>Math.abs(x)<=limit && cross.every((o,k)=>meteors[k].lane===meteors[i].lane || Math.abs(o-x)>=2.4));
+    assert.ok(lone.length,'한 줄만 지나는 자리가 있어야 합니다.');
+    const train=meteors.filter(m=>m.lane===meteors[lone[0].i].lane).length;
     const hitX=lone[0].x, hitIndex=lone[0].i;
     let safeX=null;
-    for(let x=-limit;x<=limit;x+=.05)if(cross.every(o=>Math.abs(o-x)>=2.4) && (safeX===null || Math.abs(x-hitX)<Math.abs(safeX-hitX)))safeX=x;
+    for(let x=-limit;x<=limit;x+=.05)if(cross.every(o=>Math.abs(o-x)>=1.4) && (safeX===null || Math.abs(x-hitX)<Math.abs(safeX-hitX)))safeX=x;
     assert.ok(safeX!==null,'안전한 자리가 있어야 합니다.');
     if(response==='shield'){
       // 방울은 발판 한가운데에 놓이므로 먼저 그 자리에서 주운 뒤 유성이 지나갈 자리로 옮긴다(첫 유성은 0.7초 뒤에야 출발한다).
@@ -211,19 +222,19 @@ function showerTrial(mode,response,gameSeed=seed) {
       assert.equal(hits+blocks,0,'예고 경로를 보고 옆으로 비키면 피해야 합니다.');
       assert.ok(Math.abs(afterX-hitX)>=1,'실제로 옆으로 움직였어야 합니다.');
     }else if(response==='shield'){
-      assert.equal(blocks,1,'방울이 막은 횟수');
-      assert.equal(hits,0);
-      assert.equal(p.shieldCharges,1,'유성 하나는 방울 하나만 소비해야 합니다.');
-      assert.equal(p.windUntil||0,0);
+      assert.equal(blocks,Math.min(2,train),'방울이 막은 횟수');
+      assert.equal(hits,train-blocks);
+      assert.equal(p.shieldCharges,2-blocks,'유성 하나는 방울 하나만 소비해야 합니다.');
+      if(!hits)assert.equal(p.windUntil||0,0);
     }else if(response==='once'){
-      assert.equal(hits,1,'같은 유성이 같은 토끼를 여러 번 맞히면 안 됩니다.');
+      assert.equal(hits,train,'같은 유성이 같은 토끼를 여러 번 맞히면 안 됩니다.');
     }else{
-      assert.equal(hits,1);
+      assert.ok(hits>=1,'서 있으면 맞아야 합니다.'); // 밀려난 자리에서 옆 줄에 또 맞을 수 있다
       assert.equal(Math.sign(pushed),Math.sign(meteors[0].vx),'유성 진행 방향의 수평 쪽으로 밀립니다.');
       assert.ok(Math.abs(afterX-hitX)>.35,'피격 뒤 실제 몸이 옆으로 밀려야 합니다.');
       assert.equal(p.stunUntil,0);
     }
-    return {mode,response,seed:gameSeed,meteorId,hitX:rounded(hitX),safeX:rounded(safeX),hits,blocks,
+    return {mode,response,seed:gameSeed,meteorId,train,hitX:rounded(hitX),safeX:rounded(safeX),hits,blocks,
       displacementM:rounded(afterX-hitX),shieldCharges:p.shieldCharges};
   } finally {r.dispose();}
 }
@@ -505,5 +516,5 @@ function checkShowerLeadAndShield(mode) {
   const distribution=['race','endless'].map(checkShowerLeadAndShield);
   const report={seed,lowerZoneSafe:true,deterministic:true,cases,shower,showerCases,stomp,descend,ram,distribution};
   if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2)+'\n');
-  console.log('연습·대전 UFO 탄 정지 피격·좌우 회피·보호 방울(예고 0.55초), 유성우(예고 0.7초·4개·같은 방향·x 무관·피격·회피·방울·1회 피격), 하층 부재, 시드 재현 통과',JSON.stringify({cases,showerCases}));
+  console.log('연습·대전 UFO 탄 정지 피격·좌우 회피·보호 방울(예고 0.55초), 유성우(예고 0.7초·6줄·줄마다 1~3개·같은 방향·x 무관·피격·회피·방울·1회 피격), 하층 부재, 시드 재현 통과',JSON.stringify({cases,showerCases}));
 })().catch(error=>{console.error(error);process.exitCode=1;});
