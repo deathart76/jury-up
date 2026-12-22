@@ -184,6 +184,9 @@
     batch('gem', new T.OctahedronGeometry(1), mat, 320);
     batch('ring', new T.TorusGeometry(1, .12, 7, 22), mat, 90);
     batch('stick', new T.CylinderGeometry(1, 1, 1, 9), mat, 140);
+    // 이름 이스터에그의 수박망 끈. 뒤가 비치는 반투명이다.
+    const cordMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: global.HopEasterEgg.NET_OPACITY, depthWrite: false });
+    batch('cord', new T.CylinderGeometry(1, 1, 1, 9), cordMat, 48);
     batch('hull',shipHull(T),mat,14);
     batch('meteorStar',meteorStar(T),unlit,24);
     renderer.compile(scene,camera);
@@ -467,10 +470,36 @@
         end=Math.max(end,ordered[i].right);
       }
     }
+    // 이름 이스터에그의 무늬: 배·머리핀·핸드백 자리에 붙는 작은 평면이다. 참가자마다 하나를 재사용하고, 텍스처는 무늬 종류별로 한 번만 만든다.
+    const emblemMeshes = new Map(), emblemMaterials = new Map(), emblemGeometry = new T.PlaneGeometry(1, 1);
+    function emblemPlate(id, look, x, y, z, size, angle = 0) {
+      const e = look.emblem, key = [e.shape, e.ink, e.plate, e.outline].join('|');
+      let material = emblemMaterials.get(key);
+      if (!material) {
+        const pixels = 96, texture = new T.DataTexture(global.HopEasterEgg.emblemPixels(look, pixels), pixels, pixels, T.RGBAFormat);
+        texture.colorSpace = T.SRGBColorSpace;
+        texture.magFilter = T.LinearFilter; texture.minFilter = T.LinearFilter;
+        texture.needsUpdate = true;
+        material = new T.MeshBasicMaterial({ map: texture, transparent: true, opacity: e.opacity ?? 1 });
+        emblemMaterials.set(key, material);
+      }
+      let mesh = emblemMeshes.get(id);
+      if (!mesh) {
+        mesh = new T.Mesh(emblemGeometry, material);
+        scene.add(mesh); emblemMeshes.set(id, mesh);
+      }
+      mesh.material = material;
+      // 토끼 도형은 piece()처럼 depthOffset을 더한 z에 그려지므로 같은 값을 더한다.
+      mesh.position.set(x, y, z + depthOffset);
+      mesh.scale.set(size, size, 1); mesh.rotation.z = angle;
+      mesh.visible = true;
+    }
     function bunny(p, t, isLocal, isFront) {
       const out = !p.alive, stunned = p.stunUntil > t;
       const x = p.x, y = p.y + (out ? .15 + .15*Math.sin(t*2.8) : 0);
-      const main = parse(p.color || '#ed9fab'), fur = tint.copy(main).lerp(parse('#fff6ec'), .36);
+      // 이름 이스터에그(game/easter-egg.js): 이름이 맞으면 털색·표식색·눈·볼·무늬를 그 차림새로 바꾼다.
+      const look = global.HopEasterEgg.lookFor(p.name, global.HopEasterEgg.rollFor(map.seed+':'+p.id)); // 무늬 뽑기는 판마다 바뀌고 모든 화면에서 같다
+      const main = parse(look ? look.fur : p.color || '#ed9fab'), fur = look ? main : tint.copy(main).lerp(parse('#fff6ec'), .36); // 차림새의 털색은 크림색을 섞지 않고 그대로 칠한다
       const face = out ? '#f9e8ed' : fur;
       const direction = Math.abs(p.vx) > .32 ? Math.sign(p.vx) : 1;
       const jump = Math.min(Math.abs(p.vy || 0) / 15, .57);
@@ -484,31 +513,67 @@
         for(const edge of [-1,1])piece('ball','#e5d385',px(-.35),y-.085+edge*.154,.002,.081,.045,.084);
       }
       piece('ball', face, x, y - .12, .005, .285, .298, .246);
-      piece('ball', suited?'#e1e7eb':'#fff7eb', x, y-.17, .165, suited?.218:.189,.191,.106);
+      // 바탕 판이 없는 무늬(우주리·베지)는 털 위에 바로 그리므로 배도 털색으로 둔다.
+      piece('ball', look?.place==='belly' && !look.emblem.plate ? face : suited?'#e1e7eb':'#fff7eb', x, y-.17, .165, suited?.218:.189,.191,.106);
       piece('ball', face, px(-.26), y-.12, -.045, .137, .13, .14);
       for (const side of [-1, 1]) {
         const tilt = (side*.115 - p.vx*.021 - jump*.11) * direction;
         piece('ball',face,px(side*.135),y+.53,.004,.092,.289,.086,tilt);
         piece('ball','#ebadb9',px(side*.135),y+.535,.067,.054,.209,.033,tilt);
+        // 차림새의 귀 끝은 표식색이다. 귀의 기울기를 따라 끝쪽으로 옮긴다.
+        if(look) piece('ball',look.mark,px(side*.135)-Math.sin(tilt)*.215,y+.53+Math.cos(tilt)*.215,.03,.068,.082,.09,tilt);
         piece('ball',face,px(side*.151+side*run*.066),y-.355+side*run*.035,.099,.153,.093,.164,-side*.11);
       }
       piece('ball',face,px(.018),y+.162,.03,.332,.262,.235);
-      piece('ball',main,px(.004),y-.017,.025,.268,.07,.228);
+      piece('ball',look?.mark ? parse(look.mark) : main,px(.004),y-.017,.025,.268,.07,.228);
       piece('ball',main,px(-.215),y-.095,.114,.083,.13,.069,-.42*direction);
       if(suited) {
         piece('ball','#657890',x,y-.061,.135,.266,.049,.151);
-        piece('slab','#687e9b',px(.053),y-.156,.276,.163,.114,.033);
-        piece('gem','#ffda7f',px(.045),y-.15,.30,.049,.046,.021);
-        piece('ink','#97d8d9',px(.103),y-.169,.30,.014);
+        if(look?.place!=='belly') { // 차림새의 배 무늬가 있으면 같은 자리의 우주복 배지는 그리지 않는다.
+          piece('slab','#687e9b',px(.053),y-.156,.276,.163,.114,.033);
+          piece('gem','#ffda7f',px(.045),y-.15,.30,.049,.046,.021);
+          piece('ink','#97d8d9',px(.103),y-.169,.30,.014);
+        }
       }
       for(const side of [-1,1]){
         const eyeX = px(.033+side*.135), eyeY = y+.18;
-        piece('ink', '#53364b', eyeX, eyeY, .25, .035, stunned?.014:.05, .018, stunned?side*.25:0);
+        // 눈 색은 화면 왼쪽 눈이 eyes[0], 오른쪽 눈이 eyes[1]이다(토끼가 오른쪽을 보면 side −1이 화면 왼쪽).
+        const eyeColor = look?.eyes ? look.eyes[side*direction < 0 ? 0 : 1] : '#53364b';
+        piece('ink', eyeColor, eyeX, eyeY, .25, .035, stunned?.014:.05, .018, stunned?side*.25:0);
         if(!stunned)piece('ink','#fff9e8',eyeX-.006,eyeY+.014,.265,.011,.014,.008);
-        piece('ink','#ec9eaf',px(.032+side*.206),y+.102,.217,.054,.025,.011);
+        piece('ink',look?.blush || '#ec9eaf',px(.032+side*.206),y+.102,.217,.054,.025,.011);
       }
       piece('ink','#b87b8b',px(.035),y+.115,.271,.026,.019,.015);
       piece('ball',face,px(.21),y-.115,.143,.095,.139,.091,.25*direction);
+      // 이름 이스터에그의 무늬. 죽은 토끼에는 그리지 않는다.
+      if(look && !out) {
+        if(look.place==='hairpin') {
+          const pinX=px(.2), pinY=y+.335;
+          piece('slab','#ffe58a',pinX,pinY-.01,.24,.34,.036,.014,-.35*direction);
+          emblemPlate(p.id,look,pinX,pinY,.29,.25,-.2*direction);
+        } else if(look.place==='handbag') {
+          // 앞발에 건 손잡이와 테두리(trim)가 있는 가방. 가방은 달릴 때 조금 흔들린다.
+          const swing=run*.12, bagX=px(.3)+swing*.2, bagY=y-.27;
+          piece('ring',look.trim,bagX,bagY+.135,.25,.075,.1,.12,swing);
+          piece('slab',look.trim,bagX,bagY,.27,.265,.25,.04,swing);
+          emblemPlate(p.id,look,bagX,bagY,.33,.215,swing);
+        } else if(look.place==='watermelon') {
+          // 그물망에 넣은 수박 한 통을 앞쪽 어깨에 걸어 옆구리로 늘어뜨리고, 달릴 때 조금 흔들린다. 무늬 평면은 공의 앞면 윤곽(판의 0.9배)에 맞춘다.
+          const swing=run*.1, melonX=px(.33)+swing*.25, melonY=y-.265, shoulderX=px(.19), shoulderY=y+.005;
+          const cord=(ax,ay,bx,by,z,r)=>piece('cord',look.net.ink,(ax+bx)/2,(ay+by)/2,z,r,Math.hypot(bx-ax,by-ay),r,Math.atan2(ax-bx,by-ay));
+          for(const side of [-1,1])cord(melonX+side*.1,melonY+.12,shoulderX+side*.025,shoulderY,.36,.017);
+          piece('ball',look.trim,melonX,melonY,.27,.175,.165,.14);
+          emblemPlate(p.id,look,melonX,melonY,.42,.375,swing);
+          emblemPlate(p.id+':net',{emblem:look.net},melonX,melonY,.425,.375,swing);
+        } else if(look.place==='beanie') {
+          // 넓게 접은 단의 비니를 쓰고 단 가운데에 로봇 얼굴 패치를, 볼에 반창고를 붙인다. 토끼의 몸과 얼굴은 바꾸지 않는다.
+          piece('ball',look.trim,px(.018),y+.36,.035,.295,.25,.23);
+          piece('slab','#dddde2',px(.018),y+.335,.262,.61,.165,.03);
+          emblemPlate(p.id,look,px(.018),y+.337,.3,.165);
+          piece('slab','#c9844f',px(.185),y+.082,.262,.2,.075,.01,.4*direction);
+          piece('slab','#f6d9b4',px(.185),y+.082,.274,.07,.058,.01,.4*direction);
+        } else emblemPlate(p.id,look,x,y-.22,.29,look.emblem.outline?.33:.26);
+      }
       const charge = p.grounded && !out ? global.HopCore.chargeBonus(t, p.contactTime || 0, map.mode)/global.HopCore.RULES.chargeOrdinaryMax : 0;
       if(charge > 0) {
         piece('ring','#ffd79b',x,y-.37,.01,.23+.12*charge,.175,.19,0,1.13);
@@ -883,6 +948,7 @@
         piece('ball','#ffc9d7',x-.085,y+.026,.19,.101,.134,.10);
         piece('ink','#ffe8e6',x-.032,y+.103,.301,.043,.032,.012);
       }
+      for(const mesh of emblemMeshes.values()) mesh.visible=false;
       const first = s.players.find(p=>p.id===focusId);
       if(first && visible(first.x,first.y)) bunny(first,t,first.id===opts.localId,first.id===s.ranks[0] && s.players.length>1);
       for(const p of s.players) if(p!==first && visible(p.x,p.y)) bunny(p,t,p.id===opts.localId,p.id===s.ranks[0] && s.players.length>1);
@@ -904,7 +970,10 @@
       for(const b of batches.values()){geometries.add(b.mesh.geometry);b.mesh.dispose();}
       for(const geometry of geometries) geometry.dispose();
       if(waferTexture) waferTexture.dispose();
-      mat.dispose();unlit.dispose();tile.dispose();renderer.dispose();renderer.forceContextLoss();layer.remove();
+      for(const mesh of emblemMeshes.values()) scene.remove(mesh);
+      for(const material of emblemMaterials.values()){material.map.dispose();material.dispose();}
+      emblemGeometry.dispose();
+      mat.dispose();unlit.dispose();cordMat.dispose();tile.dispose();renderer.dispose();renderer.forceContextLoss();layer.remove();
     }
     return {setMap,render,dispose,get detailLevel(){return detailNames[detail];},get focusId(){return focusId;},get cameraReason(){return camReason;}};
   }

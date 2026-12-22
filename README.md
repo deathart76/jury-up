@@ -14,6 +14,31 @@
 - **재경기** — 결과 화면에서 잠시 뒤 방장이 **다시 하기**를 누르면 같은 코드와 참가자로 새 시드에서 출발합니다. **대기실로** 돌아가면 빈 색상으로 다른 사람이 입장할 수 있습니다.
 - **8봇 시연** — 주소 끝에 `?mode=demo`를 붙이면 자동 관전 카메라로 대전을 볼 수 있습니다. 같은 코스를 반복하려면 `?mode=demo&seed=27`처럼 시드를 지정합니다.
 
+## 이름 이스터에그
+
+닉네임이 **우주리·삭비·베지·단미·토랴몽·김앗씨**와 정확히 같으면(앞뒤 공백은 무시) 고른 토끼 색 대신 정해진 차림새로 달립니다. 이름은 입력한 그대로 모든 화면에 쓰이므로, 혼자 연습이나 방에서 같은 이름을 쓰면 다른 화면에서도 같은 차림새입니다. 정의는 `game/easter-egg.js`의 `SPECIAL_LOOKS`·`lookFor`·`rollFor`·`emblemPixels`, 그림은 `game/view.js`의 `bunny`와 `emblemPlate`에 있습니다(jury-run의 이름 이스터에그와 같은 개념).
+
+| 이름 | 털색 | 표식색(목도리 띠·귀 끝) | 무늬 | 무늬 자리 | 눈·볼 |
+|---|---|---|---|---|---|
+| 우주리 | `#fedbe0` | `#c2446b` | 토끼 `#c2446b` 또는 별 `#ffc800`(외곽선 `#c98a00`)(뽑기) | 배(털색 위에 바로) | 왼쪽 `#2f7bff`·오른쪽 `#2fbf4f`, 볼 `#ff8fa9` |
+| 삭비 | `#a661c5` | `#3b1552` | 네잎 클로버 `#3ccf24` | 귀 밑 머리핀 | 기본 |
+| 베지 | `#2b2b30` | `#ffd21f` | 번개 `#ffd21f` | 배(털색 위에 바로) | 기본 |
+| 단미 | `#f8cdd0` | `#2a2340` | 속을 채운 스페이드 `#d98a78`, 바탕 `#ffffff` | 앞발에 든 핸드백(테두리·손잡이 `#d98a78`) | 기본 |
+| 토랴몽 | `#8fdcff` | `#2f8fd0` | 수박 줄무늬 `#1f6b2e`, 껍질 `#4fae45`, 그물망·끈 `#e5483f`(반투명) | 그물망에 넣어 어깨에 멘 수박 한 통 | 기본 |
+| 김앗씨 | `#65666f` | `#1b1b20` | 로봇 얼굴 `#f2f1f4`, 바탕 `#1b1b20` | 밝은 회색 비니 `#c4c4ca` 가운데의 패치. 볼에는 반창고 | 두 눈 `#e8202f` |
+
+- **우주리의 토끼·별 뽑기**는 판 시드와 참가자 id로 정합니다(`rollFor`). 판마다 바뀌고, 같은 방의 모든 화면에는 같은 무늬가 보입니다.
+- 무늬는 작은 평면이고 죽은 토끼에는 그리지 않습니다. 털색은 jury-run처럼 크림색을 섞지 않고 그대로 칠합니다. 무늬가 배에 있는 우주리·베지는 배도 털색이고, 우주복을 입어도 가슴 배지 대신 무늬를 보여 줍니다.
+- 이 차림새의 표식색과 무늬 색은 여덟 벌 기준의 대비를 따르지 않습니다.
+- 이름 입력 칸은 기존 닉네임 칸을 그대로 씁니다. 확인은 [확인 방법](#이스터에그-확인-방법)을 보세요.
+- 검사: `node tools/check-easter-egg.cjs`(브라우저 없이 실행).
+
+### 이스터에그 확인 방법
+
+1. 저장소 폴더에서 `index.html`을 브라우저로 엽니다(또는 `python3 -m http.server`로 연 주소).
+2. **닉네임** 칸에 `우주리`, `삭비`, `베지`, `단미`, `토랴몽`, `김앗씨` 중 하나를 입력하고 **혼자 연습**을 누릅니다.
+3. 출발 장면에서 내 토끼(이름표 **● 이름**)의 털색과 무늬(배·머리핀·핸드백·수박·비니)가 바뀌었는지 봅니다. 확대하면 무늬가 잘 보입니다.
+
 ## 정적 배포와 연결 문제
 
 저장소 루트에 `index.html`, `core/`, `game/`, `assets/`, `vendor/`를 함께 둡니다. GitHub 저장소의 **Settings → Pages → Deploy from a branch**에서 해당 브랜치의 **/(root)** 를 지정하면 됩니다. 게임 배포에 필요한 컴파일이나 패키지 설치 단계는 없습니다. 테스트용 프로그램은 `tools/`에만 있습니다. [GitHub Pages 설정](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
@@ -142,6 +167,7 @@ node tools/check-transitions.cjs 200 600
 node tools/check-breaks.cjs 200
 node tools/check-shield.cjs
 node tools/check-gust.cjs
+node tools/check-easter-egg.cjs
 node tools/check-encounters.cjs tools/encounter-results.json
 node tools/check-lobby.cjs
 node tools/check-prediction.cjs
