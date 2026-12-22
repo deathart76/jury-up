@@ -10,6 +10,9 @@
     bossHeadX: 0.32, bossHeadBottom: 0.13, bossHeadTop: 0.75,
     bossDescendDrop: 2.0, bossDescendSpeed: 5, bossRamChance: 0.3, bossRamSpeed: 6, bossRamWindup: 0.8, bossChargeSpeed: 9,
     bossRamBodyDrop: 0.1, bossHullX: 0.58, bossHullBottom: 0.26, bossHullTop: 0.10,
+    // 돌풍 회오리·망치는 생기고 hazardArm초 뒤부터 작용한다. 회오리 판정(중심 거리)은 그려진 고리 끝에 토끼 반폭·반높이를 더한 값이라 눈에 닿을 때만 민다.
+    // gustSize는 회오리 그림의 배율이다. 바꾸면 판정도 가로 0.385+0.485×배율, 세로 0.44+0.30×배율로 맞춘다(check-gust가 확인한다).
+    hazardArm: 0.65, gustSize: 1.6, gustReachX: 1.16, gustReachY: 0.92,
     // 불량 토끼 조준(탄 예고) 시간. 하강 조준·돌진(bossRamWindup)·스턴 규칙은 그대로다.
     boltAim: 0.55,
     // 유성우(모든 모드): 여러 개가 같은 방향의 사선으로 showerGap 간격으로 지나간다. 첫 유성은 showerWarn초 뒤에 출발한다.
@@ -1458,12 +1461,19 @@
         if (o.until <= this.time || this.time >= pad.collapseAt) return false;
         const age = this.time-o.born;
         o.x = this.padX(pad,this.time) + (o.kind==='hammer' ? Math.sin(age*2.9)*1.35 : 0);
-        if (age < 0.65) return true;
+        if (age < RULES.hazardArm) return true;
+        const gust = o.kind === 'gust';
+        const reachX = gust ? RULES.gustReachX : 0.88, reachY = gust ? RULES.gustReachY : 0.85;
         for (const p of this.players) {
-          if (!p.alive || o.hit.has(p.id) || Math.abs(o.y-p.y)>0.85 ||
-              Math.abs(o.x-p.x)>(o.kind==='hammer'?0.88:1.7)) continue;
+          if (!p.alive) continue;
+          if (Math.abs(o.y-p.y) > reachY || Math.abs(o.x-p.x) > reachX) {
+            // 회오리를 벗어나 밀림까지 끝난 토끼는 다시 닿으면 또 밀린다. 계속 닿아 있는 동안은 한 번만 센다.
+            if (gust && this.time >= p.windUntil) o.hit.delete(p.id);
+            continue;
+          }
+          if (o.hit.has(p.id)) continue;
           o.hit.add(p.id);
-          const side = o.kind==='gust' ? o.dir : Math.sign(p.x-o.x) || o.dir;
+          const side = gust ? o.dir : Math.sign(p.x-o.x) || o.dir;
           this.pushHazard(p,o,side);
         }
         return true;

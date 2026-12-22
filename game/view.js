@@ -693,9 +693,11 @@
         piece('ball','#bd92b0',x,y,.03,.38,.21,.207,-.08);
         for (const s of [-1,1]) piece('ball','#e3a7bf',x+s*.27,y-.03*s,.038,.12,.213,.224);
       }else{
+        // 작용하기 전에는 작고 옅은 고리로 자라나고, 다 커진 순간부터 민다. 토끼와 겹쳐도 보이게 토끼 앞에 그린다. 크기는 판정과 함께 RULES.gustSize로 정한다.
+        const grow=clamp((t-h.born)/global.HopCore.RULES.hazardArm,0,1), size=global.HopCore.RULES.gustSize*(grow<1?.3+.4*grow:1);
         for(let i=0;i<3;i++) {
-          const cy=y-.18+i*.18;
-          piece('ring','#abd9df',x+.10*Math.sin(t*4+i),cy,.025,.17+i*.085,.245,.19,0,1.21);
+          const cy=y+(-.18+i*.18)*size;
+          piece('ring',grow<1?'#e3f1f3':'#abd9df',x+.10*size*Math.sin(t*4+i),cy,.42,(.17+i*.085)*size,.245*size,.19*size,0,1.21);
         }
       }
     }
