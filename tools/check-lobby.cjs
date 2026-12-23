@@ -5,6 +5,54 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 
+// ICE 서버를 Worker에서 받고, 실패·지연·형식 오류면 STUN만으로 접속하는지 본다.
+async function checkIceSource() {
+  const source=readFileSync(join(__dirname,'../game/network.js'),'utf8');
+  const fallback={iceServers:[{urls:'stun:local.test'},{urls:['turn:local.test','turns:local.test']}],sdpSemantics:'unified-plan'};
+  const issued=[{urls:['stun:worker.test']},{urls:['turn:worker.test'],username:'u',credential:'c'}];
+  const reply=(body,ok=true)=>async()=>({ok,json:async()=>body});
+  const stunOnly=['stun:local.test','stun:stun.cloudflare.com:3478'];
+  const cases={
+    정상:[reply({iceServers:issued}),['stun:worker.test','turn:worker.test']],
+    거부:[reply({error:'x'},false),stunOnly],
+    빈목록:[reply({iceServers:[]}),stunOnly],
+    형식오류:[async()=>({ok:true,json:async()=>{throw Error('JSON 아님');}}),stunOnly],
+    접속실패:[async()=>{throw Error('차단');},stunOnly],
+    무응답:[(url,{signal})=>new Promise((_,no)=>signal.addEventListener('abort',()=>no(Error('중단')))),stunOnly],
+  };
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  for(const [name,[respond,expected]] of Object.entries(cases)){
+    const peers=[],timers=new Map(),errors=[];let calls=0;
+    class Peer extends EventEmitter {
+      constructor(id,options){super();this.options=options;peers.push(this);}
+      destroy(){}
+    }
+    const env={window:{peerjs:{util:{defaultConfig:fallback}}},HopUI:{colors:[],device:()=>''},Peer,AbortController,
+      fetch:(...args)=>{calls++;return respond(...args);},crypto:require('node:crypto').webcrypto,queueMicrotask,
+      setTimeout:(fn,ms)=>{const id={};timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id),
+      setInterval:()=>null,clearInterval:()=>{}};
+    vm.runInNewContext(source,env);
+    const open=()=>env.window.HopNet.open({isHost:true,p:{name:'토끼',color:'#123'},onError:m=>errors.push(m),onRoom(){},onNotice(){}});
+    const net=open();await settle();
+    if(name==='무응답'){
+      assert.equal(peers.length,0,'응답을 기다리는 동안 접속하지 않는다');
+      const wait=[...timers.values()].find(v=>v.ms===3000);assert.ok(wait,'3초 제한');wait.fn();await settle();
+    }
+    assert.equal(peers.length,1,name);
+    assert.deepEqual(Array.from(peers[0].options.config.iceServers).flatMap(s=>s.urls),expected,name);
+    net.close();
+    const again=open();await settle();
+    if(name==='무응답')again.close();
+    else{
+      assert.equal(calls,name==='정상'?1:2,'성공한 응답만 다시 쓴다 '+name);again.close();
+    }
+    await settle();
+    const cancelled=open();cancelled.close();const before=peers.length;await settle();
+    if(name!=='무응답')assert.equal(peers.length,before,'취소한 뒤에는 접속하지 않는다 '+name);
+    assert.deepEqual(errors,[]);assert.equal(fallback.iceServers.length,2);
+  }
+}
+
 async function checkStages() {
   const source=readFileSync(join(__dirname,'../game/network.js'),'utf8');
   const names=['broker','transport','admission','room'];
@@ -38,7 +86,8 @@ async function checkStages() {
       destroy(){this.destroyed=true;}
     }
     const env={window:{peerjs:{util:{defaultConfig:fallback}}},HopUI:{colors:[['분홍','#123']],device:()=>'0'.repeat(32)},
-      Peer,crypto:require('node:crypto').webcrypto,queueMicrotask,setTimeout:later,clearTimeout:id=>timers.delete(id),
+      Peer,AbortController,fetch:async()=>{throw Error('검사에서는 외부에 요청하지 않는다');},
+      crypto:require('node:crypto').webcrypto,queueMicrotask,setTimeout:later,clearTimeout:id=>timers.delete(id),
       setInterval:()=>null,clearInterval:()=>{}};
     vm.runInNewContext(source,env);
     const net=env.window.HopNet.open({isHost:expected==='host',p:{name:'토끼',color:'#123'},code:'0007',
@@ -48,7 +97,7 @@ async function checkStages() {
     const peer=peers[0];
     assert.equal(fallback.iceServers.length,2,'라이브러리 ICE 기본값을 변경하지 않는다');
     assert.deepEqual(Array.from(peer.options.config.iceServers,r=>r.urls),[
-      'stun:local.test','turn:local.test','stun:stun.cloudflare.com:3478']);
+      'stun:local.test','stun:stun.cloudflare.com:3478']);
     if(expected==='host'){
       assert.match(peer.id,/^cotton-hop-v1-[0-9]{4}$/);peer.emit('open');
       const slow=new Channel('slow-offer');peer.emit('connection',slow);advance(20000);
@@ -90,6 +139,7 @@ async function checkStages() {
 }
 
 async function check() {
+  await checkIceSource();
   await checkStages();
   const peers = new Map(),
     received = [],
@@ -132,6 +182,8 @@ async function check() {
     Peer,
     crypto: require('node:crypto').webcrypto,
     queueMicrotask,
+    AbortController,
+    fetch: async () => { throw Error('검사에서는 외부에 요청하지 않는다'); },
     setTimeout,
     clearTimeout,
     setInterval,
@@ -207,7 +259,7 @@ async function check() {
     assert.ok(departed.includes(targetId), '기존 퇴장 경로(onDepart)를 탄다');
     assert.match((await enter(false, 1, code)).error, /내보내진 기기/);
     assert.match((await enter(false, null, code)).error, /내보내진 기기/);
-    console.log('통과: 중개·ICE·승인·로비 시간초과와 취소, 느린 ICE, STUN·TURN 후보 보존, 8인·관전·경기 도중 입장 규칙');
+    console.log('통과: 중개·ICE·승인·로비 시간초과와 취소, 느린 ICE, TURN 자격증명 발급과 실패 시 STUN 대체, 8인·관전·경기 도중 입장 규칙');
   } finally {
     for (const network of all) network.close();
   }

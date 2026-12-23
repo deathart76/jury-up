@@ -18,6 +18,12 @@ const shotDir = argValue('--shots');
 const only = argValue('--only');
 
 function localBroker(port) {
+  // TURN 자격증명 Worker 대신 가짜 응답을 준다. 외부에는 요청하지 않는다.
+  const request = window.fetch.bind(window);
+  window.fetch = (url, init) => String(url).includes('.workers.dev/')
+    ? Promise.resolve(Response.json({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] },
+      { urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'test', credential: 'test' }] }))
+    : request(url, init);
   const Original = window.Peer;
   window.Peer = class extends Original {
     constructor(id, opts) {

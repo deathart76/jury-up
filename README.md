@@ -43,13 +43,13 @@
 
 저장소 루트에 `index.html`, `core/`, `game/`, `assets/`, `vendor/`를 함께 둡니다. GitHub 저장소의 **Settings → Pages → Deploy from a branch**에서 해당 브랜치의 **/(root)** 를 지정하면 됩니다. 게임 배포에 필요한 컴파일이나 패키지 설치 단계는 없습니다. 테스트용 프로그램은 `tools/`에만 있습니다. [GitHub Pages 설정](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
-공개 **PeerJS Cloud**(`0.peerjs.com:443`)에서 코드에 해당하는 방장을 찾고 WebRTC 연결 제안을 교환합니다. Google과 Cloudflare의 공개 STUN을 통해 상대가 도달할 수 있는 주소를 찾습니다. 방장과 참가자는 WebRTC 데이터 채널을 사용합니다. 직접 경로가 없는 경우 브라우저는 PeerJS가 제공하는 TURN 후보도 시도합니다. 서비스 가입, API 키, 운영 서버, DB가 필요하지 않습니다. [PeerJS 연결 안내](https://peerjs.com/client/getting-started)
+공개 **PeerJS Cloud**(`0.peerjs.com:443`)에서 코드에 해당하는 방장을 찾고 WebRTC 연결 제안을 교환합니다. Google과 Cloudflare의 공개 STUN을 통해 상대가 도달할 수 있는 주소를 찾습니다. 방장과 참가자는 WebRTC 데이터 채널을 사용합니다. 직접 경로가 없으면 **Cloudflare TURN**으로 중계합니다. TURN 자격증명은 접속할 때 Cloudflare Worker(`jury-run-turn.deathart.workers.dev/ice`, jury-run과 공용)에서 받습니다. Worker는 `https://deathart76.github.io` 등 허용한 출처에만 2시간짜리 자격증명을 주며, 비밀값은 이 저장소에 없습니다. Worker가 3초 안에 답하지 않거나 실패하면 STUN만으로 접속을 시도합니다. 파일을 직접 열거나(`file://`) 허용하지 않은 주소로 열면 중계를 쓸 수 없습니다. 플레이하는 사람은 가입이나 키가 필요하지 않습니다. [PeerJS 연결 안내](https://peerjs.com/client/getting-started)
 
 | 증상 | 화면에서 할 수 있는 일 |
 |---|---|
 | 코드에 맞는 방이 없음 | 방장에게 코드와 대기실 상태를 확인하고 다시 참가 |
 | 중개 서비스 또는 WebSocket 접근 제한 | 안내를 닫고 다른 네트워크에서 다시 연결하거나 혼자 연습 |
-| 중개는 성공했지만 직접 연결 시간 초과 | 일반 Wi-Fi나 같은 휴대폰 핫스팟으로 양쪽을 연결하고 새 방에서 재시도. 양쪽 NAT가 직접 통신을 제한하고 TURN 후보도 도달할 수 없으면 다른 망 사이의 연결이 실패할 수 있음 |
+| 중개는 성공했지만 직접 연결 시간 초과 | 일반 Wi-Fi나 같은 휴대폰 핫스팟으로 양쪽을 연결하고 새 방에서 재시도. 양쪽 NAT가 직접 통신을 제한하고 TURN 자격증명을 받지 못했거나 TURN 서버에 닿지 못하면 다른 망 사이의 연결이 실패할 수 있음 |
 | 레이스 도중 방장 탭 종료 또는 장시간 무응답 | 종료 안내를 확인하고 새 방 만들기. 플레이 중에는 방장 화면을 전면에 유지 |
 | "방장이 방에서 내보냈어요." 또는 "이 방에서 내보내진 기기예요." | 방장이 내보낸 기기입니다. 그 방이 열려 있는 동안은 다시 입장할 수 없으니 방장에게 새 방을 부탁하세요 |
 | 로컬 파일에서 방 버튼 선택 | **혼자 연습**을 선택하거나 배포된 HTTPS 주소 열기 |
@@ -58,7 +58,7 @@
 
 방장이 코드를 받았는데 참가 기기가 시간 초과라면 표시된 단계를 확인합니다. **[REG]**는 참가 기기의 중개 서비스 등록, **[ICE]**는 두 기기 사이의 데이터 채널 연결, **[JOIN]**과 **[ROOM]**은 채널이 열린 뒤 방장 승인과 대기실 명단 수신입니다. 방장과 참가자가 모두 페이지를 새로고침하고 새 방으로 접속하면 같은 버전이 적용됩니다.
 
-2026년 12월 10일 공개 중개 서비스의 HTTPS 응답은 200이었지만, PeerJS 1.5.5가 기본 제공하는 유럽·미국 TURN 호스트에는 Google Public DNS의 A·AAAA 응답에 주소가 없었습니다. Wi-Fi와 LTE·5G 사이에서 직접 연결도 막히는 경우에는 이 공개 중계 경로의 가용성을 보장할 수 없습니다. 같은 일반 Wi-Fi나 한 휴대폰의 핫스팟에 두 기기를 연결하는 방법도 있습니다. [PeerJS 기본 ICE 설정](https://github.com/peers/peerjs/blob/v1.5.5/lib/util.ts) · [PeerJS 연결 안내](https://peerjs.com/client/faq) · [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/)
+PeerJS 1.5.5가 기본 제공하는 무료 TURN 호스트(`turn.peerjs.com`)는 주소가 조회되지 않아 사용하지 않습니다. 2026년 12월 23일 공유기가 접속 대상마다 외부 포트를 바꾸고 `.local` 내부 주소도 풀리지 않는 Wi-Fi에서, STUN만으로는 같은 PC의 두 브라우저도 연결되지 않았습니다. 같은 망에서 Cloudflare TURN을 쓰면 약 1.8초 만에 입장했고 중계 왕복 시간은 약 15ms였습니다. 휴대폰 통신망과 PC 사이의 접속은 아직 확인하지 않았습니다. [PeerJS 기본 ICE 설정](https://github.com/peers/peerjs/blob/v1.5.5/lib/util.ts) · [PeerJS 연결 안내](https://peerjs.com/client/faq) · [Cloudflare TURN](https://developers.cloudflare.com/realtime/turn/)
 
 ## 설계 결정
 

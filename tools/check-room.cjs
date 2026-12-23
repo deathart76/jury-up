@@ -17,6 +17,12 @@ const types = {
 
 // 브라우저에 테스트 전용 함수를 주입한다. 실제 경기 규칙과 판정, UI, 전송 채널은 그대로 사용한다.
 function localBroker(port) {
+  // TURN 자격증명 Worker 대신 가짜 응답을 준다. 외부에는 요청하지 않는다.
+  const request = window.fetch.bind(window);
+  window.fetch = (url, init) => String(url).includes('.workers.dev/')
+    ? Promise.resolve(Response.json({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] },
+      { urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'test', credential: 'test' }] }))
+    : request(url, init);
   const Original = window.Peer;
   window.Peer = class extends Original {
     constructor(id, opts) {
@@ -652,8 +658,7 @@ async function run() {
     assert.equal(await host.locator('#roster li').count(), 2);
     const configurations=await Promise.all(tabs.map(p=>p.evaluate(()=>({options:window.joinOptions,stages:[...new Set(window.joinStages)]}))));
     for(const {options} of configurations){
-      assert.ok(options.urls.includes('stun:stun.cloudflare.com:3478') && options.urls.includes('stun:stun.l.google.com:19302'));
-      assert.ok(options.urls.some(url=>url.startsWith('turn:')));
+      assert.deepEqual(options.urls,['stun:stun.cloudflare.com:3478','turn:turn.cloudflare.com:3478?transport=udp'],'Worker가 준 ICE 서버를 쓴다');
     }
     for(const participant of configurations.slice(1)){
       assert.match(participant.options.id,/^cotton-hop-guest-/);
